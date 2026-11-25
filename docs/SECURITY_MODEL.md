@@ -69,10 +69,10 @@ No keys, passwords or tokens are committed. The frontend will need only `VITE_SU
 
 ## Test evidence
 
-`supabase/tests/security_tests.sql` runs 123 assertions (impersonating anon, students, instructors and an admin through `request.jwt.claim.sub` and `SET ROLE authenticated`): privilege escalation attempts, cross-course isolation, deadline/lock rules, duplicate prevention, ledger immutability, audit coverage, RLS-on-every-table and FK index checks. All passed on PostgreSQL 16 with a local Supabase auth stub. Run it with `supabase/tests/run_tests.sh`.
+`supabase/tests/security_tests.sql` runs 123 assertions (impersonating anon, students, instructors and an admin through `request.jwt.claim.sub` and `SET ROLE authenticated`): privilege escalation attempts, cross-course isolation, deadline/lock rules, duplicate prevention, ledger immutability, audit coverage, RLS-on-every-table and FK index checks. All 123 passed on a local PostgreSQL 16 with a Supabase auth stub, and again on the hosted Supabase project (PostgreSQL 17, run inside a rolled-back transaction, no data left behind). Run it with `supabase/tests/run_tests.sh`.
 
 ## Known limits
 
 - Storage buckets and storage policies are not part of this phase; tables hold `storage_path` strings only.
 - Supabase Auth settings (email confirmation, password rules, signup toggle) are configured in the dashboard, not in SQL.
-- Policies were tested on a local Postgres with a stub of Supabase's `auth` schema, then applied to the hosted project (see the phase report for the hosted result).
+- Migrations are applied to the hosted project `msp-platform` (West Europe, London) and recorded in `supabase_migrations.schema_migrations`.
