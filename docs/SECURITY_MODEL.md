@@ -76,3 +76,6 @@ No keys, passwords or tokens are committed. The frontend will need only `VITE_SU
 - Storage buckets and storage policies are not part of this phase; tables hold `storage_path` strings only.
 - Supabase Auth settings (email confirmation, password rules, signup toggle) are configured in the dashboard, not in SQL.
 - Migrations are applied to the hosted project `msp-platform` (West Europe, London) and recorded in `supabase_migrations.schema_migrations`.
+
+## Phase 4 additions
+See `docs/AUTHENTICATION.md`. Added: profile completion gate on enrollment requests, admin-only role/activation RPCs with last-admin and self-change guards, Auth-level ban on deactivation, instructor invites claimed only by a confirmed matching email, `my_context()` as the single source of the user's role for the UI. No service role key is used anywhere in the app.

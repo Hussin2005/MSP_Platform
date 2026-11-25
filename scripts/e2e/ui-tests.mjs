@@ -1,0 +1,110 @@
+// Browser E2E against the real Supabase project. Needs: npm run build, fixtures from seed.sql, Chrome.
+// Usage: node scripts/e2e/ui-tests.mjs   (re-seed first: cleanup.sql + seed.sql)
+import puppeteer from 'puppeteer-core'
+import { spawn } from 'node:child_process'
+import { mkdirSync } from 'node:fs'
+
+const CHROME = process.env.CHROME_PATH || '/usr/bin/google-chrome'
+const BASE = 'http://127.0.0.1:4174'
+const OUT = 'docs/screenshots/phase4'
+const PW = 'E2e-Test-pass-1'
+mkdirSync(OUT, { recursive: true })
+const server = spawn('npx', ['vite', 'preview', '--port', '4174', '--strictPort', '--host', '127.0.0.1'], { stdio: 'ignore' })
+await new Promise((r) => setTimeout(r, 2500))
+const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--no-sandbox', '--disable-gpu'] })
+const problems = []
+let pass = 0, fail = 0
+const check = (name, ok, extra = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : ' -> ' + extra}`) }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+async function open(w = 1440, h = 900, theme = 'light') {
+  const ctx = await browser.createBrowserContext()
+  const page = await ctx.newPage()
+  await page.setViewport({ width: w, height: h })
+  await page.evaluateOnNewDocument((t) => { if (!localStorage.getItem('msp-theme')) localStorage.setItem('msp-theme', t) }, theme)
+  page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) problems.push(`[console.${m.type()}] ${m.text()} @ ${page.url()}`) })
+  page.on('pageerror', (e) => problems.push(`[pageerror] ${e.message} @ ${page.url()}`))
+  return page
+}
+const path = (p) => new URL(p.url()).pathname
+const go = async (p, to) => { await p.goto(BASE + to, { waitUntil: 'networkidle0' }); await sleep(400) }
+const shot = (p, name, full = false) => p.screenshot({ path: `${OUT}/${name}.png`, fullPage: full })
+async function login(p, email, pw = PW) {
+  await go(p, '/login')
+  await p.type('input[type=email]', email)
+  await p.type('input[type=password]', pw)
+  await p.click('button[type=submit]')
+  await sleep(2500)
+}
+const text = (p) => p.evaluate(() => document.body.innerText)
+const clickText = (p, t) => p.evaluate((t) => { const b = [...document.querySelectorAll('button,a,[role=tab]')].find((e) => e.textContent.trim().includes(t)); if (b) { b.click(); return true } return false }, t)
+
+// signed out
+let p = await open()
+await go(p, '/admin'); check('signed-out /admin redirects to /login', path(p) === '/login', path(p))
+await go(p, '/student/catalog'); check('signed-out /student/catalog redirects to /login', path(p) === '/login', path(p))
+await shot(p, 'login-desktop-light')
+await login(p, 'e2e-student@msp-e2e.test', 'Wrong-pass-999')
+const t = await text(p)
+check('invalid login shows a generic error and stays on /login', path(p) === '/login' && /invalid|incorrect/i.test(t), t.slice(0, 200))
+await shot(p, 'login-invalid-desktop-light')
+await go(p, '/register'); await shot(p, 'register-desktop-light', true)
+await go(p, '/forgot-password'); await shot(p, 'forgot-password-desktop-light')
+await p.close()
+
+// each role
+const roles = [['admin', '/admin'], ['instructor', '/instructor'], ['student', '/student']]
+for (const [r, home] of roles) {
+  p = await open()
+  await login(p, `e2e-${r}@msp-e2e.test`)
+  check(`${r}: login redirects to ${home}`, path(p) === home, path(p))
+  await shot(p, `${r}-dashboard-desktop-light`)
+  await p.reload({ waitUntil: 'networkidle0' }); await sleep(1000)
+  check(`${r}: session persists after reload`, path(p) === home, path(p))
+  await go(p, '/login'); await sleep(500)
+  check(`${r}: signed-in user visiting /login is sent home`, path(p) === home, path(p))
+  if (r !== 'admin') {
+    await go(p, '/admin/users'); await sleep(500)
+    check(`${r}: /admin/users is forbidden`, path(p) === '/forbidden' || /no access|not allowed|forbidden/i.test(await text(p)), path(p))
+    if (r === 'student') await shot(p, 'forbidden-desktop-light')
+  }
+  if (r === 'student') {
+    await go(p, '/instructor'); check('student: /instructor is forbidden', path(p) !== '/instructor', path(p))
+    await go(p, '/student/catalog'); await shot(p, 'student-catalog-desktop-light')
+    check('student: catalog lists a real course', /E2E/i.test(await text(p)))
+    await go(p, '/student/requests'); await shot(p, 'student-requests-desktop-light')
+    await go(p, '/profile'); await shot(p, 'profile-desktop-light')
+  }
+  if (r === 'admin') {
+    await go(p, '/admin/users'); await sleep(800)
+    check('admin: users page lists the fixtures', /msp-e2e\.test/.test(await text(p)))
+    await shot(p, 'admin-users-desktop-light')
+    if (await clickText(p, 'Instructor invites')) { await sleep(800); await shot(p, 'admin-invites-desktop-light') }
+  }
+  // logout
+  await p.click('button[aria-label="Account menu"]'); await sleep(300)
+  await clickText(p, 'Sign out'); await sleep(1500)
+  check(`${r}: sign out returns to /login`, path(p) === '/login', path(p))
+  await go(p, home); check(`${r}: protected page is closed after sign out`, path(p) === '/login', path(p))
+  await p.close()
+}
+
+// incomplete profile student is sent to complete-profile
+p = await open()
+await login(p, 'e2e-newstudent@msp-e2e.test')
+await go(p, '/student/catalog'); await sleep(500)
+check('incomplete profile: catalog redirects to /complete-profile', path(p) === '/complete-profile', path(p))
+await shot(p, 'complete-profile-desktop-light')
+await p.close()
+
+// dark and mobile
+p = await open(1440, 900, 'dark'); await login(p, 'e2e-admin@msp-e2e.test'); await go(p, '/admin/users'); await shot(p, 'admin-users-desktop-dark'); await go(p, '/admin'); await shot(p, 'admin-dashboard-desktop-dark'); await p.close()
+p = await open(390, 844, 'light'); await login(p, 'e2e-student@msp-e2e.test'); await shot(p, 'student-dashboard-mobile-light'); await go(p, '/student/catalog'); await shot(p, 'student-catalog-mobile-light', true)
+check('mobile: no horizontal overflow', await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1))
+await p.close()
+p = await open(390, 844, 'dark'); await go(p, '/login'); await shot(p, 'login-mobile-dark'); await p.close()
+
+const real = problems.filter((x) => !/Failed to load resource.*(400|401|403)/.test(x))
+console.log(`\nUI E2E: ${pass} passed, ${fail} failed`)
+console.log(`Console problems: ${real.length}`); real.slice(0, 15).forEach((x) => console.log('  ' + x))
+await browser.close(); server.kill()

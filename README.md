@@ -19,5 +19,6 @@ npm run build
 Cloudflare Pages: build command `npm run build`, output `dist` (SPA fallback in `public/_redirects`).
 
 ## Docs
+- [Authentication and roles](docs/AUTHENTICATION.md) (Phase 4)
 
 `docs/SYSTEM_ARCHITECTURE.md`, `USER_FLOWS.md`, `TECHNICAL_DECISIONS.md`, `IMPLEMENTATION_ROADMAP.md`, `DATABASE_SCHEMA.md`, `SECURITY_MODEL.md`, `ER_DIAGRAM.md`.
