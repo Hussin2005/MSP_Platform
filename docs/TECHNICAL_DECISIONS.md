@@ -1,0 +1,83 @@
+# MSP Platform – Technical Decisions
+
+**Phase 1 deliverable – November 25, 2026**
+
+Architecture Decision Records (ADR style). Each records the decision, the alternatives, and why.
+
+---
+
+## ADR-001: Supabase as the entire backend
+
+**Decision:** Use Supabase (Auth + PostgreSQL + Storage + Edge Functions) as the only backend.
+**Alternatives:** custom Node/Nest API, Firebase, Pocketbase.
+**Rationale:** mandated by the Master Instructions; free tier covers the load; RLS gives database-enforced authorization without maintaining an API layer; migrations are plain SQL and version-controllable.
+**Consequence:** No server framework to deploy; sensitive logic lives in Edge Functions (Deno).
+
+## ADR-002: Authorization enforced by Row Level Security, not client checks
+
+**Decision:** Every table has RLS enabled with per-role policies; the frontend never decides access, it only renders what comes back.
+**Rationale:** client-side checks are bypassable by design. With RLS, a forged request from a modified client gets nothing.
+**Consequence:** A security-definer helper `current_user_role()` and membership-check helpers (`is_enrolled(course_id)`, `teaches(course_id)`) keep policies readable and non-recursive.
+
+## ADR-003: Single `profiles` table with a role column (one role per user)
+
+**Decision:** `profiles.role` in (`admin`,`instructor`,`student`), default `student`.
+**Alternatives:** Supabase app_metadata roles, many-to-many role tables.
+**Rationale:** one role per user matches the product; reading it from a table keeps admin role changes simple and auditable. JWT custom claims were rejected to avoid stale-token role drift.
+**Consequence:** Route guards read the role from `profiles` after login and cache it in app state.
+
+## ADR-004: Edge Functions for writes that must not be forgeable
+
+**Decision:** Grading, bonus points, attendance marking, admin-side enrollment changes and notification fan-out go through Edge Functions holding the service-role key.
+**Rationale:** RLS alone could let an instructor update any row their policy touches in unintended ways (e.g. score > max); a function adds validation that cannot be skipped.
+**Consequence:** Client calls `supabase.functions.invoke(...)`; functions validate caller identity, role, and business bounds before writing.
+
+## ADR-005: Course content keyed to courses, never to tracks
+
+**Decision:** `materials`, `sessions`, `assignments`, `attendance`, `enrollments` reference `course_id` only. Tracks are organizational.
+**Rationale:** the business rules state each course has independent content and enrollments. Students enroll in courses; track enrollment is a roll-up convenience.
+**Consequence:** Deleting or unpublishing a track never orphans data; course-level access checks stay simple.
+
+## ADR-006: Private Storage buckets with signed URLs
+
+**Decision:** `materials`, `submissions`, `avatars` are private buckets; the UI requests short-lived signed URLs.
+**Rationale:** course materials must not be public links; submissions are private to student + instructor + admin.
+**Consequence:** Storage RLS mirrors table policies (enrolled students and assigned instructors only).
+
+## ADR-007: Vite + React + TypeScript + Tailwind, no component library
+
+**Decision:** Hand-built reusable components styled with Tailwind.
+**Alternatives:** MUI, Ant Design, shadcn/ui.
+**Rationale:** mandated stack; Tailwind keeps bundle small on the free CDN; a small internal `shared` component set (tables, forms, modals, state wrappers) is enough.
+**Consequence:** Design tokens defined once in Tailwind config; responsive design is a per-component requirement.
+
+## ADR-008: Cloudflare Pages hosting wired to GitHub
+
+**Decision:** GitHub is the single source of truth; Cloudflare Pages builds `main` automatically (`npm run build`, output `dist/`).
+**Rationale:** mandated; free; atomic previews per PR.
+**Consequence:** Environment variables (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) are set in the Cloudflare dashboard, never committed.
+
+## ADR-009: Schema managed as version-controlled SQL migrations
+
+**Decision:** All DDL lives in `/supabase/migrations`, applied in order; no manual dashboard edits to production schema.
+**Rationale:** reproducible environments and reviewable security changes (RLS policies are code).
+**Consequence:** Every phase that touches the schema ships a new migration file.
+
+## ADR-010: No mock data, no placeholder interactions
+
+**Decision:** Every UI element is wired to the real backend or does not ship.
+**Rationale:** explicit Master Instruction rule.
+**Consequence:** Features land behind complete vertical slices (schema → policies → function → UI), and each screen implements loading, empty, error and success states.
+
+## ADR-011: Leaderboard and analytics as SQL views first
+
+**Decision:** Leaderboard = ranked view over `bonus_points` + assignment scores; admin analytics = aggregate views.
+**Alternatives:** precomputed tables with triggers.
+**Rationale:** free-tier friendly and always consistent; can be promoted to materialized views if reads become hot.
+**Consequence:** Views are created in migrations and covered by RLS-safe access patterns.
+
+## ADR-012: In-app notifications stored in a table, Realtime optional later
+
+**Decision:** Notifications are rows in `notifications`; the bell polls on navigation. Supabase Realtime subscription is a later enhancement.
+**Rationale:** keeps Phase-early scope small; Realtime adds connection management complexity.
+**Consequence:** The notification module is built so Realtime can be added without changing the table or UI contract.
