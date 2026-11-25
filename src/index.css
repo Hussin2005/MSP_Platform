@@ -1,0 +1,85 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Design tokens: space-separated RGB triplets so Tailwind opacity modifiers work. */
+:root {
+  --bg: 246 248 250;
+  --surface: 255 255 255;
+  --surface-2: 241 244 248;
+  --border: 224 229 236;
+  --border-strong: 190 199 211;
+  --fg: 23 31 42;
+  --fg-muted: 82 94 110;
+  --fg-subtle: 112 124 140;
+
+  --brand: 15 108 189;
+  --brand-hover: 17 94 163;
+  --brand-active: 12 82 144;
+  --brand-soft: 232 242 252;
+  --brand-soft-fg: 10 74 133;
+  --brand-fg: 255 255 255;
+
+  --success: 16 124 16;
+  --success-soft: 223 246 221;
+  --warning: 157 93 0;
+  --warning-soft: 255 244 206;
+  --danger: 196 43 28;
+  --danger-hover: 168 34 22;
+  --danger-soft: 253 231 233;
+  --info: 15 108 189;
+  --info-soft: 232 242 252;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: 13 17 23;
+  --surface: 22 27 34;
+  --surface-2: 33 39 48;
+  --border: 48 54 64;
+  --border-strong: 72 80 92;
+  --fg: 235 240 246;
+  --fg-muted: 168 178 191;
+  --fg-subtle: 134 145 160;
+
+  --brand: 71 158 245;
+  --brand-hover: 96 173 248;
+  --brand-active: 120 186 250;
+  --brand-soft: 17 40 66;
+  --brand-soft-fg: 144 200 252;
+  --brand-fg: 6 20 36;
+
+  --success: 84 181 84;
+  --success-soft: 20 48 22;
+  --warning: 241 183 62;
+  --warning-soft: 58 44 10;
+  --danger: 255 120 108;
+  --danger-hover: 255 146 136;
+  --danger-soft: 66 22 20;
+  --info: 71 158 245;
+  --info-soft: 17 40 66;
+  color-scheme: dark;
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body { @apply bg-bg text-fg font-sans antialiased; }
+  :focus-visible { @apply outline-none ring-2 ring-brand ring-offset-2 ring-offset-bg; }
+  ::selection { background: rgb(var(--brand) / 0.25); }
+  /* Respect user motion preferences. */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  }
+}
+
+@layer components {
+  .skeleton { @apply relative overflow-hidden rounded-md bg-surface-2; }
+  .skeleton::after {
+    content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgb(var(--fg) / 0.06), transparent);
+    animation: skeleton-shimmer 1.4s infinite;
+  }
+  [dir='rtl'] .skeleton::after { transform: translateX(100%); animation-name: skeleton-shimmer-rtl; }
+}
+@keyframes skeleton-shimmer { 100% { transform: translateX(100%); } }
+@keyframes skeleton-shimmer-rtl { 100% { transform: translateX(-100%); } }

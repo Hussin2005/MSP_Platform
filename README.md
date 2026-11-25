@@ -6,7 +6,17 @@ Microsoft Student Partners learning platform. Stack: React + TypeScript + Vite +
 
 - Phase 1 (architecture): done, see `docs/`.
 - Phase 2 (database and security): migrations in `supabase/migrations/`, tests in `supabase/tests/`.
-- No frontend yet.
+- Phase 3 (frontend foundation and design system): `src/`, see `docs/DESIGN_SYSTEM.md` and `docs/COMPONENT_STRUCTURE.md`. UI only, no dashboards or auth yet.
+
+## Run
+```
+npm install
+cp .env.example .env.local   # set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY (anon key only)
+npm run dev
+npm test
+npm run build
+```
+Cloudflare Pages: build command `npm run build`, output `dist` (SPA fallback in `public/_redirects`).
 
 ## Docs
 
