@@ -1,0 +1,236 @@
+import { useState } from 'react'
+import { SearchIcon } from '@/components/icons'
+import { PageHeader } from '@/components/PageHeader'
+import {
+  Badge, Button, Card, CardBody, CardHeader, ConfirmDialog, DataTable, FormField, Input, Pagination, Select, Tabs, TableToolbar, type BadgeTone,
+} from '@/components/ui'
+import { useAuth } from '@/features/auth/AuthProvider'
+import type { Role } from '@/features/auth/types'
+import { useToast } from '@/features/toast/ToastProvider'
+import { useAsyncData } from '@/hooks/useAsyncData'
+import { useFormState } from '@/hooks/useFormState'
+import { inviteInstructor, listInvites, listUsers, revokeInvite, setUserActive, setUserRole, type AdminUser, type Invite } from '@/services/admin'
+import { formatDate } from '@/utils/format'
+import { email as emailRule, required } from '@/utils/validators'
+
+const PAGE_SIZE = 10
+const roleOptions: { value: Role; label: string }[] = [
+  { value: 'student', label: 'Student' },
+  { value: 'instructor', label: 'Instructor' },
+  { value: 'admin', label: 'Admin' },
+]
+const inviteTone: Record<Invite['status'], BadgeTone> = { pending: 'warning', accepted: 'success', revoked: 'neutral' }
+
+function UsersTab() {
+  const { context } = useAuth()
+  const { toast } = useToast()
+  const [search, setSearch] = useState('')
+  const [query, setQuery] = useState('')
+  const [page, setPage] = useState(1)
+  const [toggle, setToggle] = useState<AdminUser | null>(null)
+  const [roleChange, setRoleChange] = useState<{ user: AdminUser; role: Role } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const { data, loading, error, reload } = useAsyncData(() => listUsers(query, page, PAGE_SIZE), [query, page])
+
+  async function run(action: () => Promise<void>, success: string) {
+    setBusy(true)
+    try {
+      await action()
+      toast({ title: success, tone: 'success' })
+      await reload()
+    } catch (e) {
+      toast({ title: 'Action failed', description: e instanceof Error ? e.message : undefined, tone: 'error' })
+    } finally {
+      setBusy(false)
+      setToggle(null)
+      setRoleChange(null)
+    }
+  }
+
+  return (
+    <>
+      <Card>
+        <TableToolbar>
+          <form
+            role="search"
+            className="flex w-full max-w-sm gap-2"
+            onSubmit={(e) => {
+              e.preventDefault()
+              setPage(1)
+              setQuery(search.trim())
+            }}
+          >
+            <Input aria-label="Search users" placeholder="Search name or email" leadingIcon={<SearchIcon width={16} height={16} />} value={search} onChange={(e) => setSearch(e.target.value)} />
+            <Button type="submit" variant="secondary">Search</Button>
+          </form>
+        </TableToolbar>
+        {error && <p role="alert" className="px-4 pb-3 text-sm text-danger">{error}</p>}
+        <DataTable
+          caption="Users"
+          loading={loading}
+          rows={data?.users ?? []}
+          rowKey={(u) => u.id}
+          emptyTitle="No users found"
+          columns={[
+            {
+              key: 'user',
+              header: 'User',
+              cell: (u) => (
+                <div className="min-w-0">
+                  <p className="truncate font-medium text-fg">{u.fullName || 'No name'}</p>
+                  <p className="truncate text-xs text-fg-muted">{u.email}</p>
+                </div>
+              ),
+            },
+            {
+              key: 'role',
+              header: 'Role',
+              cell: (u) => (
+                <Select
+                  aria-label={`Role for ${u.email}`}
+                  className="h-9 w-36"
+                  value={u.role ?? ''}
+                  disabled={u.id === context?.userId}
+                  options={roleOptions}
+                  onChange={(e) => e.target.value !== u.role && setRoleChange({ user: u, role: e.target.value as Role })}
+                />
+              ),
+            },
+            {
+              key: 'status',
+              header: 'Status',
+              cell: (u) => (
+                <div className="flex flex-wrap gap-1">
+                  <Badge tone={u.isActive ? 'success' : 'danger'}>{u.isActive ? 'Active' : 'Deactivated'}</Badge>
+                  {!u.emailConfirmed && <Badge tone="warning">Email unconfirmed</Badge>}
+                </div>
+              ),
+            },
+            { key: 'seen', header: 'Last sign-in', cell: (u) => (u.lastSignInAt ? formatDate(u.lastSignInAt) : 'Never') },
+            {
+              key: 'act',
+              header: '',
+              align: 'end',
+              cell: (u) =>
+                u.id === context?.userId ? (
+                  <span className="text-xs text-fg-subtle">You</span>
+                ) : (
+                  <Button size="sm" variant={u.isActive ? 'ghost' : 'secondary'} onClick={() => setToggle(u)}>
+                    {u.isActive ? 'Deactivate' : 'Activate'}
+                  </Button>
+                ),
+            },
+          ]}
+        />
+        <Pagination page={page} pageSize={PAGE_SIZE} total={data?.total ?? 0} onPageChange={setPage} className="border-t border-border px-4 py-3" />
+      </Card>
+
+      <ConfirmDialog
+        open={toggle !== null}
+        title={toggle?.isActive ? 'Deactivate this account?' : 'Activate this account?'}
+        description={toggle ? (toggle.isActive ? `${toggle.email} will be signed out and unable to sign in until you activate it again.` : `${toggle.email} will be able to sign in again.`) : ''}
+        confirmLabel={toggle?.isActive ? 'Deactivate' : 'Activate'}
+        destructive={toggle?.isActive}
+        loading={busy}
+        onCancel={() => setToggle(null)}
+        onConfirm={() => toggle && run(() => setUserActive(toggle.id, !toggle.isActive), toggle.isActive ? 'Account deactivated' : 'Account activated')}
+      />
+      <ConfirmDialog
+        open={roleChange !== null}
+        title="Change role?"
+        description={roleChange ? `${roleChange.user.email} will become ${roleChange.role}. Their previous role is removed.` : ''}
+        confirmLabel="Change role"
+        loading={busy}
+        onCancel={() => setRoleChange(null)}
+        onConfirm={() => roleChange && run(() => setUserRole(roleChange.user.id, roleChange.role), 'Role updated')}
+      />
+    </>
+  )
+}
+
+function InvitesTab() {
+  const { toast } = useToast()
+  const [formError, setFormError] = useState<string | null>(null)
+  const [revoking, setRevoking] = useState<Invite | null>(null)
+  const { data, loading, error, reload } = useAsyncData(listInvites, [])
+  const form = useFormState({ email: '' }, { email: [required('Enter the instructor email'), emailRule()] })
+
+  const onSubmit = form.handleSubmit(async (v) => {
+    setFormError(null)
+    try {
+      await inviteInstructor(v.email)
+      toast({ title: 'Invitation created', description: 'They become an instructor when they register and confirm this exact email.', tone: 'success' })
+      form.reset()
+      await reload()
+    } catch (e) {
+      setFormError(e instanceof Error ? e.message : 'Could not create the invitation')
+    }
+  })
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader title="Invite an instructor" description="The person registers on the sign-up page with this email and confirms it. Nobody can gain the instructor role any other way." />
+        <CardBody>
+          <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3 sm:flex-row sm:items-start">
+            <FormField label="Instructor email" error={form.errors.email} className="flex-1" required>
+              <Input type="email" inputMode="email" {...form.field('email')} />
+            </FormField>
+            <Button type="submit" loading={form.submitting} className="sm:mt-6">Create invitation</Button>
+          </form>
+          {formError && <p role="alert" className="mt-3 text-sm text-danger">{formError}</p>}
+        </CardBody>
+      </Card>
+      <Card>
+        {error && <p role="alert" className="px-4 py-3 text-sm text-danger">{error}</p>}
+        <DataTable
+          caption="Instructor invitations"
+          loading={loading}
+          rows={data ?? []}
+          rowKey={(i) => i.id}
+          emptyTitle="No invitations yet"
+          columns={[
+            { key: 'email', header: 'Email', cell: (i) => <span className="font-medium text-fg">{i.email}</span> },
+            { key: 'status', header: 'Status', cell: (i) => <Badge tone={inviteTone[i.status]} className="capitalize">{i.status}</Badge> },
+            { key: 'exp', header: 'Expires', cell: (i) => (i.status === 'pending' ? formatDate(i.expiresAt) : '') },
+            { key: 'act', header: '', align: 'end', cell: (i) => (i.status === 'pending' ? <Button size="sm" variant="ghost" onClick={() => setRevoking(i)}>Revoke</Button> : null) },
+          ]}
+        />
+      </Card>
+      <ConfirmDialog
+        open={revoking !== null}
+        title="Revoke invitation?"
+        description={revoking ? `${revoking.email} will no longer become an instructor by registering.` : ''}
+        confirmLabel="Revoke"
+        destructive
+        onCancel={() => setRevoking(null)}
+        onConfirm={async () => {
+          if (!revoking) return
+          try {
+            await revokeInvite(revoking.id)
+            toast({ title: 'Invitation revoked', tone: 'success' })
+            await reload()
+          } catch (e) {
+            toast({ title: 'Could not revoke', description: e instanceof Error ? e.message : undefined, tone: 'error' })
+          } finally {
+            setRevoking(null)
+          }
+        }}
+      />
+    </div>
+  )
+}
+
+export function AdminUsersPage() {
+  return (
+    <>
+      <PageHeader title="Users" description="View accounts, manage roles and activate or deactivate access." />
+      <Tabs
+        items={[
+          { id: 'users', label: 'Users', content: <UsersTab /> },
+          { id: 'invites', label: 'Instructor invitations', content: <InvitesTab /> },
+        ]}
+      />
+    </>
+  )
+}

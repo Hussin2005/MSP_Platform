@@ -7,14 +7,16 @@ type Rules<T> = { [K in keyof T]?: Validator<T[K]>[] }
  * Minimal reusable form state: values, touched, errors, per-field props and submit handling.
  * Validation runs on blur, on change after the first blur, and on submit.
  */
-export function useFormState<T extends Record<string, string>>(initial: T, rules: Rules<T>) {
+export function useFormState<T extends Record<string, string>>(initial: T, rulesInput: Rules<T> | ((values: T) => Rules<T>)) {
   const [values, setValues] = useState<T>(initial)
+  const rules = typeof rulesInput === 'function' ? rulesInput(values) : rulesInput
   const [touched, setTouched] = useState<Partial<Record<keyof T, boolean>>>({})
   const [submitting, setSubmitting] = useState(false)
 
   const errorFor = useCallback(
     (name: keyof T, v: T = values) => validate(v[name], (rules[name] ?? []) as Validator<T[keyof T]>[]),
-    [rules, values],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [JSON.stringify(Object.keys(rules)), values, rules],
   )
 
   const errors = Object.keys(values).reduce(

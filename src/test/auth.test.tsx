@@ -1,0 +1,265 @@
+import { render, screen, waitFor, act } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { createMemoryRouter, RouterProvider } from 'react-router-dom'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { routes } from '@/App'
+import { AuthProvider, friendlyAuthError, parseContext } from '@/features/auth/AuthProvider'
+import { getNavGroups } from '@/features/navigation/navConfig'
+import { ThemeProvider } from '@/features/theme/ThemeProvider'
+import { ToastProvider } from '@/features/toast/ToastProvider'
+
+type Listener = (event: string, session: unknown) => void
+
+/** A tiny in-memory stand-in for the Supabase client. Only what the auth layer calls. */
+function fakeClient(opts: { session?: { user: { id: string; email: string } } | null; context?: unknown; rpcError?: boolean } = {}) {
+  let listener: Listener = () => {}
+  let session = opts.session ?? null
+  const client = {
+    auth: {
+      getSession: vi.fn(async () => ({ data: { session } })),
+      onAuthStateChange: vi.fn((cb: Listener) => {
+        listener = cb
+        return { data: { subscription: { unsubscribe: vi.fn() } } }
+      }),
+      signInWithPassword: vi.fn(async ({ password }: { email: string; password: string }) => {
+        if (password !== 'Correct-pass1') return { data: {}, error: { message: 'Invalid login credentials', code: 'invalid_credentials', status: 400 } }
+        session = { user: { id: 'u1', email: 'a@b.co' } }
+        listener('SIGNED_IN', session)
+        return { data: { session }, error: null }
+      }),
+      signUp: vi.fn(async () => ({ data: { session: null, user: {} }, error: null })),
+      signOut: vi.fn(async () => {
+        session = null
+        listener('SIGNED_OUT', null)
+        return { error: null }
+      }),
+      resetPasswordForEmail: vi.fn(async () => ({ data: {}, error: null })),
+      updateUser: vi.fn(async () => ({ data: {}, error: null })),
+    },
+    rpc: vi.fn(async (name: string) => {
+      if (name !== 'my_context') return { data: null, error: null }
+      if (opts.rpcError) return { data: null, error: { message: 'JWT expired', code: 'PGRST303' } }
+      return { data: opts.context ?? null, error: null }
+    }),
+    from: vi.fn(() => {
+      const chain: Record<string, unknown> = {}
+      const fn = () => chain
+      Object.assign(chain, { select: fn, order: fn, eq: fn, in: fn, limit: fn, then: (r: (v: unknown) => void) => r({ data: [], error: null, count: 0 }) })
+      return chain
+    }),
+  }
+  return { client: client as unknown as SupabaseClient, raw: client, emit: (e: string, s: unknown) => listener(e, s), setSession: (s: typeof session) => (session = s) }
+}
+
+const ctx = (role: string, extra: Record<string, unknown> = {}) => ({ user_id: 'u1', full_name: 'Test User', is_active: true, profile_completed: true, roles: [role], role, ...extra })
+
+function renderAt(path: string, client: SupabaseClient) {
+  const router = createMemoryRouter(routes, { initialEntries: [path] })
+  render(
+    <ThemeProvider>
+      <ToastProvider>
+        <AuthProvider client={client}>
+          <RouterProvider router={router} />
+        </AuthProvider>
+      </ToastProvider>
+    </ThemeProvider>,
+  )
+  return router
+}
+
+const signedIn = { user: { id: 'u1', email: 'a@b.co' } }
+
+beforeEach(() => localStorage.clear())
+
+describe('protected routes', () => {
+  it('sends signed-out visitors to /login', async () => {
+    const f = fakeClient()
+    const router = renderAt('/admin/users', f.client)
+    await screen.findByRole('heading', { name: 'Sign in' })
+    expect(router.state.location.pathname).toBe('/login')
+  })
+
+  it('redirects / to the role dashboard', async () => {
+    for (const [role, path] of [['admin', '/admin'], ['instructor', '/instructor'], ['student', '/student']] as const) {
+      const f = fakeClient({ session: signedIn, context: ctx(role) })
+      const router = renderAt('/', f.client)
+      await waitFor(() => expect(router.state.location.pathname).toBe(path))
+    }
+  })
+
+  it('blocks a student from admin pages and shows the forbidden screen', async () => {
+    const f = fakeClient({ session: signedIn, context: ctx('student') })
+    const router = renderAt('/admin/users', f.client)
+    await screen.findByText('You do not have access to this page')
+    expect(router.state.location.pathname).toBe('/forbidden')
+  })
+
+  it('blocks an instructor from admin and student pages', async () => {
+    for (const p of ['/admin', '/student', '/student/catalog']) {
+      const f = fakeClient({ session: signedIn, context: ctx('instructor') })
+      const router = renderAt(p, f.client)
+      await waitFor(() => expect(router.state.location.pathname).toBe('/forbidden'))
+    }
+  })
+
+  it('blocks admins from the student area too (role-specific)', async () => {
+    const f = fakeClient({ session: signedIn, context: ctx('admin') })
+    const router = renderAt('/student', f.client)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/forbidden'))
+  })
+
+  it('sends a student with an incomplete profile to complete-profile', async () => {
+    const f = fakeClient({ session: signedIn, context: ctx('student', { profile_completed: false }) })
+    const router = renderAt('/student/catalog', f.client)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/complete-profile'))
+  })
+
+  it('lets signed-in users skip the login page', async () => {
+    const f = fakeClient({ session: signedIn, context: ctx('student') })
+    const router = renderAt('/login', f.client)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/student'))
+  })
+
+  it('shows only the links for the role', () => {
+    const labels = (r: 'admin' | 'instructor' | 'student') => getNavGroups(r).flatMap((g) => g.items.map((i) => i.label))
+    expect(labels('admin')).toContain('Users')
+    expect(labels('student')).not.toContain('Users')
+    expect(labels('instructor')).not.toContain('Users')
+    expect(labels('student')).toContain('Browse courses')
+  })
+})
+
+describe('session handling', () => {
+  it('signs out and shows a notice when the session ends (expiry)', async () => {
+    const f = fakeClient({ session: signedIn, context: ctx('student') })
+    const router = renderAt('/student', f.client)
+    await screen.findByRole('heading', { name: /Welcome/ })
+    await act(async () => f.emit('SIGNED_OUT', null))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
+    expect(await screen.findByText('Your session has ended. Please sign in again.')).toBeInTheDocument()
+  })
+
+  it('does not call a manual sign-out an expiry', async () => {
+    const f = fakeClient({ session: signedIn, context: ctx('student') })
+    renderAt('/student', f.client)
+    await screen.findByRole('heading', { name: /Welcome/ })
+    await userEvent.click(screen.getByRole('button', { name: 'Account menu' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Sign out' }))
+    await screen.findByRole('heading', { name: 'Sign in' })
+    expect(screen.queryByText('Your session has ended. Please sign in again.')).not.toBeInTheDocument()
+    expect(screen.getByText('You have been signed out.')).toBeInTheDocument()
+  })
+
+  it('signs a deactivated account out immediately', async () => {
+    const f = fakeClient({ session: signedIn, context: ctx('student', { is_active: false }) })
+    const router = renderAt('/student', f.client)
+    await waitFor(() => expect(f.raw.auth.signOut).toHaveBeenCalled())
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
+    expect(await screen.findByText('This account has been deactivated. Contact an administrator.')).toBeInTheDocument()
+  })
+
+  it('signs out when the token is rejected by the database', async () => {
+    const f = fakeClient({ session: signedIn, rpcError: true })
+    const router = renderAt('/student', f.client)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
+  })
+
+  it('treats a missing profile as not signed in', () => {
+    expect(parseContext(null)).toBeNull()
+    expect(parseContext({ user_id: 5 })).toBeNull()
+    expect(parseContext({ user_id: 'x', roles: ['admin', 'root'], role: 'root', is_active: true })).toMatchObject({ roles: ['admin'], role: null })
+  })
+})
+
+describe('login', () => {
+  it('shows a generic error for wrong credentials (no account probing)', async () => {
+    const f = fakeClient()
+    renderAt('/login', f.client)
+    await userEvent.type(await screen.findByLabelText(/Email/), 'a@b.co')
+    await userEvent.type(screen.getByLabelText(/Password/), 'wrong-pass1')
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Incorrect email or password.')
+  })
+
+  it('validates empty fields without calling the server', async () => {
+    const f = fakeClient()
+    renderAt('/login', f.client)
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByText('Enter your email')).toBeInTheDocument()
+    expect(f.raw.auth.signInWithPassword).not.toHaveBeenCalled()
+  })
+
+  it('signs in and lands on the role dashboard', async () => {
+    const f = fakeClient({ context: ctx('instructor') })
+    const router = renderAt('/login', f.client)
+    await userEvent.type(await screen.findByLabelText(/Email/), 'a@b.co')
+    await userEvent.type(screen.getByLabelText(/Password/), 'Correct-pass1')
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/instructor'))
+  })
+
+  it('maps backend errors to friendly messages', () => {
+    expect(friendlyAuthError({ code: 'email_not_confirmed' })).toMatch(/confirm your email/i)
+    expect(friendlyAuthError({ code: 'user_banned' })).toMatch(/deactivated/i)
+    expect(friendlyAuthError({ status: 429 })).toMatch(/too many/i)
+    expect(friendlyAuthError({ message: 'boom' })).toBe('Something went wrong. Please try again.')
+  })
+})
+
+describe('registration', () => {
+  it('checks password strength and confirmation', async () => {
+    const f = fakeClient()
+    renderAt('/register', f.client)
+    await userEvent.type(await screen.findByLabelText(/Full name/), 'Sara Ali')
+    await userEvent.type(screen.getByLabelText(/^Email/), 'sara@x.co')
+    await userEvent.type(screen.getByLabelText(/^Password/), 'short')
+    await userEvent.type(screen.getByLabelText(/Confirm password/), 'different')
+    await userEvent.click(screen.getByRole('button', { name: 'Create account' }))
+    expect(await screen.findByText('Use at least 8 characters with a letter and a number')).toBeInTheDocument()
+    expect(screen.getByText('Passwords do not match')).toBeInTheDocument()
+    expect(f.raw.auth.signUp).not.toHaveBeenCalled()
+  })
+
+  it('sends only name, email and password (never a role) and asks to confirm the email', async () => {
+    const f = fakeClient()
+    renderAt('/register', f.client)
+    await userEvent.type(await screen.findByLabelText(/Full name/), 'Sara Ali')
+    await userEvent.type(screen.getByLabelText(/^Email/), 'sara@x.co')
+    await userEvent.type(screen.getByLabelText(/^Password/), 'Good-pass1')
+    await userEvent.type(screen.getByLabelText(/Confirm password/), 'Good-pass1')
+    await userEvent.click(screen.getByRole('button', { name: 'Create account' }))
+    await screen.findByRole('heading', { name: 'Check your email' })
+    const arg = (f.raw.auth.signUp.mock.calls as unknown as unknown[][])[0][0] as { options: { data: Record<string, unknown> } }
+    expect(Object.keys(arg.options.data)).toEqual(['full_name'])
+  })
+})
+
+describe('password reset', () => {
+  it('gives the same answer for any email', async () => {
+    const f = fakeClient()
+    renderAt('/forgot-password', f.client)
+    await userEvent.type(await screen.findByLabelText(/Email/), 'nobody@x.co')
+    await userEvent.click(screen.getByRole('button', { name: 'Send reset link' }))
+    expect(await screen.findByText(/If an account exists for that email/)).toBeInTheDocument()
+  })
+
+  it('rejects the reset page without a recovery session', async () => {
+    const f = fakeClient()
+    renderAt('/reset-password', f.client)
+    expect(await screen.findByText('This reset link is invalid or has expired')).toBeInTheDocument()
+  })
+
+  it('updates the password with a recovery session, then signs out', async () => {
+    const f = fakeClient({ session: signedIn, context: ctx('student') })
+    const router = renderAt('/reset-password', f.client)
+    await waitFor(() => expect(f.raw.auth.getSession).toHaveBeenCalled())
+    await act(async () => f.emit('PASSWORD_RECOVERY', signedIn))
+    await userEvent.type(await screen.findByLabelText(/^New password/), 'Brand-new1')
+    await userEvent.type(screen.getByLabelText(/Confirm new password/), 'Brand-new1')
+    await userEvent.click(screen.getByRole('button', { name: 'Update password' }))
+    await waitFor(() => expect(f.raw.auth.updateUser).toHaveBeenCalledWith({ password: 'Brand-new1' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
+    expect(await screen.findByText(/Password updated/)).toBeInTheDocument()
+  })
+})

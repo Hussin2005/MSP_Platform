@@ -7,3 +7,4 @@ $P -d postgres -c "drop database if exists msp_test" -c "create database msp_tes
 $P -d msp_test -f supabase/tests/00_local_supabase_stub.sql
 for f in supabase/migrations/*.sql; do $P -d msp_test -f "$f"; done
 $P -d msp_test -f supabase/tests/security_tests.sql
+$P -d msp_test -f supabase/tests/auth_tests.sql

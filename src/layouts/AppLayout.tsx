@@ -47,7 +47,7 @@ export function AppLayout() {
           )}
           <Outlet />
         </main>
-        <footer className="border-t border-border px-4 py-4 text-center text-xs text-fg-subtle sm:px-6">MSP Platform · Phase 3 UI foundation</footer>
+        <footer className="border-t border-border px-4 py-4 text-center text-xs text-fg-subtle sm:px-6">MSP Platform</footer>
       </div>
     </div>
   )

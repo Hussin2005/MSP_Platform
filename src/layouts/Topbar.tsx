@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { BellIcon, ChevronDownIcon, LogOutIcon, MenuIcon, SettingsIcon, SidebarIcon, UserIcon } from '@/components/icons'
 import { Avatar, Dropdown, IconButton } from '@/components/ui'
 import { ThemeToggle } from '@/features/theme/ThemeToggle'
+import { useAuth } from '@/features/auth/AuthProvider'
 import { Logo } from './Logo'
 import { useNavigate } from 'react-router-dom'
 
@@ -13,6 +14,8 @@ interface TopbarProps {
 
 export function Topbar({ onOpenMobileNav, onToggleSidebar, sidebarCollapsed }: TopbarProps) {
   const navigate = useNavigate()
+  const { context, email, signOut } = useAuth()
+  const name = context?.fullName || email || 'Account'
   return (
     <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-border bg-surface/90 px-3 backdrop-blur sm:px-5">
       <IconButton label="Open navigation menu" onClick={onOpenMobileNav} className="lg:hidden">
@@ -44,20 +47,30 @@ export function Topbar({ onOpenMobileNav, onToggleSidebar, sidebarCollapsed }: T
               className="ms-1 flex items-center gap-2 rounded-full p-1 pe-2 transition-colors hover:bg-surface-2"
               {...props}
             >
-              <Avatar name="Guest" size="sm" />
+              <Avatar name={name} size="sm" />
               <ChevronDownIcon width={16} height={16} className="hidden text-fg-subtle sm:block" />
             </button>
           )}
           header={
             <div>
-              <p className="text-sm font-semibold text-fg">Guest</p>
-              <p className="text-xs text-fg-muted">Sign-in arrives in Phase 4</p>
+              <p className="max-w-[14rem] truncate text-sm font-semibold text-fg">{context?.fullName || 'Your account'}</p>
+              <p className="max-w-[14rem] truncate text-xs text-fg-muted">{email}</p>
+              {context?.role && <p className="mt-1 text-xs font-medium capitalize text-brand-soft-fg">{context.role}</p>}
             </div>
           }
           items={[
-            { id: 'profile', label: 'Profile', icon: <UserIcon width={16} height={16} />, disabled: true },
+            { id: 'profile', label: 'Profile', icon: <UserIcon width={16} height={16} />, onSelect: () => navigate('/profile') },
             { id: 'settings', label: 'Settings', icon: <SettingsIcon width={16} height={16} />, onSelect: () => navigate('/settings') },
-            { id: 'signout', label: 'Sign out', icon: <LogOutIcon width={16} height={16} />, disabled: true, separatorBefore: true },
+            {
+              id: 'signout',
+              label: 'Sign out',
+              icon: <LogOutIcon width={16} height={16} />,
+              separatorBefore: true,
+              onSelect: async () => {
+                await signOut()
+                navigate('/login', { replace: true })
+              },
+            },
           ]}
         />
       </div>

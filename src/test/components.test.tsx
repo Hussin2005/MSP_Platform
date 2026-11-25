@@ -1,50 +1,12 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import { routes } from '@/App'
 import { Button, ConfirmDialog, DataTable, Dialog, Dropdown, FormField, Input, Pagination, Tabs } from '@/components/ui'
 import { ThemeProvider, useTheme } from '@/features/theme/ThemeProvider'
 import { ToastProvider, useToast } from '@/features/toast/ToastProvider'
 import { email, minLength, required, validate } from '@/utils/validators'
 
-function renderApp(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] })
-  return render(
-    <ThemeProvider>
-      <ToastProvider>
-        <RouterProvider router={router} />
-      </ToastProvider>
-    </ThemeProvider>,
-  )
-}
-
-describe('routing', () => {
-  it.each([
-    ['/', 'Welcome to MSP Platform'],
-    ['/tracks', 'Tracks'],
-    ['/courses', 'Courses'],
-    ['/assignments', 'Assignments'],
-    ['/attendance', 'Attendance'],
-    ['/leaderboard', 'Leaderboard'],
-    ['/notifications', 'Notifications'],
-    ['/settings', 'Settings'],
-    ['/design-system', 'Design system'],
-    ['/nope', 'Page not found'],
-  ])('renders %s', (path, heading) => {
-    renderApp(path)
-    expect(screen.getByRole('heading', { level: 1, name: heading })).toBeInTheDocument()
-    expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument()
-  })
-
-  it('marks the current nav link and shows breadcrumbs', () => {
-    renderApp('/courses')
-    const main = screen.getAllByRole('navigation', { name: 'Main' })[0]
-    expect(within(main).getByRole('link', { name: 'Courses' })).toHaveAttribute('aria-current', 'page')
-    expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toHaveTextContent('Home')
-  })
-})
 
 describe('Button', () => {
   it('fires onClick, and is inert while loading', async () => {

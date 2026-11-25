@@ -60,6 +60,7 @@ insert into auth.users (id, email, raw_user_meta_data) values
  ('c0000000-0000-0000-0000-000000000003','stu3@t.test','{}');
 select tests.ok('signup ignores client role metadata (all new users are student only)',
   (select count(*) from public.user_roles where role <> 'student') = 0 and (select count(*) from public.user_roles) = 6);
+update public.profiles set profile_completed_at = now();  -- Phase 4: enrollment requests need a completed profile
 select public.bootstrap_first_admin('admin@t.test');
 select tests.ok('bootstrap creates exactly one admin', (select count(*) from public.user_roles where role='admin') = 1);
 select tests.fails('bootstrap cannot be run twice', $q$select public.bootstrap_first_admin('stu2@t.test')$q$);
@@ -100,7 +101,7 @@ insert into public.badges(id,code,name) values ('50000000-0000-0000-0000-0000000
 select tests.ok('RLS enabled on every public table',
   (select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace
    where n.nspname='public' and c.relkind='r' and not c.relrowsecurity) = 0);
-select tests.ok('all 25 required+extra tables exist', (select count(*) from information_schema.tables where table_schema='public' and table_type='BASE TABLE') = 25);
+select tests.ok('all 26 tables exist (25 from Phase 2 + instructor_invites)', (select count(*) from information_schema.tables where table_schema='public' and table_type='BASE TABLE') = 26);
 select tests.ok('every table uses a uuid primary key (except profiles->auth uuid, platform_settings text key)',
   (select count(*) from information_schema.columns c join information_schema.tables t using(table_schema,table_name)
    where c.table_schema='public' and t.table_type='BASE TABLE' and c.column_name='id' and c.data_type<>'uuid') = 0);

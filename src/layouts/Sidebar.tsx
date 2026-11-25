@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router-dom'
 import { cn } from '@/lib/cn'
-import { navGroups } from '@/features/navigation/navConfig'
+import { useAuth } from '@/features/auth/AuthProvider'
+import { getNavGroups } from '@/features/navigation/navConfig'
 import { Logo } from './Logo'
 
 interface SidebarNavProps {
@@ -10,6 +11,8 @@ interface SidebarNavProps {
 
 /** The nav list, shared by the desktop sidebar and the mobile drawer. */
 export function SidebarNav({ collapsed = false, onNavigate }: SidebarNavProps) {
+  const { context } = useAuth()
+  const navGroups = getNavGroups(context?.role ?? null)
   return (
     <nav aria-label="Main" className="flex-1 overflow-y-auto px-3 py-4">
       {navGroups.map((group, gi) => (

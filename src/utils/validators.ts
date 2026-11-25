@@ -24,3 +24,16 @@ export function validate<T>(value: T, validators: Validator<T>[]): string | unde
   }
   return undefined
 }
+
+/** At least 8 characters with a letter and a number. */
+export const strongPassword =
+  (message = 'Use at least 8 characters with a letter and a number'): Validator =>
+  (v) => (v.length >= 8 && /[A-Za-z]/.test(v) && /\d/.test(v) ? undefined : message)
+
+export const matches =
+  (other: string, message = 'Passwords do not match'): Validator =>
+  (v) => (v === other ? undefined : message)
+
+export const phone =
+  (message = 'Enter a valid phone number, e.g. +20 100 000 0000'): Validator =>
+  (v) => (v === '' || /^[+0-9 ()-]{7,20}$/.test(v) ? undefined : message)

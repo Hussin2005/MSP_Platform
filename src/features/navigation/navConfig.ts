@@ -1,33 +1,38 @@
-import { BellIcon, BookIcon, CalendarCheckIcon, ClipboardIcon, HomeIcon, LayersIcon, PaletteIcon, SettingsIcon, TrophyIcon } from '@/components/icons'
+import { BellIcon, BookIcon, ClipboardIcon, HomeIcon, PaletteIcon, SettingsIcon, UserIcon, UsersIcon } from '@/components/icons'
+import type { Role } from '@/features/auth/types'
 import type { NavGroup } from '@/types/nav'
 
+const account: NavGroup = {
+  label: 'Account',
+  items: [
+    { label: 'Profile', to: '/profile', icon: UserIcon },
+    { label: 'Notifications', to: '/notifications', icon: BellIcon },
+    { label: 'Settings', to: '/settings', icon: SettingsIcon },
+  ],
+}
+
 /**
- * Sidebar structure. Role-based filtering is added in Phase 4 together with auth;
- * the real feature pages replace these placeholder routes in later phases.
+ * Sidebar per role. This only decides what to SHOW. Access is enforced by the database and the route guards,
+ * so hiding a link is never the security boundary.
  */
-export const navGroups: NavGroup[] = [
-  {
-    items: [{ label: 'Overview', to: '/', icon: HomeIcon, end: true }],
-  },
-  {
-    label: 'Learning',
-    items: [
-      { label: 'Tracks', to: '/tracks', icon: LayersIcon },
-      { label: 'Courses', to: '/courses', icon: BookIcon },
-      { label: 'Assignments', to: '/assignments', icon: ClipboardIcon },
-      { label: 'Attendance', to: '/attendance', icon: CalendarCheckIcon },
-      { label: 'Leaderboard', to: '/leaderboard', icon: TrophyIcon },
-    ],
-  },
-  {
-    label: 'Account',
-    items: [
-      { label: 'Notifications', to: '/notifications', icon: BellIcon },
-      { label: 'Settings', to: '/settings', icon: SettingsIcon },
-    ],
-  },
-  {
-    label: 'Developer',
-    items: [{ label: 'Design system', to: '/design-system', icon: PaletteIcon }],
-  },
-]
+export function getNavGroups(role: Role | null): NavGroup[] {
+  switch (role) {
+    case 'admin':
+      return [
+        { items: [{ label: 'Dashboard', to: '/admin', icon: HomeIcon, end: true }] },
+        { label: 'Administration', items: [{ label: 'Users', to: '/admin/users', icon: UsersIcon }] },
+        account,
+        { label: 'Developer', items: [{ label: 'Design system', to: '/design-system', icon: PaletteIcon }] },
+      ]
+    case 'instructor':
+      return [{ items: [{ label: 'Dashboard', to: '/instructor', icon: HomeIcon, end: true }] }, account]
+    case 'student':
+      return [
+        { items: [{ label: 'Dashboard', to: '/student', icon: HomeIcon, end: true }] },
+        { label: 'Learning', items: [{ label: 'Browse courses', to: '/student/catalog', icon: BookIcon }, { label: 'My requests', to: '/student/requests', icon: ClipboardIcon }] },
+        account,
+      ]
+    default:
+      return [account]
+  }
+}

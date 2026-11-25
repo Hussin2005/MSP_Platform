@@ -1,0 +1,41 @@
+export type Role = 'admin' | 'instructor' | 'student'
+
+/** What `public.my_context()` returns. Roles come from the database, never from the JWT or the client. */
+export interface UserContext {
+  userId: string
+  fullName: string
+  isActive: boolean
+  profileCompleted: boolean
+  roles: Role[]
+  role: Role | null
+}
+
+export type AuthStatus = 'loading' | 'signed-out' | 'signed-in'
+
+/** Why the user was signed out without asking for it. Shown once on the login page. */
+export type AuthNotice = 'expired' | 'deactivated' | 'no-profile' | 'password-updated' | 'signed-out' | null
+
+export interface AuthResult {
+  error?: string
+  /** True when the account was created but needs email confirmation first. */
+  needsConfirmation?: boolean
+}
+
+export interface AuthContextValue {
+  configured: boolean
+  status: AuthStatus
+  email: string | null
+  context: UserContext | null
+  /** True while a password-recovery session is active (user clicked the reset link). */
+  recovery: boolean
+  notice: AuthNotice
+  clearNotice: () => void
+  signIn: (email: string, password: string) => Promise<AuthResult>
+  signUp: (input: { email: string; password: string; fullName: string }) => Promise<AuthResult>
+  signOut: () => Promise<void>
+  requestPasswordReset: (email: string) => Promise<AuthResult>
+  updatePassword: (password: string) => Promise<AuthResult>
+  refreshContext: () => Promise<void>
+}
+
+export const roleHome: Record<Role, string> = { admin: '/admin', instructor: '/instructor', student: '/student' }

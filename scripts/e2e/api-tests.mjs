@@ -1,0 +1,128 @@
+// Live security tests against the hosted Supabase project (real Auth + PostgREST + RLS), using only the PUBLIC key.
+// Requires fixtures from seed.sql. Usage: node scripts/e2e/api-tests.mjs
+import { readFileSync } from 'node:fs'
+const env = Object.fromEntries(readFileSync('.env.local', 'utf8').split('\n').filter((l) => l.includes('=') && !l.startsWith('#')).map((l) => [l.split('=')[0], l.slice(l.indexOf('=') + 1)]))
+const URL = env.VITE_SUPABASE_URL, KEY = env.VITE_SUPABASE_ANON_KEY
+const PW = 'E2e-Test-pass-1'
+const results = []
+const ok = (name, cond, detail = '') => { results.push({ name, ok: Boolean(cond), detail }); console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${cond ? '' : '  -> ' + detail}`) }
+
+async function auth(path, body, token) {
+  const r = await fetch(`${URL}/auth/v1/${path}`, { method: body?.__method ?? 'POST', headers: { apikey: KEY, 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(Object.fromEntries(Object.entries(body ?? {}).filter(([k]) => k !== '__method'))) })
+  return { status: r.status, json: await r.json().catch(() => ({})) }
+}
+async function login(email, password = PW) { return auth('token?grant_type=password', { email, password }) }
+async function rest(method, path, token, body, extra = {}) {
+  const r = await fetch(`${URL}/rest/v1/${path}`, { method, headers: { apikey: KEY, 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}), ...extra }, body: body ? JSON.stringify(body) : undefined })
+  const text = await r.text(); let json; try { json = JSON.parse(text) } catch { json = text }
+  return { status: r.status, json }
+}
+const rpc = (fn, token, args = {}) => rest('POST', `rpc/${fn}`, token, args)
+const denied = (r) => r.status >= 400
+
+// ---- invalid login ----
+let r = await login('e2e-student@msp-e2e.test', 'wrong-password-1')
+ok('invalid password is rejected (400 invalid_credentials)', r.status === 400 && r.json.error_code === 'invalid_credentials', JSON.stringify(r))
+const r2 = await login('nobody-here@msp-e2e.test', 'whatever-123')
+ok('unknown email gives the SAME error as a wrong password (no account probing)', r2.status === r.status && r2.json.error_code === r.json.error_code && r2.json.msg === r.json.msg)
+
+const S = (await login('e2e-student@msp-e2e.test')).json, A = (await login('e2e-admin@msp-e2e.test')).json, I = (await login('e2e-instructor@msp-e2e.test')).json
+const N = (await login('e2e-newstudent@msp-e2e.test')).json, O = (await login('e2e-other@msp-e2e.test')).json
+ok('valid logins return sessions for all roles', [S, A, I, N, O].every((x) => x.access_token && x.refresh_token))
+
+// ---- anonymous / tampered tokens ----
+r = await rest('GET', 'profiles?select=*', null)
+ok('anon key alone cannot read profiles', denied(r) || (Array.isArray(r.json) && r.json.length === 0), JSON.stringify(r).slice(0, 200))
+r = await rest('GET', 'profiles?select=*', S.access_token.slice(0, -4) + 'AAAA')
+ok('tampered JWT is rejected', r.status === 401, JSON.stringify(r).slice(0, 200))
+r = await rpc('my_context', null)
+ok('anon cannot call my_context', denied(r))
+
+// ---- my_context returns DB roles ----
+for (const [name, t, role] of [['student', S, 'student'], ['admin', A, 'admin'], ['instructor', I, 'instructor']]) {
+  r = await rpc('my_context', t.access_token)
+  ok(`my_context for ${name} reports role=${role} from the database`, r.json?.role === role, JSON.stringify(r.json))
+}
+
+// ---- role escalation attempts (as student) ----
+r = await rest('POST', 'user_roles', S.access_token, { user_id: S.user.id, role: 'admin' }, { prefer: 'return=minimal' })
+ok('student cannot insert an admin role row', denied(r), JSON.stringify(r))
+r = await rest('PATCH', `user_roles?user_id=eq.${S.user.id}`, S.access_token, { role: 'admin' }, { prefer: 'return=representation' })
+ok('student cannot update own role row', denied(r) || (Array.isArray(r.json) && r.json.length === 0), JSON.stringify(r))
+r = await rpc('grant_role', S.access_token, { _user: S.user.id, _role: 'admin' }); ok('student cannot call grant_role', denied(r))
+r = await rpc('set_user_role', S.access_token, { _user: S.user.id, _role: 'admin' }); ok('student cannot call set_user_role', denied(r))
+r = await rpc('invite_instructor', S.access_token, { _email: 'x@msp-e2e.test' }); ok('student cannot invite instructors', denied(r))
+r = await rpc('admin_list_users', S.access_token); ok('student cannot list users', denied(r))
+r = await rpc('bootstrap_first_admin', S.access_token, { _email: 'e2e-student@msp-e2e.test' }); ok('student cannot call bootstrap_first_admin', denied(r))
+r = await rest('PATCH', `profiles?id=eq.${S.user.id}`, S.access_token, { is_active: false }, { prefer: 'return=representation' }); ok('student cannot change own is_active', denied(r) || (Array.isArray(r.json) && r.json.length === 0), JSON.stringify(r))
+r = await rest('PATCH', `profiles?id=eq.${S.user.id}`, S.access_token, { profile_completed_at: null }, { prefer: 'return=representation' }); ok('student cannot edit profile_completed_at', denied(r))
+r = await rest('POST', 'auth/v1/admin/users', S.access_token, {}); ok('student cannot reach the auth admin API', denied(r))
+r = await auth('user', { __method: 'PUT', data: { role: 'admin' } }, S.access_token)
+r = await rpc('my_context', S.access_token); ok('writing role into user metadata does not change DB role', r.json?.role === 'student', JSON.stringify(r.json))
+r = await rpc('admin_list_users', I.access_token); ok('instructor cannot list users', denied(r))
+r = await rpc('set_user_role', I.access_token, { _user: S.user.id, _role: 'admin' }); ok('instructor cannot set roles', denied(r))
+
+// ---- cross-user data ----
+r = await rest('GET', `profiles?id=eq.${O.user.id}&select=id,phone`, S.access_token); ok("student cannot read another student's profile", Array.isArray(r.json) && r.json.length === 0, JSON.stringify(r))
+r = await rest('GET', 'profiles?select=id', S.access_token); ok('student sees only their own profile row', Array.isArray(r.json) && r.json.length === 1 && r.json[0].id === S.user.id, JSON.stringify(r))
+r = await rest('GET', 'user_roles?select=user_id', S.access_token); ok('student sees only their own role row', r.json.length === 1)
+r = await rest('GET', 'instructor_invites?select=*', S.access_token); ok('student cannot read invitations', Array.isArray(r.json) && r.json.length === 0 || denied(r))
+r = await rest('GET', 'audit_logs?select=*', S.access_token); ok('student cannot read audit logs', Array.isArray(r.json) && r.json.length === 0 || denied(r))
+r = await rest('GET', 'profiles?select=id', A.access_token); ok('admin can read all profiles', Array.isArray(r.json) && r.json.length >= 5, JSON.stringify(r).slice(0, 100))
+r = await rpc('admin_list_users', A.access_token, { _limit: 50 }); ok('admin can list users with emails', Array.isArray(r.json) && r.json.some((u) => u.email === 'e2e-student@msp-e2e.test'), JSON.stringify(r).slice(0, 150))
+
+// ---- profile completion + enrollment (approval required) ----
+r = await rest('POST', 'enrollment_requests', N.access_token, { course_id: 'e2e20000-0000-0000-0000-000000000001', student_id: N.user.id }, { prefer: 'return=minimal' })
+ok('student with incomplete profile cannot request enrollment', denied(r), JSON.stringify(r))
+r = await rpc('complete_profile', N.access_token, { _full_name: 'N', _phone: 'abc', _university: 'U' }); ok('complete_profile rejects invalid data', denied(r))
+r = await rpc('complete_profile', N.access_token, { _full_name: 'E2E New Student', _phone: '+20 100 000 0004', _university: 'E2E University', _department: 'CS' }); ok('complete_profile succeeds', r.status < 300, JSON.stringify(r))
+r = await rest('GET', 'tracks?select=id,title', S.access_token); ok('student browses tracks', r.json.some((t) => t.title === 'E2E Web Track'), JSON.stringify(r).slice(0, 100))
+r = await rest('GET', 'courses?select=id,title,status', S.access_token); ok('student sees the published course but not the draft', r.json.some((c) => c.title === 'E2E Course A') && !r.json.some((c) => c.title === 'E2E Course Draft'), JSON.stringify(r).slice(0, 200))
+r = await rest('POST', 'enrollment_requests', S.access_token, { course_id: 'e2e20000-0000-0000-0000-000000000002', student_id: S.user.id }, { prefer: 'return=minimal' }); ok('student cannot request an unpublished course', denied(r))
+r = await rest('POST', 'enrollment_requests', S.access_token, { course_id: 'e2e20000-0000-0000-0000-000000000001', student_id: O.user.id }, { prefer: 'return=minimal' }); ok('student cannot request enrollment for someone else', denied(r))
+r = await rest('POST', 'enrollment_requests', S.access_token, { course_id: 'e2e20000-0000-0000-0000-000000000001', student_id: S.user.id, status: 'approved' }, { prefer: 'return=minimal' }); ok('student cannot create an already-approved request', denied(r))
+r = await rest('POST', 'enrollment_requests', S.access_token, { course_id: 'e2e20000-0000-0000-0000-000000000001', student_id: S.user.id }, { prefer: 'return=representation' }); ok('student requests enrollment', r.status === 201, JSON.stringify(r))
+const reqId = r.json?.[0]?.id
+r = await rest('POST', 'enrollment_requests', S.access_token, { course_id: 'e2e20000-0000-0000-0000-000000000001', student_id: S.user.id }, { prefer: 'return=minimal' }); ok('duplicate pending request rejected', denied(r))
+r = await rest('GET', 'course_modules?select=id', S.access_token); ok('pending request gives NO access to course content', Array.isArray(r.json) && r.json.length === 0, JSON.stringify(r))
+r = await rpc('decide_enrollment_request', S.access_token, { _request: reqId, _approve: true }); ok('student cannot approve own request', denied(r))
+r = await rpc('enroll_student', S.access_token, { _course: 'e2e20000-0000-0000-0000-000000000001', _student: S.user.id }); ok('student cannot enroll self', denied(r))
+r = await rest('GET', 'enrollment_requests?select=id', O.access_token); ok("another student cannot see the first student's request", r.json.length === 0)
+r = await rpc('decide_enrollment_request', A.access_token, { _request: reqId, _approve: true }); ok('admin approves the request', r.status < 300, JSON.stringify(r))
+r = await rest('GET', 'course_modules?select=title', S.access_token); ok('after approval the student sees course content', r.json.length === 1)
+r = await rest('GET', 'course_modules?select=title', O.access_token); ok('a different student still sees none', r.json.length === 0)
+
+// ---- instructor invitation claimed only by a confirmed email ----
+r = await rpc('invite_instructor', A.access_token, { _email: 'E2E-Teacher@msp-e2e.test ' }); ok('admin invites an instructor', r.status < 300, JSON.stringify(r))
+r = await rpc('invite_instructor', A.access_token, { _email: 'bad' }); ok('invalid invite email rejected', denied(r))
+r = await rest('GET', 'instructor_invites?select=email,status', A.access_token); ok('admin sees the pending invite (normalised email)', r.json.some((i) => i.email === 'e2e-teacher@msp-e2e.test' && i.status === 'pending'), JSON.stringify(r))
+
+// ---- self-service password change + session revocation ----
+r = await auth('user', { __method: 'PUT', password: 'E2e-New-pass-2' }, O.access_token)
+ok('signed-in user can change password', r.status === 200, JSON.stringify(r).slice(0, 200))
+r = await login('e2e-other@msp-e2e.test'); ok('old password no longer works', r.status === 400)
+const O2 = await login('e2e-other@msp-e2e.test', 'E2e-New-pass-2'); ok('new password works', O2.status === 200)
+r = await auth('user', { __method: 'PUT', password: 'short' }, O2.json.access_token); ok('weak password rejected by the server', r.status >= 400, JSON.stringify(r).slice(0, 150))
+r = await auth('logout', {}, O2.json.access_token); ok('logout succeeds', r.status === 204 || r.status === 200)
+r = await auth('token?grant_type=refresh_token', { refresh_token: O2.json.refresh_token }); ok('after logout the refresh token cannot renew the session (session expired)', r.status >= 400, JSON.stringify(r).slice(0, 150))
+
+// ---- deactivation ----
+r = await rpc('set_user_active', A.access_token, { _user: N.user.id, _active: false }); ok('admin deactivates a user', r.status < 300, JSON.stringify(r))
+r = await login('e2e-newstudent@msp-e2e.test'); ok('deactivated user cannot sign in', r.status >= 400 && /ban|deactiv/i.test(JSON.stringify(r.json)), JSON.stringify(r))
+r = await auth('token?grant_type=refresh_token', { refresh_token: N.refresh_token }); ok('deactivated user cannot refresh an existing session', r.status >= 400, JSON.stringify(r).slice(0, 150))
+r = await rpc('my_context', N.access_token); ok('existing token of a deactivated user reports is_active=false', r.json?.is_active === false, JSON.stringify(r.json))
+r = await rest('POST', 'enrollment_requests', N.access_token, { course_id: 'e2e20000-0000-0000-0000-000000000001', student_id: N.user.id }, { prefer: 'return=minimal' }); ok('deactivated user cannot request enrollment', denied(r))
+r = await rpc('set_user_active', A.access_token, { _user: A.user.id, _active: false }); ok('admin cannot deactivate self', denied(r))
+r = await rpc('set_user_role', A.access_token, { _user: A.user.id, _role: 'student' }); ok('admin cannot change own role', denied(r))
+r = await rpc('set_user_active', A.access_token, { _user: N.user.id, _active: true }); ok('admin reactivates', r.status < 300)
+r = await login('e2e-newstudent@msp-e2e.test'); ok('reactivated user can sign in again', r.status === 200)
+
+// ---- password reset email request + signup behaviour of the built-in sender ----
+r = await auth('recover', { email: 'someone-not-a-member@msp-e2e.test' })
+console.log('INFO  /recover for a non-team address ->', r.status, JSON.stringify(r.json).slice(0, 160))
+r = await auth('signup', { email: 'e2e-signup-probe@msp-e2e.test', password: 'E2e-Test-pass-1', data: { full_name: 'Probe', role: 'admin' } })
+console.log('INFO  /signup for a non-team address ->', r.status, JSON.stringify(r.json).slice(0, 200))
+
+const failed = results.filter((x) => !x.ok)
+console.log(`\nTOTAL ${results.length} checks, ${failed.length} failed`)
+process.exit(failed.length ? 1 : 0)

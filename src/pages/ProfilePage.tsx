@@ -1,0 +1,100 @@
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { PageHeader } from '@/components/PageHeader'
+import { Badge, Button, Card, CardBody, CardHeader, FormField, Input, Skeleton } from '@/components/ui'
+import { useAuth } from '@/features/auth/AuthProvider'
+import { roleHome } from '@/features/auth/types'
+import { useToast } from '@/features/toast/ToastProvider'
+import { useAsyncData } from '@/hooks/useAsyncData'
+import { useFormState } from '@/hooks/useFormState'
+import { getMyProfile, saveProfile, type Profile } from '@/services/profile'
+import { maxLength, minLength, phone, required } from '@/utils/validators'
+
+function ProfileForm({ profile, onboarding }: { profile: Profile; onboarding: boolean }) {
+  const { refreshContext, context } = useAuth()
+  const { toast } = useToast()
+  const navigate = useNavigate()
+  const [formError, setFormError] = useState<string | null>(null)
+  const form = useFormState(
+    { fullName: profile.fullName, phone: profile.phone, university: profile.university, department: profile.department },
+    {
+      fullName: [required('Enter your full name'), minLength(2), maxLength(200)],
+      phone: [required('Enter your phone number'), phone()],
+      university: [required('Enter your university'), maxLength(200)],
+      department: [maxLength(200)],
+    },
+  )
+
+  const onSubmit = form.handleSubmit(async (v) => {
+    setFormError(null)
+    try {
+      await saveProfile(v)
+      await refreshContext()
+      toast({ title: 'Profile saved', tone: 'success' })
+      if (onboarding && context?.role) navigate(roleHome[context.role], { replace: true })
+    } catch (e) {
+      setFormError(e instanceof Error ? e.message : 'Could not save your profile')
+    }
+  })
+
+  return (
+    <form onSubmit={onSubmit} noValidate className="space-y-4">
+      {formError && (
+        <p role="alert" className="rounded-md bg-danger-soft px-3 py-2.5 text-sm text-danger">
+          {formError}
+        </p>
+      )}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <FormField label="Full name" error={form.errors.fullName} required>
+          <Input autoComplete="name" {...form.field('fullName')} />
+        </FormField>
+        <FormField label="Phone" hint="Include the country code." error={form.errors.phone} required>
+          <Input type="tel" autoComplete="tel" inputMode="tel" {...form.field('phone')} />
+        </FormField>
+        <FormField label="University" error={form.errors.university} required>
+          <Input autoComplete="organization" {...form.field('university')} />
+        </FormField>
+        <FormField label="Department or major" error={form.errors.department}>
+          <Input {...form.field('department')} />
+        </FormField>
+      </div>
+      <div className="flex justify-end">
+        <Button type="submit" loading={form.submitting}>
+          {onboarding ? 'Save and continue' : 'Save changes'}
+        </Button>
+      </div>
+    </form>
+  )
+}
+
+export function ProfilePage({ onboarding = false }: { onboarding?: boolean }) {
+  const { context, email } = useAuth()
+  const { data, loading, error } = useAsyncData(() => getMyProfile(context!.userId), [context?.userId])
+  return (
+    <>
+      <PageHeader
+        title={onboarding ? 'Complete your profile' : 'Your profile'}
+        description={onboarding ? 'We need a few details before you can browse courses and request enrollment.' : 'Your personal information.'}
+      />
+      <Card className="max-w-3xl">
+        <CardHeader
+          title="Personal information"
+          description={email ?? undefined}
+          action={context?.role ? <Badge tone="brand" className="capitalize">{context.role}</Badge> : undefined}
+        />
+        <CardBody>
+          {loading ? (
+            <div className="space-y-3">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+            </div>
+          ) : error || !data ? (
+            <p role="alert" className="text-sm text-danger">{error ?? 'Could not load your profile'}</p>
+          ) : (
+            <ProfileForm profile={data} onboarding={onboarding} />
+          )}
+        </CardBody>
+      </Card>
+    </>
+  )
+}
