@@ -31,6 +31,14 @@ import { StudentTrackPage } from '@/pages/student/StudentTrackPage'
 import { StudentTracksPage } from '@/pages/student/StudentTracksPage'
 import { StudentDashboardPage } from '@/pages/student/StudentDashboardPage'
 import { StudentApplicationsPage } from '@/pages/student/StudentApplicationsPage'
+import { StudentAttendancePage } from '@/pages/student/StudentAttendancePage'
+import { AchievementsPage } from '@/pages/student/AchievementsPage'
+import { InstructorAttendancePage } from '@/pages/instructor/InstructorAttendancePage'
+import { InstructorPointsPage } from '@/pages/instructor/InstructorPointsPage'
+import { AdminAttendancePage } from '@/pages/admin/AdminAttendancePage'
+import { AdminPointsPage } from '@/pages/admin/AdminPointsPage'
+import { AdminBadgesPage } from '@/pages/admin/AdminBadgesPage'
+import { LeaderboardPage } from '@/pages/LeaderboardPage'
 
 /**
  * Route guards only choose which screen to show. Real access control is in the database (RLS + secure functions),
@@ -64,6 +72,7 @@ export const routes: RouteObject[] = [
           { path: 'notifications', element: <NotificationsPage />, handle: { crumb: 'Notifications' } },
           { path: 'settings', element: <SettingsPage />, handle: { crumb: 'Settings' } },
           { path: 'forbidden', element: <ForbiddenPage />, handle: { crumb: 'No access' } },
+          { path: 'leaderboard', element: <LeaderboardPage />, handle: { crumb: 'Leaderboard' } },
           {
             element: <RequireRole roles={['admin']} />,
             children: [
@@ -72,6 +81,9 @@ export const routes: RouteObject[] = [
               { path: 'admin/tracks', element: <AdminTracksPage />, handle: { crumb: 'Tracks' } },
               { path: 'admin/tracks/:trackId/content', element: <AdminTrackContentPage />, handle: { crumb: 'Track content' } },
               { path: 'admin/tracks/:trackId/assignments', element: <AdminTrackAssignmentsPage />, handle: { crumb: 'Assignments' } },
+              { path: 'admin/attendance', element: <AdminAttendancePage />, handle: { crumb: 'Attendance' } },
+              { path: 'admin/points', element: <AdminPointsPage />, handle: { crumb: 'Points' } },
+              { path: 'admin/badges', element: <AdminBadgesPage />, handle: { crumb: 'Badges' } },
               { path: 'admin/assignments/:assignmentId', element: <AssignmentSubmissionsPage backTo={(t) => `/admin/tracks/${t}/assignments`} />, handle: { crumb: 'Submissions' } },
               { path: 'admin/applications', element: <ApplicationsListPage basePath="/admin/applications" />, handle: { crumb: 'Applications' } },
               { path: 'admin/applications/:id', element: <ApplicationDetailPage backTo="/admin/applications" />, handle: { crumb: 'Application' } },
@@ -85,6 +97,8 @@ export const routes: RouteObject[] = [
               { path: 'instructor/track', element: <InstructorTrackPage />, handle: { crumb: 'My track' } },
               { path: 'instructor/assignments', element: <InstructorAssignmentsPage />, handle: { crumb: 'Assignments' } },
               { path: 'instructor/assignments/:assignmentId', element: <AssignmentSubmissionsPage backTo={() => '/instructor/assignments'} />, handle: { crumb: 'Submissions' } },
+              { path: 'instructor/attendance', element: <InstructorAttendancePage />, handle: { crumb: 'Attendance' } },
+              { path: 'instructor/points', element: <InstructorPointsPage />, handle: { crumb: 'Points' } },
               { path: 'instructor/applications', element: <ApplicationsListPage basePath="/instructor/applications" />, handle: { crumb: 'Applications' } },
               { path: 'instructor/applications/:id', element: <ApplicationDetailPage backTo="/instructor/applications" />, handle: { crumb: 'Application' } },
             ],
@@ -102,6 +116,8 @@ export const routes: RouteObject[] = [
                   { path: 'student/assignments/:assignmentId', element: <StudentAssignmentPage />, handle: { crumb: 'Assignment' } },
                   { path: 'student/catalog', element: <StudentCatalogPage />, handle: { crumb: 'Browse tracks' } },
                   { path: 'student/applications', element: <StudentApplicationsPage />, handle: { crumb: 'My applications' } },
+                  { path: 'student/achievements', element: <AchievementsPage />, handle: { crumb: 'Achievements' } },
+                  { path: 'student/attendance', element: <StudentAttendancePage />, handle: { crumb: 'My attendance' } },
                 ],
               },
             ],

@@ -21,5 +21,6 @@ Cloudflare Pages: build command `npm run build`, output `dist` (SPA fallback in 
 ## Docs
 - [Authentication and roles](docs/AUTHENTICATION.md) (Phase 4)
 - [Track applications and admission](docs/APPLICATIONS.md)
+- [Attendance and gamification](docs/GAMIFICATION.md)
 
 `docs/SYSTEM_ARCHITECTURE.md`, `USER_FLOWS.md`, `TECHNICAL_DECISIONS.md`, `IMPLEMENTATION_ROADMAP.md`, `DATABASE_SCHEMA.md`, `SECURITY_MODEL.md`, `ER_DIAGRAM.md`.

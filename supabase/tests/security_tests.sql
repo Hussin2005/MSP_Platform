@@ -174,8 +174,9 @@ select tests.fails('negative grade rejected', format($q$select public.grade_subm
 select tests.works('instructor grades own-track submission', format($q$select public.grade_submission(%L, 8, 'Nice work')$q$, (select id from public.submissions limit 1)));
 select tests.count_is('feedback stored', 'select 1 from public.submission_feedback', 1);
 select tests.fails('instructor cannot write grades directly', $q$update public.grades set score=10$q$);
-select tests.works('attendance for own track session', $q$select public.record_attendance('30000000-0000-0000-0000-000000000001', '[{"student_id":"c0000000-0000-0000-0000-000000000001","status":"present"},{"student_id":"c0000000-0000-0000-0000-000000000002","status":"late"}]'::jsonb)$q$);
-select tests.works('re-recording attendance updates instead of duplicating', $q$select public.record_attendance('30000000-0000-0000-0000-000000000001', '[{"student_id":"c0000000-0000-0000-0000-000000000001","status":"absent"}]'::jsonb)$q$);
+-- Phase 8: recording attendance also awards points; these two checks cover recording only, so they opt out of points.
+select tests.works('attendance for own track session', $q$select public.record_attendance('30000000-0000-0000-0000-000000000001', '[{"student_id":"c0000000-0000-0000-0000-000000000001","status":"present"},{"student_id":"c0000000-0000-0000-0000-000000000002","status":"late"}]'::jsonb, false)$q$);
+select tests.works('re-recording attendance updates instead of duplicating', $q$select public.record_attendance('30000000-0000-0000-0000-000000000001', '[{"student_id":"c0000000-0000-0000-0000-000000000001","status":"absent"}]'::jsonb, false)$q$);
 select tests.count_is('exactly one attendance row per student+session', $q$select 1 from public.attendance_records where student_id='c0000000-0000-0000-0000-000000000001'$q$, 1);
 select tests.fails('attendance for other track session rejected', $q$select public.record_attendance('30000000-0000-0000-0000-000000000002', '[]'::jsonb)$q$);
 select tests.fails('attendance for non-enrolled student rejected', $q$select public.record_attendance('30000000-0000-0000-0000-000000000001', '[{"student_id":"c0000000-0000-0000-0000-000000000003","status":"present"}]'::jsonb)$q$);

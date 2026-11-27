@@ -193,7 +193,8 @@ select tests.ok('delete: returns the stored file paths to remove', (select count
 select tests.as_owner();
 select tests.count_is('the deleted session materials are gone', $q$select 1 from public.learning_materials where id='10000000-0000-0000-0000-000000000002'$q$, 0);
 select tests.as_user('b0000000-0000-0000-0000-000000000001');
-select tests.works('instructor records attendance', $q$select public.record_attendance((select id from public.track_sessions where title='S3'), '[{"student_id":"c0000000-0000-0000-0000-000000000001","status":"present"}]'::jsonb)$q$);
+-- Phase 8: points are awarded by the attendance rules; this check covers recording only.
+select tests.works('instructor records attendance', $q$select public.record_attendance((select id from public.track_sessions where title='S3'), '[{"student_id":"c0000000-0000-0000-0000-000000000001","status":"present"}]'::jsonb, false)$q$);
 select tests.fails('a session with attendance cannot be deleted', $q$select public.delete_session((select id from public.track_sessions where title='S3'), 'delete')$q$);
 select tests.works('...but can be archived', $q$update public.track_sessions set status='archived' where title='S3'$q$);
 
