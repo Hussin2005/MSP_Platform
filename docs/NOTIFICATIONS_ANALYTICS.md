@@ -1,0 +1,29 @@
+# Notifications, analytics and reports (Phase 9)
+
+Migration: `supabase/migrations/20261201090000_notifications_analytics.sql`.
+Tests: `scripts/e2e/phase9-api.mjs` (real API, 147 checks), `scripts/e2e/phase9-ui.mjs` (browser, 19 checks), `src/test/csv.test.ts`.
+
+## Notifications
+- In-app notifications exist for: new application, status change, interview, accept/reject, new enrollment, new session, new material, new assignment, deadline soon, evaluation/grade (feedback is part of it), attendance recorded or corrected, points and badges.
+- Each type maps to a category (`notification_category()`): applications, account, enrollments, content, assignments, grading, attendance, rewards.
+- Preferences: `my_notification_preferences()` / `set_notification_preference()`. Applications and account are critical and cannot be switched off (the database refuses). A `before insert` trigger on `notifications` applies the preference, so every notification path respects it.
+- A student accepted through an application gets only the acceptance notice, not a second "enrolled" one. Instructors of the track are told about every new student.
+- Email stays on the approved Phase 5 workflow: every assigned instructor gets an email per new application, admins when nobody is assigned, links are app paths that need sign-in, bodies carry the student's name only, one outbox row per application + recipient + kind (no duplicates), retries with backoff, failed rows kept. Other events are in-app only, to stay inside the free Gmail limit.
+- Admin page `/admin/emails`: sent / queued / failed counts, list without bodies, retry for failed rows.
+
+## Analytics (all server-side, role-checked, set-based)
+- Admin: `admin_overview`, `application_trend`, `admin_enrollment_distribution`, `admin_activity` (paginated, no row contents).
+- Instructor and admin: `track_analytics_list` (one row per track the caller manages; instructors only get assigned tracks) and `track_analytics(track)` (applicants, accepted, active, sessions, attendance rate and per session, assignment completion and evaluation, points). Leaderboard reuses `leaderboard(track)`.
+- Pages: `/admin`, `/instructor/analytics`, `/analytics/tracks/:trackId`.
+
+## Reports
+- `report_applications`, `report_attendance`, `report_submissions`, `report_students`: manager-only, paginated (max 1000 per call), names and learning data only (no emails, phones or application text).
+- `/reports` builds CSV in the browser page by page (500 rows per request, 50,000 max). Cells starting with `= + - @` are neutralised against spreadsheet formulas.
+
+## Performance
+Aggregates run once per request with grouped CTEs (no per-track queries). New indexes: applications by track and date, enrollments by track and status, attendance by track and status, audit log by date, notifications by user and category, outbox by status. Lists are paginated; the frontend never loads whole tables.
+
+## Known limits
+- Email only for the application workflow; other events are in-app.
+- Preferences cover in-app notifications only.
+- Activity feed reads the audit log, so wording is generic ("Created session").
