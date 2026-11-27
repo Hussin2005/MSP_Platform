@@ -28,7 +28,7 @@ const swatches = [
 interface DemoRow { id: string; name: string; track: string; status: 'Active' | 'Draft' | 'Archived'; learners: number }
 const demoRows: DemoRow[] = Array.from({ length: 23 }, (_, i) => ({
   id: String(i + 1),
-  name: `Sample course ${i + 1}`,
+  name: `Sample track ${i + 1}`,
   track: ['Web', 'Cloud', 'AI', 'Data'][i % 4],
   status: (['Active', 'Draft', 'Archived'] as const)[i % 3],
   learners: (i * 7) % 40,
@@ -50,7 +50,7 @@ export function DesignSystemPage() {
   )
 
   const columns: Column<DemoRow>[] = [
-    { key: 'name', header: 'Course', cell: (r) => <span className="font-medium">{r.name}</span> },
+    { key: 'name', header: 'Track', cell: (r) => <span className="font-medium">{r.name}</span> },
     { key: 'track', header: 'Track', cell: (r) => r.track },
     { key: 'status', header: 'Status', cell: (r) => <Badge tone={statusTone[r.status]}>{r.status}</Badge> },
     { key: 'learners', header: 'Learners', align: 'end', cell: (r) => r.learners },
@@ -130,7 +130,7 @@ export function DesignSystemPage() {
                 />
               </FormField>
               <FormField label="Search" hint="Input with a leading icon">
-                <Input type="search" placeholder="Search courses" leadingIcon={<SearchIcon width={16} height={16} />} />
+                <Input type="search" placeholder="Search tracks" leadingIcon={<SearchIcon width={16} height={16} />} />
               </FormField>
               <FormField label="Notes" className="sm:col-span-2">
                 <Textarea placeholder="Optional" {...form.field('notes')} />
@@ -181,11 +181,11 @@ export function DesignSystemPage() {
           <div className="flex items-center justify-end gap-2 border-b border-border px-4 py-3">
             <Button size="sm" variant="secondary" onClick={() => { setTableLoading(true); setTimeout(() => setTableLoading(false), 1200) }}>Simulate loading</Button>
           </div>
-          <DataTable caption="Sample courses" columns={columns} rows={rows} rowKey={(r) => r.id} loading={tableLoading} />
+          <DataTable caption="Sample tracks" columns={columns} rows={rows} rowKey={(r) => r.id} loading={tableLoading} />
           <Pagination page={page} pageSize={pageSize} total={demoRows.length} onPageChange={setPage} className="border-t border-border" />
         </Card>
         <Card className="mt-4">
-          <DataTable caption="Empty example" columns={columns} rows={[]} rowKey={(r) => r.id} emptyTitle="No courses yet" emptyDescription="Courses you create will be listed here." />
+          <DataTable caption="Empty example" columns={columns} rows={[]} rowKey={(r) => r.id} emptyTitle="No tracks yet" emptyDescription="Tracks you create will be listed here." />
         </Card>
       </Section>
 

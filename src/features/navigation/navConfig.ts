@@ -20,7 +20,7 @@ export function getNavGroups(role: Role | null): NavGroup[] {
     case 'admin':
       return [
         { items: [{ label: 'Dashboard', to: '/admin', icon: HomeIcon, end: true }] },
-        { label: 'Administration', items: [{ label: 'Users', to: '/admin/users', icon: UsersIcon }] },
+        { label: 'Administration', items: [{ label: 'Tracks', to: '/admin/tracks', icon: BookIcon }, { label: 'Users', to: '/admin/users', icon: UsersIcon }] },
         account,
         { label: 'Developer', items: [{ label: 'Design system', to: '/design-system', icon: PaletteIcon }] },
       ]
@@ -29,7 +29,7 @@ export function getNavGroups(role: Role | null): NavGroup[] {
     case 'student':
       return [
         { items: [{ label: 'Dashboard', to: '/student', icon: HomeIcon, end: true }] },
-        { label: 'Learning', items: [{ label: 'Browse courses', to: '/student/catalog', icon: BookIcon }, { label: 'My requests', to: '/student/requests', icon: ClipboardIcon }] },
+        { label: 'Learning', items: [{ label: 'Browse tracks', to: '/student/catalog', icon: BookIcon }, { label: 'My requests', to: '/student/requests', icon: ClipboardIcon }] },
         account,
       ]
     default:

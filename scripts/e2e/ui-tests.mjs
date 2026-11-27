@@ -6,7 +6,7 @@ import { mkdirSync } from 'node:fs'
 
 const CHROME = process.env.CHROME_PATH || '/usr/bin/google-chrome'
 const BASE = 'http://127.0.0.1:4174'
-const OUT = 'docs/screenshots/phase4'
+const OUT = 'docs/screenshots/tracks'
 const PW = 'E2e-Test-pass-1'
 mkdirSync(OUT, { recursive: true })
 const server = spawn('npx', ['vite', 'preview', '--port', '4174', '--strictPort', '--host', '127.0.0.1'], { stdio: 'ignore' })
@@ -71,7 +71,7 @@ for (const [r, home] of roles) {
   if (r === 'student') {
     await go(p, '/instructor'); check('student: /instructor is forbidden', path(p) !== '/instructor', path(p))
     await go(p, '/student/catalog'); await shot(p, 'student-catalog-desktop-light')
-    check('student: catalog lists a real course', /E2E/i.test(await text(p)))
+    check('student: catalog lists a real track', /E2E/i.test(await text(p)))
     await go(p, '/student/requests'); await shot(p, 'student-requests-desktop-light')
     await go(p, '/profile'); await shot(p, 'profile-desktop-light')
   }
@@ -79,6 +79,10 @@ for (const [r, home] of roles) {
     await go(p, '/admin/users'); await sleep(800)
     check('admin: users page lists the fixtures', /msp-e2e\.test/.test(await text(p)))
     await shot(p, 'admin-users-desktop-light')
+    await go(p, '/admin/tracks'); await sleep(800)
+    check('admin: tracks page lists the track with live statistics', /E2E Web Track/.test(await text(p)) && /Pending enrollment requests/.test(await text(p)), (await text(p)).slice(0, 200))
+    await shot(p, 'admin-tracks-desktop-light')
+    if (await clickText(p, 'Instructors')) { await sleep(800); check('admin: instructors dialog shows the assigned instructor', /E2E Instructor|Instructor/.test(await text(p))); await shot(p, 'admin-track-instructors-desktop-light'); await p.keyboard.press('Escape') }
     if (await clickText(p, 'Instructor invites')) { await sleep(800); await shot(p, 'admin-invites-desktop-light') }
   }
   // logout

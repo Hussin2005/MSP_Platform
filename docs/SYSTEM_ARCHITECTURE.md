@@ -3,6 +3,8 @@
 **Phase 1 deliverable – November 25, 2026**
 **Status:** Approved by the user (Phase 2 started Nov 25, 2026).
 
+> **Tracks-only note:** courses were removed; Track is the only learning unit. Sections below were rewritten accordingly. Exact columns live in DATABASE_SCHEMA.md.
+>
 > **Phase 2 note:** the implemented schema follows the user's Phase 2 entity list, which supersedes the draft data model in section 5 below. Differences: roles live in `user_roles` (not `profiles.role`); `enrollments` -> `course_enrollments`; `materials` -> `learning_materials` (+ `course_modules`); `sessions` -> `course_sessions`; `attendance` -> `attendance_records`; `bonus_points` -> `point_transactions` (+ `point_rules`); `achievements` -> `badges` / `student_badges`; `track_enrollments` dropped (derived from course enrollments); grades and feedback are separate tables. See `DATABASE_SCHEMA.md` and `SECURITY_MODEL.md`.
 
 ---
@@ -73,9 +75,9 @@ One `profiles` table extends `auth.users`:
 
 | Role | Can do |
 | --- | --- |
-| `admin` | Everything: manage users, tracks, courses, assign instructors, view analytics |
-| `instructor` | Manage content/sessions/assignments/attendance for courses they are assigned to; grade submissions; award bonus points; give feedback |
-| `student` | View only enrolled tracks/courses; consume materials and sessions; submit assignments; see own grades, points, attendance, leaderboard |
+| `admin` | Everything: manage users, tracks, assign instructors, view analytics |
+| `instructor` | Manage sessions/materials/assignments/attendance for the one track they teach; grade submissions; award bonus points; give feedback |
+| `student` | View only enrolled tracks; consume materials and sessions; submit assignments; see own grades, points, attendance, leaderboard |
 
 A user has exactly one role. Role is set at signup (default `student`) and changeable only by admins. All RLS policies read the role through a security-definer helper `public.current_user_role()` to avoid recursive policy lookups.
 
@@ -88,28 +90,27 @@ Core tables (all with `id uuid primary key default gen_random_uuid()`, `created_
 | Table | Purpose | Key columns / constraints |
 | --- | --- | --- |
 | `profiles` | User identity + role | `id` FK → `auth.users`, `role` CHECK in (`admin`,`instructor`,`student`), `full_name`, `avatar_url` |
-| `tracks` | Learning tracks | `title`, `description`, `is_active` |
-| `courses` | Courses inside a track | `track_id` FK → tracks, `title`, `description`, `is_published` |
-| `course_instructors` | Many-to-many: instructors ↔ courses | UNIQUE(`course_id`,`instructor_id`) |
-| `enrollments` | Many-to-many: students ↔ courses | UNIQUE(`course_id`,`student_id`), `status` (`active`,`completed`,`dropped`) |
-| `track_enrollments` | Optional roll-up: students ↔ tracks | UNIQUE(`track_id`,`student_id`) |
-| `materials` | Course files/links | `course_id` FK, `title`, `storage_path` or `external_url`, `order_index` |
-| `sessions` | Recorded sessions | `course_id` FK, `title`, `video_url` (Storage or embed), `session_date`, `order_index` |
-| `assignments` | Course assignments | `course_id` FK, `title`, `description`, `due_at`, `max_score` |
+| `tracks` | The learning unit | `title`, `description`, `status` (`draft`,`published`,`archived`) |
+| `track_instructors` | Instructors of a track | `unique(instructor_id)`: one track per instructor; several instructors per track |
+| `track_enrollments` | Students in a track | `unique(track_id,student_id)`, `status` |
+| `enrollment_requests` | Student asks for a track, admin decides | one open request per student and track |
+| `track_sessions` | Dynamic sessions | `track_id`, `session_number` (auto, reorderable), `status` (`active`,`archived`) |
+| `learning_materials` | Materials of a session | `session_id`, `track_id`, `material_type` (pdf, powerpoint, word, video, youtube, onedrive, external_link, attachment) |
+| `assignments` | Track assignments | `track_id`, optional `session_id`, `due_at`, `max_score` |
 | `submissions` | Student submissions | UNIQUE(`assignment_id`,`student_id`), `storage_path`, `submitted_at`, `score`, `feedback`, `graded_by`, `graded_at` |
-| `attendance` | Per-session attendance | UNIQUE(`session_id`,`student_id`), `status` (`present`,`absent`,`excused`), `marked_by` |
-| `bonus_points` | Gamification points | `student_id`, `course_id` (nullable for platform-wide), `points`, `reason`, `awarded_by` |
+| `attendance_records` | Per-session attendance | UNIQUE(`session_id`,`student_id`), `status` (`present`,`absent`,`excused`), `marked_by` |
+| `point_transactions` | Gamification points ledger | `student_id`, `track_id` (null for platform-wide), `points`, `reason`, `awarded_by` |
 | `achievements` / `user_achievements` | Badge definitions + awards | UNIQUE(`user_id`,`achievement_id`) |
 | `notifications` | Per-user notifications | `user_id`, `type`, `title`, `body`, `is_read`, `link` |
 
 **Business rules enforced at the database level:**
 
-- Multi-track platform → `tracks` is a first-class table.
-- Course belongs to exactly one track (`courses.track_id NOT NULL`); a track holds many courses.
-- Students enroll in many tracks and many courses → `track_enrollments` + `enrollments`.
-- Instructor teaches many courses; a course may have many instructors → `course_instructors`.
-- Per-course independence → materials, sessions, assignments, enrollments and attendance all hang off `course_id`/`session_id`, never off tracks directly.
-- Access wall → every RLS read policy on course content checks `enrollments` (students) or `course_instructors` (instructors).
+- Multi-track platform: `tracks` is the only learning unit. There are no courses.
+- An instructor teaches exactly one track (`unique(instructor_id)`); a track can have several instructors.
+- Students request a track; an admin approves (`decide_enrollment_request`) and a `track_enrollments` row is created.
+- Per-track independence: sessions, materials, assignments, attendance and points all hang off `track_id`; materials belong to a session.
+- Sessions with data are archived, never deleted (restrict foreign keys).
+- Access wall: every RLS read policy on track content checks `track_enrollments` (students) or `track_instructors` (instructors).
 
 ---
 
@@ -118,12 +119,12 @@ Core tables (all with `id uuid primary key default gen_random_uuid()`, `created_
 | Table | student | instructor | admin |
 | --- | --- | --- | --- |
 | `profiles` | read own | read own | all |
-| `tracks` / `courses` | read active/published (courses further gated by enrollment for content) | read assigned + children | all |
-| `materials`, `sessions` | read only if enrolled in the course | read/write assigned courses | all |
-| `assignments` | read if enrolled | CRUD on assigned courses | all |
-| `submissions` | insert/read own (no update after graded) | read/grade students in assigned courses | all |
-| `attendance` | read own | read/write assigned courses | all |
-| `bonus_points` | read own | insert for assigned courses | all |
+| `tracks` | read published; content gated by enrollment | read own track + children | all |
+| `learning_materials`, `track_sessions` | read only if enrolled in the track | read/write own track | all |
+| `assignments` | read if enrolled | CRUD on own track | all |
+| `submissions` | insert/read own (no update after graded) | read/grade students in own track | all |
+| `attendance` | read own | read/write own track | all |
+| `point_transactions` | read own | insert for own track | all |
 | `notifications` | read/update own `is_read` | — | all |
 | leaderboards (view) | read (public within platform) | read | read |
 
@@ -140,11 +141,11 @@ These must never be trustable from the browser, so each is an Edge Function (ser
 1. **Grading a submission** – verifies caller is an assigned instructor, score ≤ `max_score`.
 2. **Awarding bonus points** – verifies instructor assignment and positive point bounds.
 3. **Marking attendance** – verifies instructor assignment; prevents backdating beyond a window.
-4. **Enrolling / unenrolling students** (when performed by admin on behalf of a student) – validates track/course consistency.
+4. **Enrolling / unenrolling students** (when performed by admin on behalf of a student) – validates the track.
 5. **Notification fan-out** – new assignment, grade published, session added → inserts into `notifications`.
 6. **Leaderboard computation** (if it becomes expensive) – computed server-side from `bonus_points` + `submissions.score`.
 
-Reads (course content, own grades) stay client-side via supabase-js because RLS already enforces them.
+Reads (track content, own grades) stay client-side via supabase-js because RLS already enforces them.
 
 ---
 
@@ -162,11 +163,11 @@ Reads (course content, own grades) stay client-side via supabase-js because RLS 
 | `auth` | Login, signup, password reset, session persistence, route guards |
 | `layout` | App shell, role-aware sidebar/nav, notification bell |
 | `tracks` | Track listing and detail |
-| `courses` | Course detail, materials, sessions |
+| `tracks` | Track catalog, requests, track home |
 | `assignments` | Assignment lists, submission upload, grading UI |
 | `attendance` | Session roster marking, student attendance history |
 | `gamification` | Points, leaderboard, achievements |
-| `admin` | User management, track/course CRUD, instructor assignment, analytics |
+| `admin` | User management, track CRUD, instructor assignment, analytics |
 | `notifications` | Notification list and read state |
 | `shared` | Reusable components (tables, forms, modals, empty/loading/error states) |
 

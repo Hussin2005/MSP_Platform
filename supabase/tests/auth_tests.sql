@@ -56,12 +56,11 @@ insert into auth.users (id, email, raw_user_meta_data, email_confirmed_at) value
  ('c0000000-0000-0000-0000-000000000002','stu2@t.test','{}', now()),
  ('c0000000-0000-0000-0000-000000000003','stu3@t.test','{}', now());
 select public.bootstrap_first_admin('admin@t.test');
-insert into public.tracks(id,title) values ('d0000000-0000-0000-0000-000000000001','Web');
-insert into public.courses(id,track_id,title,status) values
- ('e0000000-0000-0000-0000-000000000001','d0000000-0000-0000-0000-000000000001','Course A','published'),
- ('e0000000-0000-0000-0000-000000000003','d0000000-0000-0000-0000-000000000001','Course Draft','draft');
-insert into public.course_modules(id,course_id,title,is_published) values
- ('f0000000-0000-0000-0000-000000000001','e0000000-0000-0000-0000-000000000001','M1',true);
+insert into public.tracks(id,title,status) values
+ ('e0000000-0000-0000-0000-000000000001','Track A','published'),
+ ('e0000000-0000-0000-0000-000000000003','Track Draft','draft');
+insert into public.track_sessions(id,track_id,title,session_number,starts_at) values
+ ('f0000000-0000-0000-0000-000000000001','e0000000-0000-0000-0000-000000000001','S1',1, now());
 insert into public.notifications(user_id,type,title) values ('c0000000-0000-0000-0000-000000000002','t','for stu2');
 
 select tests.ok('signup metadata role is ignored (only student roles + the bootstrapped admin)',
@@ -110,29 +109,28 @@ select tests.count_is('another student cannot see stu2 notification', 'select * 
 select tests.count_is('another student cannot see stu2 profile', $q$select * from public.profiles where id = 'c0000000-0000-0000-0000-000000000002'$q$, 0);
 
 -- enrollment: request never grants access
-select tests.fails('cannot request enrollment on behalf of someone else', $q$insert into public.enrollment_requests(course_id, student_id) values ('e0000000-0000-0000-0000-000000000001','c0000000-0000-0000-0000-000000000002')$q$);
-select tests.fails('cannot request an unpublished course', $q$insert into public.enrollment_requests(course_id, student_id) values ('e0000000-0000-0000-0000-000000000003', auth.uid())$q$);
-select tests.fails('incomplete profile cannot request enrollment', $q$insert into public.enrollment_requests(course_id, student_id) values ('e0000000-0000-0000-0000-000000000001', auth.uid())$q$);
+select tests.fails('cannot request enrollment on behalf of someone else', $q$insert into public.enrollment_requests(track_id, student_id) values ('e0000000-0000-0000-0000-000000000001','c0000000-0000-0000-0000-000000000002')$q$);
+select tests.fails('cannot request an unpublished track', $q$insert into public.enrollment_requests(track_id, student_id) values ('e0000000-0000-0000-0000-000000000003', auth.uid())$q$);
+select tests.fails('incomplete profile cannot request enrollment', $q$insert into public.enrollment_requests(track_id, student_id) values ('e0000000-0000-0000-0000-000000000001', auth.uid())$q$);
 select tests.works('stu3 completes profile', $q$select public.complete_profile('Stu Three','+20 122 222 2222','Ain Shams')$q$);
-select tests.fails('cannot insert an already approved request', $q$insert into public.enrollment_requests(course_id, student_id, status) values ('e0000000-0000-0000-0000-000000000001', auth.uid(), 'approved')$q$);
-select tests.works('student requests enrollment in a published course', $q$insert into public.enrollment_requests(course_id, student_id) values ('e0000000-0000-0000-0000-000000000001', auth.uid())$q$);
-select tests.fails('duplicate pending request rejected', $q$insert into public.enrollment_requests(course_id, student_id) values ('e0000000-0000-0000-0000-000000000001', auth.uid())$q$);
+select tests.fails('cannot insert an already approved request', $q$insert into public.enrollment_requests(track_id, student_id, status) values ('e0000000-0000-0000-0000-000000000001', auth.uid(), 'approved')$q$);
+select tests.works('student requests enrollment in a published track', $q$insert into public.enrollment_requests(track_id, student_id) values ('e0000000-0000-0000-0000-000000000001', auth.uid())$q$);
+select tests.fails('duplicate pending request rejected', $q$insert into public.enrollment_requests(track_id, student_id) values ('e0000000-0000-0000-0000-000000000001', auth.uid())$q$);
 select tests.as_owner();
 update public.profiles set is_active = false where id = 'c0000000-0000-0000-0000-000000000002';
 select tests.as_user('c0000000-0000-0000-0000-000000000002');
-select tests.fails('deactivated student cannot request enrollment', $q$insert into public.enrollment_requests(course_id, student_id) values ('e0000000-0000-0000-0000-000000000001', auth.uid())$q$);
+select tests.fails('deactivated student cannot request enrollment', $q$insert into public.enrollment_requests(track_id, student_id) values ('e0000000-0000-0000-0000-000000000001', auth.uid())$q$);
 select tests.as_owner();
 update public.profiles set is_active = true where id = 'c0000000-0000-0000-0000-000000000002';
 select tests.as_user('c0000000-0000-0000-0000-000000000003');
-select tests.count_is('pending request gives NO access to course modules', 'select * from public.course_modules', 0);
+select tests.count_is('pending request gives NO access to track sessions', 'select * from public.track_sessions', 0);
 select tests.fails('student cannot enroll self', $q$select public.enroll_student('e0000000-0000-0000-0000-000000000001', auth.uid())$q$);
 select tests.fails('student cannot approve own request', $q$select public.decide_enrollment_request((select id from public.enrollment_requests limit 1), true)$q$);
-select tests.count_is('student sees catalog: active tracks', 'select * from public.tracks', 1);
-select tests.count_is('student sees only published courses', 'select * from public.courses', 1);
+select tests.count_is('student sees the catalog: published tracks only (draft hidden)', 'select * from public.tracks', 1);
 select tests.as_user('a0000000-0000-0000-0000-000000000001');
 select tests.works('admin approves the request', $q$select public.decide_enrollment_request((select id from public.enrollment_requests limit 1), true)$q$);
 select tests.as_user('c0000000-0000-0000-0000-000000000003');
-select tests.count_is('after approval the student sees the module', 'select * from public.course_modules', 1);
+select tests.count_is('after approval the student sees the track session', 'select * from public.track_sessions', 1);
 select tests.as_owner();
 
 -- ---------- admin ----------

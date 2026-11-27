@@ -18,7 +18,7 @@ Supabase Auth handles identity (passwords, sessions, email). The database decide
 | Logout | `signOut`, local state cleared. |
 | Instructor accounts | Admin invites an email (`invite_instructor`). When that person registers and confirms the same email, the database grants `instructor` automatically. Nobody can self-assign the role. |
 | Roles, activate / deactivate, user list | Admin only (`set_user_role`, `set_user_active`, `admin_list_users`). Deactivation also bans the account in Auth, so sign-in and token refresh fail. Admins cannot change their own role or deactivate themselves; the last admin is protected. |
-| Course access | A student sees course content only after an admin approves an enrollment request (Phase 3 rules, re-tested). |
+| Track access | A student sees track content only after an admin approves a track enrollment request (re-tested after the Tracks-only change). |
 
 ## Initial admin (no credentials in the code)
 1. The owner registers normally in the app with the admin email and confirms the email.

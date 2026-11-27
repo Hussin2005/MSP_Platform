@@ -7,7 +7,7 @@ src/
   components/ui/           reusable primitives (barrel: index.ts)
   components/              shared composites: PageHeader, FeaturePlaceholder, icons
   layouts/                 AppLayout, Sidebar, MobileNav, Topbar, Logo
-  pages/                   route pages (Overview, module placeholders, Notifications, Settings, DesignSystem, NotFound)
+  pages/                   route pages (Overview, module pages, Notifications, Settings, DesignSystem, NotFound)
   features/                feature modules: theme, toast, navigation (navConfig)
   hooks/                   useDisclosure, useLocalStorage, useMediaQuery, useOnClickOutside, useFormState
   services/                supabase.ts (lazy client, anon key only)
@@ -25,7 +25,7 @@ src/
 - Only the Supabase URL and **anon** key are used in the browser (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`). Never put a service role key in frontend code or env.
 
 ## Routes
-`/`, `/tracks`, `/courses`, `/assignments`, `/attendance`, `/leaderboard`, `/notifications`, `/settings`, `/design-system`, and a 404. Module pages are honest placeholders; no fake data.
+`/`, `/tracks`, `/assignments`, `/attendance`, `/leaderboard`, `/notifications`, `/settings`, `/design-system`, and a 404. Module pages are honest placeholders; no fake data.
 
 ## Adding a feature
 Create `src/features/<name>/`, add its page in `pages/`, register in `navConfig.ts` and `App.tsx`, add tests.

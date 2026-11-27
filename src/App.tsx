@@ -4,6 +4,7 @@ import { PublicOnly, RequireAuth, RequireCompletedProfile, RequireRole, RootRedi
 import { AppLayout } from '@/layouts/AppLayout'
 import { AuthLayout } from '@/layouts/AuthLayout'
 import { AdminDashboardPage } from '@/pages/admin/AdminDashboardPage'
+import { AdminTracksPage } from '@/pages/admin/AdminTracksPage'
 import { AdminUsersPage } from '@/pages/admin/AdminUsersPage'
 import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage'
 import { LoginPage } from '@/pages/auth/LoginPage'
@@ -57,6 +58,7 @@ export const routes: RouteObject[] = [
             children: [
               { path: 'admin', element: <AdminDashboardPage />, handle: { crumb: 'Admin' } },
               { path: 'admin/users', element: <AdminUsersPage />, handle: { crumb: 'Users' } },
+              { path: 'admin/tracks', element: <AdminTracksPage />, handle: { crumb: 'Tracks' } },
               { path: 'design-system', element: <DesignSystemPage />, handle: { crumb: 'Design system' } },
             ],
           },
@@ -71,7 +73,7 @@ export const routes: RouteObject[] = [
                 element: <RequireCompletedProfile />,
                 children: [
                   { path: 'student', element: <StudentDashboardPage />, handle: { crumb: 'Student' } },
-                  { path: 'student/catalog', element: <StudentCatalogPage />, handle: { crumb: 'Browse courses' } },
+                  { path: 'student/catalog', element: <StudentCatalogPage />, handle: { crumb: 'Browse tracks' } },
                   { path: 'student/requests', element: <StudentRequestsPage />, handle: { crumb: 'My requests' } },
                 ],
               },

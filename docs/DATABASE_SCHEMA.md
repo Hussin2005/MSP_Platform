@@ -1,4 +1,4 @@
-# MSP Platform – Database Schema (Phase 2)
+# MSP Platform – Database Schema (Track-based, after the Tracks-only migration)
 
 **Source of truth:** `supabase/migrations/`. This file is generated from the migrated schema and annotated by hand.
 
@@ -6,9 +6,9 @@
 
 - Every table has a `uuid` primary key (`gen_random_uuid()`), except `platform_settings` (text key) and `profiles` (its `id` is the `auth.users` uuid).
 - `created_at` / `updated_at` are `timestamptz`; `updated_at` is maintained by the `set_updated_at` trigger.
-- Totals are never stored: a student's points are `SUM(point_transactions.points)` (view `student_point_totals`); late submissions are `submitted_at > assignments.due_at`; grading state is the presence of a `grades` row; track membership is derived from course enrollments.
-- Cross-course integrity uses composite FKs (e.g. a material's `module_id` must belong to the same `course_id`).
-- Student-owned data is protected with `ON DELETE RESTRICT` (courses with enrollments/assignments/sessions and users with point history cannot be deleted; archive/deactivate instead).
+- Totals are never stored: a student's points are `SUM(point_transactions.points)` (view `student_point_totals`); late submissions are `submitted_at > assignments.due_at`; grading state is the presence of a `grades` row; a student's membership of a track is a `track_enrollments` row.
+- There is no Courses concept. A **Track** is the main unit. Cross-track integrity uses composite FKs: a material's `(session_id, track_id)` and an assignment's optional `(session_id, track_id)` must reference a session of the same track.
+- Student-owned data is protected with `ON DELETE RESTRICT` (tracks with enrollments/assignments/sessions and users with point history cannot be deleted; archive/deactivate instead).
 
 ## Tables
 
@@ -54,63 +54,43 @@ Indexes:
 | `id` | uuid | no | `gen_random_uuid()` |  |
 | `title` | text | no |  |  |
 | `description` | text | yes |  |  |
-| `is_active` | bool | no | `true` |  |
 | `created_by` | uuid | yes |  | profiles (SET NULL) |
 | `created_at` | timestamptz | no | `now()` |  |
 | `updated_at` | timestamptz | no | `now()` |  |
+| `status` | track_status | no | `'draft'::track_status` |  |
 
 Constraints:
 - `tracks_title_check: CHECK (((char_length(title) >= 1) AND (char_length(title) <= 200)))`
 
 Indexes:
+- `tracks_status_idx on tracks USING btree (status)`
 - `UNIQUE tracks_title_key on tracks USING btree (lower(title))`
 
-#### `courses`
+#### `track_instructors`
 
 | Column | Type | Null | Default | References |
 |---|---|---|---|---|
 | `id` | uuid | no | `gen_random_uuid()` |  |
-| `track_id` | uuid | no |  | tracks (RESTRICT) |
-| `title` | text | no |  |  |
-| `description` | text | yes |  |  |
-| `status` | course_status | no | `'draft'::course_status` |  |
-| `starts_on` | date | yes |  |  |
-| `ends_on` | date | yes |  |  |
-| `created_by` | uuid | yes |  | profiles (SET NULL) |
-| `created_at` | timestamptz | no | `now()` |  |
-| `updated_at` | timestamptz | no | `now()` |  |
-
-Constraints:
-- `courses_dates_check: CHECK (((ends_on IS NULL) OR (starts_on IS NULL) OR (ends_on >= starts_on)))`
-- `courses_title_check: CHECK (((char_length(title) >= 1) AND (char_length(title) <= 200)))`
-
-Indexes:
-- `courses_status_idx on courses USING btree (status)`
-- `UNIQUE courses_track_title_key on courses USING btree (track_id, lower(title))`
-
-#### `course_instructors`
-
-| Column | Type | Null | Default | References |
-|---|---|---|---|---|
-| `id` | uuid | no | `gen_random_uuid()` |  |
-| `course_id` | uuid | no |  | courses (CASCADE) |
+| `track_id` | uuid | no |  | tracks (CASCADE) |
 | `instructor_id` | uuid | no |  | profiles (CASCADE) |
 | `assigned_by` | uuid | yes |  | profiles (SET NULL) |
 | `created_at` | timestamptz | no | `now()` |  |
 
 Constraints:
-- `course_instructors_key: UNIQUE (course_id, instructor_id)`
+- `track_instructors_key: UNIQUE (track_id, instructor_id)`
+- `track_instructors_one_track_per_instructor: UNIQUE (instructor_id)`
 
 Indexes:
-- `course_instructors_instructor_idx on course_instructors USING btree (instructor_id)`
-- `UNIQUE course_instructors_key on course_instructors USING btree (course_id, instructor_id)`
+- `UNIQUE track_instructors_key on track_instructors USING btree (track_id, instructor_id)`
+- `UNIQUE track_instructors_one_track_per_instructor on track_instructors USING btree (instructor_id)`
+- `track_instructors_track_idx on track_instructors USING btree (track_id)`
 
-#### `course_enrollments`
+#### `track_enrollments`
 
 | Column | Type | Null | Default | References |
 |---|---|---|---|---|
 | `id` | uuid | no | `gen_random_uuid()` |  |
-| `course_id` | uuid | no |  | courses (RESTRICT) |
+| `track_id` | uuid | no |  | tracks (RESTRICT) |
 | `student_id` | uuid | no |  | profiles (CASCADE) |
 | `status` | enrollment_status | no | `'active'::enrollment_status` |  |
 | `enrolled_by` | uuid | yes |  | profiles (SET NULL) |
@@ -118,18 +98,17 @@ Indexes:
 | `updated_at` | timestamptz | no | `now()` |  |
 
 Constraints:
-- `course_enrollments_key: UNIQUE (course_id, student_id)`
+- `track_enrollments_key: UNIQUE (track_id, student_id)`
 
 Indexes:
-- `course_enrollments_student_idx on course_enrollments USING btree (student_id, status)`
-- `UNIQUE course_enrollments_key on course_enrollments USING btree (course_id, student_id)`
+- `UNIQUE track_enrollments_key on track_enrollments USING btree (track_id, student_id)`
+- `track_enrollments_student_idx on track_enrollments USING btree (student_id, status)`
 
 #### `enrollment_requests`
 
 | Column | Type | Null | Default | References |
 |---|---|---|---|---|
 | `id` | uuid | no | `gen_random_uuid()` |  |
-| `course_id` | uuid | no |  | courses (CASCADE) |
 | `student_id` | uuid | no |  | profiles (CASCADE) |
 | `status` | request_status | no | `'pending'::request_status` |  |
 | `message` | text | yes |  |  |
@@ -138,65 +117,47 @@ Indexes:
 | `decision_note` | text | yes |  |  |
 | `created_at` | timestamptz | no | `now()` |  |
 | `updated_at` | timestamptz | no | `now()` |  |
+| `track_id` | uuid | no |  | tracks (CASCADE) |
 
 Constraints:
 - `enrollment_requests_message_check: CHECK (((message IS NULL) OR (char_length(message) <= 1000)))`
 
 Indexes:
+- `UNIQUE enrollment_requests_pending_key on enrollment_requests USING btree (track_id, student_id) WHERE (status = 'pending'::request_status)`
 - `enrollment_requests_status_idx on enrollment_requests USING btree (status, created_at)`
 - `enrollment_requests_student_idx on enrollment_requests USING btree (student_id)`
-- `UNIQUE enrollment_requests_pending_key on enrollment_requests USING btree (course_id, student_id) WHERE (status = 'pending'::request_status)`
+- `enrollment_requests_track_idx on enrollment_requests USING btree (track_id)`
 
 ### Learning materials
-
-#### `course_modules`
-
-| Column | Type | Null | Default | References |
-|---|---|---|---|---|
-| `id` | uuid | no | `gen_random_uuid()` |  |
-| `course_id` | uuid | no |  | courses (CASCADE) |
-| `title` | text | no |  |  |
-| `description` | text | yes |  |  |
-| `position` | int4 | no | `0` |  |
-| `is_published` | bool | no | `false` |  |
-| `created_at` | timestamptz | no | `now()` |  |
-| `updated_at` | timestamptz | no | `now()` |  |
-
-Constraints:
-- `course_modules_id_course_key: UNIQUE (id, course_id)`
-- `course_modules_position_check: CHECK (("position" >= 0))`
-- `course_modules_title_check: CHECK (((char_length(title) >= 1) AND (char_length(title) <= 200)))`
-
-Indexes:
-- `course_modules_course_idx on course_modules USING btree (course_id, "position")`
-- `UNIQUE course_modules_id_course_key on course_modules USING btree (id, course_id)`
 
 #### `learning_materials`
 
 | Column | Type | Null | Default | References |
 |---|---|---|---|---|
 | `id` | uuid | no | `gen_random_uuid()` |  |
-| `course_id` | uuid | no |  | courses (CASCADE) |
-| `module_id` | uuid | yes |  | course_modules (CASCADE) |
+| `track_id` | uuid | no |  | tracks (RESTRICT) |
+| `session_id` | uuid | no |  |  |
 | `title` | text | no |  |  |
 | `description` | text | yes |  |  |
-| `material_type` | material_type | no | `'document'::material_type` |  |
+| `material_type` | material_type | no | `'pdf'::material_type` |  |
 | `url` | text | yes |  |  |
 | `storage_path` | text | yes |  |  |
-| `position` | int4 | no | `0` |  |
-| `is_published` | bool | no | `false` |  |
+| `position` | integer | no | `0` |  |
+| `is_published` | boolean | no | `false` |  |
 | `created_by` | uuid | yes |  | profiles (SET NULL) |
 | `created_at` | timestamptz | no | `now()` |  |
 | `updated_at` | timestamptz | no | `now()` |  |
 
 Constraints:
+- `learning_materials_link_check: CHECK (((material_type <> ALL (ARRAY['youtube'::material_type, 'onedrive'::material_type, 'external_link'::material_type])) OR (url IS NOT NULL)))`
 - `learning_materials_position_check: CHECK (("position" >= 0))`
 - `learning_materials_source_check: CHECK (((url IS NOT NULL) OR (storage_path IS NOT NULL)))`
 - `learning_materials_title_check: CHECK (((char_length(title) >= 1) AND (char_length(title) <= 200)))`
+- `learning_materials_url_check: CHECK (((url IS NULL) OR (url ~* '^https?://'::text)))`
 
 Indexes:
-- `learning_materials_course_idx on learning_materials USING btree (course_id, "position")`
-- `learning_materials_module_idx on learning_materials USING btree (module_id)`
+- `learning_materials_session_idx on learning_materials USING btree (session_id, "position")`
+- `learning_materials_track_idx on learning_materials USING btree (track_id)`
 
 ### Assignments
 
@@ -205,27 +166,27 @@ Indexes:
 | Column | Type | Null | Default | References |
 |---|---|---|---|---|
 | `id` | uuid | no | `gen_random_uuid()` |  |
-| `course_id` | uuid | no |  | courses (RESTRICT) |
-| `module_id` | uuid | yes |  | course_modules (NO ACTION) |
 | `title` | text | no |  |  |
 | `description` | text | yes |  |  |
 | `due_at` | timestamptz | yes |  |  |
-| `max_score` | numeric | no | `100` |  |
-| `allow_late` | bool | no | `false` |  |
-| `is_published` | bool | no | `false` |  |
+| `max_score` | numeric(6,2) | no | `100` |  |
+| `allow_late` | boolean | no | `false` |  |
+| `is_published` | boolean | no | `false` |  |
 | `created_by` | uuid | yes |  | profiles (SET NULL) |
 | `created_at` | timestamptz | no | `now()` |  |
 | `updated_at` | timestamptz | no | `now()` |  |
+| `track_id` | uuid | no |  | tracks (RESTRICT) |
+| `session_id` | uuid | yes |  |  |
 
 Constraints:
-- `assignments_id_course_key: UNIQUE (id, course_id)`
+- `assignments_id_track_key: UNIQUE (id, track_id)`
 - `assignments_max_score_check: CHECK ((max_score > (0)::numeric))`
 - `assignments_title_check: CHECK (((char_length(title) >= 1) AND (char_length(title) <= 200)))`
 
 Indexes:
-- `assignments_course_idx on assignments USING btree (course_id, due_at)`
-- `assignments_module_idx on assignments USING btree (module_id)`
-- `UNIQUE assignments_id_course_key on assignments USING btree (id, course_id)`
+- `UNIQUE assignments_id_track_key on assignments USING btree (id, track_id)`
+- `assignments_session_idx on assignments USING btree (session_id)`
+- `assignments_track_idx on assignments USING btree (track_id, due_at)`
 
 #### `assignment_attachments`
 
@@ -317,12 +278,11 @@ Indexes:
 
 ### Attendance
 
-#### `course_sessions`
+#### `track_sessions`
 
 | Column | Type | Null | Default | References |
 |---|---|---|---|---|
 | `id` | uuid | no | `gen_random_uuid()` |  |
-| `course_id` | uuid | no |  | courses (RESTRICT) |
 | `title` | text | no |  |  |
 | `description` | text | yes |  |  |
 | `starts_at` | timestamptz | no |  |  |
@@ -331,32 +291,43 @@ Indexes:
 | `created_by` | uuid | yes |  | profiles (SET NULL) |
 | `created_at` | timestamptz | no | `now()` |  |
 | `updated_at` | timestamptz | no | `now()` |  |
+| `track_id` | uuid | no |  | tracks (RESTRICT) |
+| `session_number` | integer | yes |  |  |
+| `status` | session_status | no | `'active'::session_status` |  |
 
 Constraints:
-- `course_sessions_time_check: CHECK (((ends_at IS NULL) OR (ends_at > starts_at)))`
-- `course_sessions_title_check: CHECK (((char_length(title) >= 1) AND (char_length(title) <= 200)))`
+- `track_sessions_title_check: CHECK (((char_length(title) >= 1) AND (char_length(title) <= 200)))`
+- `track_sessions_id_track_key: UNIQUE (id, track_id)`
+- `track_sessions_number_key: UNIQUE (track_id, session_number) DEFERRABLE`
+- `track_sessions_session_number_check: CHECK ((session_number > 0))`
+- `track_sessions_time_check: CHECK (((ends_at IS NULL) OR (ends_at > starts_at)))`
 
 Indexes:
-- `course_sessions_course_idx on course_sessions USING btree (course_id, starts_at)`
+- `UNIQUE track_sessions_id_track_key on track_sessions USING btree (id, track_id)`
+- `UNIQUE track_sessions_number_key on track_sessions USING btree (track_id, session_number)`
+- `track_sessions_track_idx on track_sessions USING btree (track_id, session_number)`
 
 #### `attendance_records`
 
 | Column | Type | Null | Default | References |
 |---|---|---|---|---|
 | `id` | uuid | no | `gen_random_uuid()` |  |
-| `session_id` | uuid | no |  | course_sessions (RESTRICT) |
+| `session_id` | uuid | no |  | track_sessions (RESTRICT) |
 | `student_id` | uuid | no |  | profiles (CASCADE) |
 | `status` | attendance_status | no |  |  |
 | `note` | text | yes |  |  |
 | `marked_by` | uuid | yes |  | profiles (SET NULL) |
 | `marked_at` | timestamptz | no | `now()` |  |
+| `track_id` | uuid | no |  | tracks (RESTRICT) |
+| `instructor_id` | uuid | yes |  | profiles (SET NULL) |
 
 Constraints:
 - `attendance_records_key: UNIQUE (session_id, student_id)`
 
 Indexes:
-- `attendance_records_student_idx on attendance_records USING btree (student_id)`
 - `UNIQUE attendance_records_key on attendance_records USING btree (session_id, student_id)`
+- `attendance_records_student_idx on attendance_records USING btree (student_id)`
+- `attendance_records_track_idx on attendance_records USING btree (track_id)`
 
 ### Gamification
 
@@ -368,12 +339,12 @@ Indexes:
 | `code` | text | no |  |  |
 | `name` | text | no |  |  |
 | `description` | text | yes |  |  |
-| `points` | int4 | no |  |  |
-| `course_id` | uuid | yes |  | courses (CASCADE) |
-| `is_active` | bool | no | `true` |  |
+| `points` | integer | no |  |  |
+| `is_active` | boolean | no | `true` |  |
 | `created_by` | uuid | yes |  | profiles (SET NULL) |
 | `created_at` | timestamptz | no | `now()` |  |
 | `updated_at` | timestamptz | no | `now()` |  |
+| `track_id` | uuid | yes |  | tracks (CASCADE) |
 
 Constraints:
 - `point_rules_code_check: CHECK ((code ~ '^[a-z0-9_]{2,60}$'::text))`
@@ -381,8 +352,8 @@ Constraints:
 - `point_rules_points_check: CHECK (((points <> 0) AND (abs(points) <= 10000)))`
 
 Indexes:
-- `point_rules_course_idx on point_rules USING btree (course_id)`
 - `UNIQUE point_rules_code_key on point_rules USING btree (code)`
+- `point_rules_track_idx on point_rules USING btree (track_id)`
 
 #### `point_transactions`
 
@@ -390,14 +361,14 @@ Indexes:
 |---|---|---|---|---|
 | `id` | uuid | no | `gen_random_uuid()` |  |
 | `student_id` | uuid | no |  | profiles (RESTRICT) |
-| `course_id` | uuid | yes |  | courses (RESTRICT) |
 | `rule_id` | uuid | yes |  | point_rules (SET NULL) |
-| `points` | int4 | no |  |  |
+| `points` | integer | no |  |  |
 | `source_type` | text | no |  |  |
 | `source_id` | uuid | yes |  |  |
 | `reason` | text | yes |  |  |
 | `awarded_by` | uuid | yes |  | profiles (SET NULL) |
 | `created_at` | timestamptz | no | `now()` |  |
+| `track_id` | uuid | yes |  | tracks (RESTRICT) |
 
 Constraints:
 - `point_transactions_points_check: CHECK ((points <> 0))`
@@ -405,10 +376,10 @@ Constraints:
 - `point_transactions_source_type_check: CHECK (((char_length(source_type) >= 1) AND (char_length(source_type) <= 60)))`
 
 Indexes:
-- `point_transactions_course_idx on point_transactions USING btree (course_id)`
 - `point_transactions_rule_idx on point_transactions USING btree (rule_id)`
-- `point_transactions_student_idx on point_transactions USING btree (student_id, created_at DESC)`
 - `UNIQUE point_transactions_source_key on point_transactions USING btree (student_id, source_type, source_id, COALESCE(rule_id, '00000000-0000-0000-0000-000000000000'::uuid)) WHERE (source_id IS NOT NULL)`
+- `point_transactions_student_idx on point_transactions USING btree (student_id, created_at DESC)`
+- `point_transactions_track_idx on point_transactions USING btree (track_id)`
 
 #### `badges`
 
@@ -471,21 +442,21 @@ Indexes:
 | Column | Type | Null | Default | References |
 |---|---|---|---|---|
 | `id` | uuid | no | `gen_random_uuid()` |  |
-| `course_id` | uuid | yes |  | courses (CASCADE) |
 | `author_id` | uuid | yes |  | profiles (SET NULL) |
 | `title` | text | no |  |  |
 | `body` | text | no |  |  |
-| `is_published` | bool | no | `true` |  |
+| `is_published` | boolean | no | `true` |  |
 | `published_at` | timestamptz | no | `now()` |  |
 | `expires_at` | timestamptz | yes |  |  |
 | `created_at` | timestamptz | no | `now()` |  |
 | `updated_at` | timestamptz | no | `now()` |  |
+| `track_id` | uuid | yes |  | tracks (CASCADE) |
 
 Constraints:
 - `announcements_title_check: CHECK (((char_length(title) >= 1) AND (char_length(title) <= 200)))`
 
 Indexes:
-- `announcements_course_idx on announcements USING btree (course_id, published_at DESC)`
+- `announcements_track_idx on announcements USING btree (track_id, published_at DESC)`
 
 #### `audit_logs`
 
@@ -522,9 +493,9 @@ Constraints:
 
 ## Functions and triggers
 
-Helpers (used by RLS): `has_role`, `is_admin`, `is_instructor`, `is_course_instructor`, `can_manage_course`, `is_enrolled`, `can_access_course`, `instructs_student`, `studies_with_instructor`, `course_of_assignment`, `course_of_submission`, `course_of_session`, `owns_submission`, `submission_is_graded`, `assignment_is_published`.
+Helpers (used by RLS): `has_role`, `is_admin`, `is_instructor`, `is_track_instructor`, `can_manage_track`, `is_enrolled_in_track`, `can_access_track`, `instructs_student`, `studies_with_instructor`, `track_of_assignment`, `track_of_submission`, `track_of_session`, `try_uuid`, `owns_submission`, `submission_is_graded`, `assignment_is_published`.
 
-RPCs (single transaction each): `grant_role`, `revoke_role`, `set_user_active`, `enroll_student`, `set_enrollment_status`, `assign_instructor`, `decide_enrollment_request`, `cancel_enrollment_request`, `grade_submission`, `record_attendance`, `award_points`, `award_badge`, `update_platform_setting`. Not callable by app users: `bootstrap_first_admin`, `notify_user`.
+RPCs (single transaction each): `grant_role`, `revoke_role`, `set_user_active`, `enroll_student`, `set_enrollment_status`, `assign_instructor`, `unassign_instructor`, `reorder_sessions`, `leaderboard`, `get_track_stats`, `decide_enrollment_request`, `cancel_enrollment_request`, `grade_submission`, `record_attendance`, `award_points`, `award_badge`, `update_platform_setting`. Not callable by app users: `bootstrap_first_admin`, `notify_user`.
 
 Triggers:
 - `on_auth_user_created`: creates profile + `student` role for every new auth user (role is hardcoded, never read from signup data).
@@ -532,16 +503,20 @@ Triggers:
 - Role checks: instructors must hold the `instructor` role, enrolled/requesting users the `student` role.
 - Submissions: assignment must be published, student actively enrolled, deadline respected unless `allow_late`, locked once graded. Submission files lock the same way.
 - Grades: `score <= assignments.max_score`.
-- Attendance: student must be enrolled in the session's course.
+- Attendance: student must be enrolled in the track of the session; `track_id` is filled from the session and `instructor_id` is the responsible instructor.
+- Instructors: `unique(instructor_id)` on `track_instructors` means an instructor teaches exactly one track; a track can have several instructors.
+- Sessions: `session_number` is assigned automatically (next free number), unique per track (deferrable, so `reorder_sessions` can swap numbers); `track_id` can never change on sessions, materials or assignments. A session with attendance, materials or assignments cannot be deleted (foreign keys restrict); archive it instead.
 - `point_transactions`: UPDATE and DELETE blocked (append-only; correct with a compensating row).
-- `audit_row_change`: writes to `audit_logs` for roles, instructors, enrollments, enrollment decisions, grades, points, badges, courses, tracks, settings and account (de)activation.
+- `audit_row_change`: writes to `audit_logs` for roles, instructors, enrollments, enrollment decisions, grades, points, badges, tracks, track sessions, settings and account (de)activation.
 
 ## Duplicate prevention summary
 
 | Rule | Mechanism |
 |---|---|
-| One enrollment per student and course | `unique (course_id, student_id)` |
-| One open enrollment request per student and course | partial unique index on `status = 'pending'` |
+| One enrollment per student and track | `unique (track_id, student_id)` |
+| One track per instructor | `unique (instructor_id)` on `track_instructors` |
+| One session number per track | `unique (track_id, session_number)` (deferrable) |
+| One open enrollment request per student and track | partial unique index on `status = 'pending'` |
 | One attendance record per student and session | `unique (session_id, student_id)` |
 | One submission per student and assignment | `unique (assignment_id, student_id)` |
 | One grade per submission | `unique (submission_id)` |
@@ -550,6 +525,13 @@ Triggers:
 
 ## Not in this phase
 
-- Supabase Storage buckets and storage policies (tables store `storage_path` only).
-- Leaderboard views, analytics views, notification fan-out beyond the events listed above.
+- Notification fan-out beyond the events listed above.
 - Seed data (no point rules, badges or tracks are created).
+
+## Storage
+
+Private bucket `track-materials` (path `<track_id>/<session_id>/<file>`, 50 MB limit, document/video/image types). Staff of the track (and admins) manage files; students can read only files of **published** materials in tracks they are enrolled in.
+
+## Leaderboards and statistics
+
+`leaderboard(_track default null, _limit)` ranks active students by `SUM(point_transactions.points)` globally or for one track (track points have `track_id` set; platform-wide awards count only in the global board). `get_track_stats(_track)` returns instructors, students, sessions, assignments, submissions, attendance rate and points per track for admins and the track's instructors.

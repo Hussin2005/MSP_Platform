@@ -17,7 +17,7 @@ Architecture Decision Records (ADR style). Each records the decision, the altern
 
 **Decision:** Every table has RLS enabled with per-role policies; the frontend never decides access, it only renders what comes back.
 **Rationale:** client-side checks are bypassable by design. With RLS, a forged request from a modified client gets nothing.
-**Consequence:** A security-definer helper `current_user_role()` and membership-check helpers (`is_enrolled(course_id)`, `teaches(course_id)`) keep policies readable and non-recursive.
+**Consequence:** A security-definer helper `current_user_role()` and membership-check helpers (`is_enrolled_in_track(track_id)`, `is_track_instructor(track_id)`) keep policies readable and non-recursive.
 
 ## ADR-003: Single `profiles` table with a role column (one role per user)
 
@@ -32,16 +32,16 @@ Architecture Decision Records (ADR style). Each records the decision, the altern
 **Rationale:** RLS alone could let an instructor update any row their policy touches in unintended ways (e.g. score > max); a function adds validation that cannot be skipped.
 **Consequence:** Client calls `supabase.functions.invoke(...)`; functions validate caller identity, role, and business bounds before writing.
 
-## ADR-005: Course content keyed to courses, never to tracks
+## ADR-005: Tracks are the only learning unit (no courses)
 
-**Decision:** `materials`, `sessions`, `assignments`, `attendance`, `enrollments` reference `course_id` only. Tracks are organizational.
-**Rationale:** the business rules state each course has independent content and enrollments. Students enroll in courses; track enrollment is a roll-up convenience.
-**Consequence:** Deleting or unpublishing a track never orphans data; course-level access checks stay simple.
+**Decision:** Courses are removed. Sessions, materials, assignments, attendance, points and announcements reference `track_id`. Materials belong to a session. An instructor teaches exactly one track (`unique(instructor_id)`); a track can have several instructors. Students request a track and an admin approves.
+**Rationale:** the business owner simplified the model: one level (Track) instead of two (Track and Course). Fewer joins and simpler access checks.
+**Consequence:** a session with data cannot be deleted (restrict FKs), it is archived. Cross-track integrity uses composite foreign keys. Migration `20261128090000_tracks_only` ran on an empty hosted database.
 
 ## ADR-006: Private Storage buckets with signed URLs
 
 **Decision:** `materials`, `submissions`, `avatars` are private buckets; the UI requests short-lived signed URLs.
-**Rationale:** course materials must not be public links; submissions are private to student + instructor + admin.
+**Rationale:** track materials must not be public links; submissions are private to student + instructor + admin.
 **Consequence:** Storage RLS mirrors table policies (enrolled students and assigned instructors only).
 
 ## ADR-007: Vite + React + TypeScript + Tailwind, no component library

@@ -20,8 +20,8 @@ from auth.users u where u.email like 'e2e-%@msp-e2e.test';
 delete from public.user_roles where user_id = 'e2e00000-0000-0000-0000-000000000001'; insert into public.user_roles(user_id, role) values ('e2e00000-0000-0000-0000-000000000001','admin');
 delete from public.user_roles where user_id = 'e2e00000-0000-0000-0000-000000000002'; insert into public.user_roles(user_id, role) values ('e2e00000-0000-0000-0000-000000000002','instructor');
 update public.profiles set profile_completed_at = now(), phone='+20 100 000 0001', university='E2E University' where id in ('e2e00000-0000-0000-0000-000000000003','e2e00000-0000-0000-0000-000000000005','e2e00000-0000-0000-0000-000000000001','e2e00000-0000-0000-0000-000000000002');
-insert into public.tracks(id, title, description) values ('e2e10000-0000-0000-0000-000000000001', 'E2E Web Track', 'Temporary test track');
-insert into public.courses(id, track_id, title, description, status) values
- ('e2e20000-0000-0000-0000-000000000001', 'e2e10000-0000-0000-0000-000000000001', 'E2E Course A', 'Temporary test course', 'published'),
- ('e2e20000-0000-0000-0000-000000000002', 'e2e10000-0000-0000-0000-000000000001', 'E2E Course Draft', 'Hidden draft', 'draft');
-insert into public.course_modules(id, course_id, title, is_published) values ('e2e30000-0000-0000-0000-000000000001', 'e2e20000-0000-0000-0000-000000000001', 'E2E Module 1', true);
+insert into public.tracks(id, title, description, status) values
+ ('e2e10000-0000-0000-0000-000000000001', 'E2E Web Track', 'Temporary test track', 'published'),
+ ('e2e10000-0000-0000-0000-000000000002', 'E2E Draft Track', 'Hidden draft', 'draft');
+insert into public.track_instructors(track_id, instructor_id) values ('e2e10000-0000-0000-0000-000000000001', 'e2e00000-0000-0000-0000-000000000002');
+insert into public.track_sessions(id, track_id, title, session_number, starts_at) values ('e2e30000-0000-0000-0000-000000000001', 'e2e10000-0000-0000-0000-000000000001', 'E2E Session 1', 1, now());

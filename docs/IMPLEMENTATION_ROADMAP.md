@@ -18,13 +18,20 @@ Phase 1 (this document set) is complete. Each phase below is executed only when 
 - GitHub repo + Cloudflare Pages auto-deploy; env vars in Cloudflare dashboard.
 - **Acceptance:** a user can sign up, log in, see their role-correct shell on the live URL, log out.
 
-## Phase 3 – Tracks, Courses, Enrollments (Admin core)
+## Phase 3 – Tracks, Enrollments (Admin core) [superseded by the Tracks-only change]
 
-- Migration: `tracks`, `courses`, `course_instructors`, `enrollments`, `track_enrollments` + RLS.
-- Admin UI: track CRUD, course CRUD inside tracks, instructor assignment, enrollment management.
-- Student UI: my tracks, course home with enrollment guard (`RequireEnrollment`).
+- Migration: `tracks`, `track_instructors`, `track_enrollments` + RLS (originally with courses; courses were removed in migration `20261128090000_tracks_only`).
+- Admin UI: track CRUD, instructor assignment (one track per instructor), enrollment request approval.
+- Student UI: track catalog, request a track, my tracks.
 - Edge Function: admin enrollment/unenrollment with validation.
-- **Acceptance:** admin builds a track with a course, assigns an instructor, enrolls a student; the student sees only that course; a non-enrolled student gets nothing even via direct URL.
+- **Acceptance:** admin builds a track, assigns an instructor, enrolls a student; the student sees only that track; a non-enrolled student gets nothing even via direct URL.
+
+## Tracks-only change (done)
+
+- Courses removed completely. Platform: Tracks → instructors, students, sessions (materials, videos, assignments, attendance) and a track leaderboard.
+- Migrations: `20261128090000_tracks_only`, `20261128090100_track_materials_storage`, `20261128090200_rename_session_constraints`.
+- Admin UI for tracks, instructors and requests built. Instructor UI for sessions, materials, attendance and assignments is planned for the next phase; the database, RPCs and services already support it.
+- Phase 5 has not started and waits for approval.
 
 ## Phase 4 – Content: Materials and Recorded Sessions
 
@@ -46,7 +53,7 @@ Phase 1 (this document set) is complete. Each phase below is executed only when 
 
 - Migration: `attendance` + RLS.
 - Instructor UI: per-session roster marking (present/absent/excused), edit window.
-- Student UI: attendance history and per-course percentage.
+- Student UI: attendance history and per-track percentage.
 - Edge Function: attendance marking validation.
 - **Acceptance:** instructor marks a session; students see updated percentages; backdating beyond the window fails.
 

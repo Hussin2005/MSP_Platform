@@ -36,16 +36,16 @@ export function StudentRequestsPage() {
           rows={data ?? []}
           rowKey={(r) => r.id}
           emptyTitle="No requests yet"
-          emptyDescription="Browse courses to request enrollment."
+          emptyDescription="Browse tracks to request enrollment."
           columns={[
-            { key: 'course', header: 'Course', cell: (r) => <span className="font-medium text-fg">{r.courseTitle}</span> },
+            { key: 'track', header: 'Track', cell: (r) => <span className="font-medium text-fg">{r.trackTitle}</span> },
             { key: 'status', header: 'Status', cell: (r) => <Badge tone={tone[r.status]} className="capitalize">{r.status}</Badge> },
             { key: 'date', header: 'Requested', cell: (r) => formatDate(r.createdAt) },
             { key: 'act', header: '', align: 'end', cell: (r) => (r.status === 'pending' ? <Button size="sm" variant="ghost" onClick={() => setTarget(r)}>Cancel</Button> : null) },
           ]}
         />
       </Card>
-      <ConfirmDialog open={target !== null} title="Cancel this request?" description={target ? `Your request for ${target.courseTitle} will be withdrawn.` : ''} confirmLabel="Cancel request" cancelLabel="Keep it" destructive onConfirm={cancel} onCancel={() => setTarget(null)} />
+      <ConfirmDialog open={target !== null} title="Cancel this request?" description={target ? `Your request for ${target.trackTitle} will be withdrawn.` : ''} confirmLabel="Cancel request" cancelLabel="Keep it" destructive onConfirm={cancel} onCancel={() => setTarget(null)} />
     </>
   )
 }

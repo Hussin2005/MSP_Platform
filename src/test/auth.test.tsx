@@ -126,7 +126,7 @@ describe('protected routes', () => {
     expect(labels('admin')).toContain('Users')
     expect(labels('student')).not.toContain('Users')
     expect(labels('instructor')).not.toContain('Users')
-    expect(labels('student')).toContain('Browse courses')
+    expect(labels('student')).toContain('Browse tracks')
   })
 })
 

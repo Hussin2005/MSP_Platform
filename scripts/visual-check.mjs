@@ -50,7 +50,7 @@ for (const theme of ['light', 'dark']) {
   await p.keyboard.press('Escape')
   await go(p, '/design-system'); await shot(p, `design-system-mobile-${theme}`, true)
   // horizontal overflow check on every route
-  for (const path of ['/', '/tracks', '/courses', '/assignments', '/attendance', '/leaderboard', '/notifications', '/settings', '/design-system', '/missing']) {
+  for (const path of ['/', '/tracks', '/assignments', '/attendance', '/leaderboard', '/notifications', '/settings', '/design-system', '/missing']) {
     await go(p, path)
     const m = await p.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }))
     results[`${theme} mobile ${path}`] = m.sw <= m.cw ? 'no horizontal overflow' : `OVERFLOW ${m.sw}>${m.cw}`
@@ -61,7 +61,7 @@ for (const theme of ['light', 'dark']) {
 }
 // route sweep on desktop for console errors
 const p = await open(1280, 800, 'light')
-for (const path of ['/', '/tracks', '/courses', '/assignments', '/attendance', '/leaderboard', '/notifications', '/settings', '/design-system', '/missing']) { await go(p, path); results[`desktop ${path}`] = 'loaded' }
+for (const path of ['/', '/tracks', '/assignments', '/attendance', '/leaderboard', '/notifications', '/settings', '/design-system', '/missing']) { await go(p, path); results[`desktop ${path}`] = 'loaded' }
 await browser.close(); server.kill()
 const report = { problems, results }
 writeFileSync('/tmp/visual-report.json', JSON.stringify(report, null, 2))
