@@ -10,3 +10,4 @@ $P -d msp_test -f supabase/tests/security_tests.sql
 $P -d msp_test -f supabase/tests/auth_tests.sql
 $P -d msp_test -f supabase/tests/application_tests.sql
 $P -d msp_test -f supabase/tests/phase5_tests.sql
+$P -d msp_test -f supabase/tests/phase6_tests.sql

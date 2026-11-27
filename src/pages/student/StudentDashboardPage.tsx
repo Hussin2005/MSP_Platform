@@ -27,7 +27,8 @@ export function StudentDashboardPage() {
       <div className="grid gap-4 sm:grid-cols-2">
         <Card>
           <CardHeader title="My tracks" description="Tracks you are enrolled in." />
-          <CardBody>{loading ? <Skeleton className="h-9 w-12" /> : <p className="text-3xl font-semibold text-fg">{data?.enrolled ?? 0}</p>}</CardBody>
+          <CardBody>{loading ? <Skeleton className="h-9 w-12" /> : <p className="text-3xl font-semibold text-fg">{data?.enrolled ?? 0}</p>}
+            <Link to="/student/tracks" className="mt-2 inline-block text-sm font-medium text-brand hover:underline">Open my tracks</Link></CardBody>
         </Card>
         <Card>
           <CardHeader title="Open applications" description="Pending or interview scheduled." />

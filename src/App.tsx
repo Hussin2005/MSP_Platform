@@ -6,6 +6,7 @@ import { AuthLayout } from '@/layouts/AuthLayout'
 import { ApplicationDetailPage } from '@/pages/applications/ApplicationDetailPage'
 import { ApplicationsListPage } from '@/pages/applications/ApplicationsListPage'
 import { AdminDashboardPage } from '@/pages/admin/AdminDashboardPage'
+import { AdminTrackContentPage } from '@/pages/admin/AdminTrackContentPage'
 import { AdminTracksPage } from '@/pages/admin/AdminTracksPage'
 import { AdminUsersPage } from '@/pages/admin/AdminUsersPage'
 import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage'
@@ -15,11 +16,14 @@ import { ResetPasswordPage } from '@/pages/auth/ResetPasswordPage'
 import { DesignSystemPage } from '@/pages/DesignSystemPage'
 import { ForbiddenPage } from '@/pages/ForbiddenPage'
 import { InstructorDashboardPage } from '@/pages/instructor/InstructorDashboardPage'
+import { InstructorTrackPage } from '@/pages/instructor/InstructorTrackPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { NotificationsPage } from '@/pages/NotificationsPage'
 import { ProfilePage } from '@/pages/ProfilePage'
 import { SettingsPage } from '@/pages/SettingsPage'
 import { StudentCatalogPage } from '@/pages/student/StudentCatalogPage'
+import { StudentTrackPage } from '@/pages/student/StudentTrackPage'
+import { StudentTracksPage } from '@/pages/student/StudentTracksPage'
 import { StudentDashboardPage } from '@/pages/student/StudentDashboardPage'
 import { StudentApplicationsPage } from '@/pages/student/StudentApplicationsPage'
 
@@ -61,6 +65,7 @@ export const routes: RouteObject[] = [
               { path: 'admin', element: <AdminDashboardPage />, handle: { crumb: 'Admin' } },
               { path: 'admin/users', element: <AdminUsersPage />, handle: { crumb: 'Users' } },
               { path: 'admin/tracks', element: <AdminTracksPage />, handle: { crumb: 'Tracks' } },
+              { path: 'admin/tracks/:trackId/content', element: <AdminTrackContentPage />, handle: { crumb: 'Track content' } },
               { path: 'admin/applications', element: <ApplicationsListPage basePath="/admin/applications" />, handle: { crumb: 'Applications' } },
               { path: 'admin/applications/:id', element: <ApplicationDetailPage backTo="/admin/applications" />, handle: { crumb: 'Application' } },
               { path: 'design-system', element: <DesignSystemPage />, handle: { crumb: 'Design system' } },
@@ -70,6 +75,7 @@ export const routes: RouteObject[] = [
             element: <RequireRole roles={['instructor']} />,
             children: [
               { path: 'instructor', element: <InstructorDashboardPage />, handle: { crumb: 'Instructor' } },
+              { path: 'instructor/track', element: <InstructorTrackPage />, handle: { crumb: 'My track' } },
               { path: 'instructor/applications', element: <ApplicationsListPage basePath="/instructor/applications" />, handle: { crumb: 'Applications' } },
               { path: 'instructor/applications/:id', element: <ApplicationDetailPage backTo="/instructor/applications" />, handle: { crumb: 'Application' } },
             ],
@@ -81,6 +87,8 @@ export const routes: RouteObject[] = [
                 element: <RequireCompletedProfile />,
                 children: [
                   { path: 'student', element: <StudentDashboardPage />, handle: { crumb: 'Student' } },
+                  { path: 'student/tracks', element: <StudentTracksPage />, handle: { crumb: 'My tracks' } },
+                  { path: 'student/tracks/:trackId', element: <StudentTrackPage />, handle: { crumb: 'Track' } },
                   { path: 'student/catalog', element: <StudentCatalogPage />, handle: { crumb: 'Browse tracks' } },
                   { path: 'student/applications', element: <StudentApplicationsPage />, handle: { crumb: 'My applications' } },
                 ],

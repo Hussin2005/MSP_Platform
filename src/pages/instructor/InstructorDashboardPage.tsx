@@ -22,7 +22,10 @@ export function InstructorDashboardPage() {
           ) : error ? (
             <p role="alert" className="text-sm text-danger">{error}</p>
           ) : data ? (
-            <p className="text-2xl font-semibold text-fg">{data.title}</p>
+            <>
+              <p className="text-2xl font-semibold text-fg">{data.title}</p>
+              <Link className="mt-2 inline-block text-sm text-brand hover:underline" to="/instructor/track">Manage sessions and materials</Link>
+            </>
           ) : (
             <EmptyState icon={<BookIcon width={24} height={24} />} title="No track assigned yet" description="An administrator will assign you to a track." />
           )}

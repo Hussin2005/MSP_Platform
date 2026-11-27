@@ -76,9 +76,9 @@ insert into public.track_sessions(id,track_id,title,session_number,starts_at) va
  ('30000000-0000-0000-0000-000000000001','e0000000-0000-0000-0000-000000000001','S1',1, now()),
  ('30000000-0000-0000-0000-000000000002','e0000000-0000-0000-0000-000000000002','S-B',1, now());
 insert into public.learning_materials(id,track_id,session_id,title,url,is_published) values
- ('10000000-0000-0000-0000-000000000001','e0000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001','Pub A','http://x',true),
- ('10000000-0000-0000-0000-000000000002','e0000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001','Hidden A','http://x',false),
- ('10000000-0000-0000-0000-000000000003','e0000000-0000-0000-0000-000000000002','30000000-0000-0000-0000-000000000002','Pub B','http://x',true);
+ ('10000000-0000-0000-0000-000000000001','e0000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001','Pub A','https://x.example',true),
+ ('10000000-0000-0000-0000-000000000002','e0000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001','Hidden A','https://x.example',false),
+ ('10000000-0000-0000-0000-000000000003','e0000000-0000-0000-0000-000000000002','30000000-0000-0000-0000-000000000002','Pub B','https://x.example',true);
 insert into public.assignments(id,track_id,title,max_score,is_published,due_at) values
  ('20000000-0000-0000-0000-000000000001','e0000000-0000-0000-0000-000000000001','HW1',10,true, now() + interval '1 day'),
  ('20000000-0000-0000-0000-000000000002','e0000000-0000-0000-0000-000000000002','HW-B',10,true, now() + interval '1 day'),
@@ -128,7 +128,7 @@ select tests.fails('student cannot create a session', $q$insert into public.trac
 select tests.fails('student cannot self-enroll directly', $q$insert into public.track_enrollments(track_id,student_id) values ('e0000000-0000-0000-0000-000000000002', auth.uid())$q$);
 select tests.fails('student cannot call enroll_student', $q$select public.enroll_student('e0000000-0000-0000-0000-000000000002', auth.uid())$q$);
 select tests.fails('student cannot create assignment', $q$insert into public.assignments(track_id,title) values ('e0000000-0000-0000-0000-000000000001','x')$q$);
-select tests.fails('student cannot create material', $q$insert into public.learning_materials(track_id,title,url) values ('e0000000-0000-0000-0000-000000000001','x','http://u')$q$);
+select tests.fails('student cannot create material', $q$insert into public.learning_materials(track_id,title,url) values ('e0000000-0000-0000-0000-000000000001','x','https://u.example')$q$);
 select tests.fails('student cannot grade', $q$select public.grade_submission(gen_random_uuid(), 5, null)$q$);
 select tests.fails('student cannot write attendance rpc', $q$select public.record_attendance('30000000-0000-0000-0000-000000000001','[]'::jsonb)$q$);
 select tests.fails('student cannot insert attendance directly', $q$insert into public.attendance_records(session_id,student_id,status) values ('30000000-0000-0000-0000-000000000001', auth.uid(), 'present')$q$);
@@ -164,7 +164,7 @@ select tests.count_is('instructor sees profiles of own students (+self)', 'selec
 select tests.works('instructor creates assignment in own track', $q$insert into public.assignments(track_id,title) values ('e0000000-0000-0000-0000-000000000001','New HW')$q$);
 select tests.fails('instructor cannot create assignment in other track', $q$insert into public.assignments(track_id,title) values ('e0000000-0000-0000-0000-000000000002','x')$q$);
 select tests.affects('instructor update on other track affects 0 rows', $q$update public.learning_materials set title='hack' where id='10000000-0000-0000-0000-000000000003'$q$, 0);
-select tests.fails('material session must belong to the same track', $q$insert into public.learning_materials(track_id,session_id,title,url) values ('e0000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000002','x','http://u')$q$);
+select tests.fails('material session must belong to the same track', $q$insert into public.learning_materials(track_id,session_id,title,url) values ('e0000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000002','x','https://u.example')$q$);
 select tests.fails('instructor cannot grant roles', $q$select public.grant_role('b0000000-0000-0000-0000-000000000001','admin')$q$);
 select tests.fails('instructor cannot create track', $q$insert into public.tracks(title) values ('Y')$q$);
 select tests.fails('instructor cannot enroll students', $q$select public.enroll_student('e0000000-0000-0000-0000-000000000001','c0000000-0000-0000-0000-000000000003')$q$);
@@ -300,13 +300,13 @@ select tests.works('a session with data can be archived instead', $q$update publ
 -- materials: several per session, supported types
 select tests.works('add a YouTube link material', $q$insert into public.learning_materials(track_id,session_id,title,material_type,url,position,is_published) values ('e0000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001','Video','youtube','https://youtube.com/watch?v=x',1,true)$q$);
 select tests.works('add a PDF material stored in Storage', $q$insert into public.learning_materials(track_id,session_id,title,material_type,storage_path,position,is_published) values ('e0000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001','Slides PDF','pdf','e0000000-0000-0000-0000-000000000001/30000000-0000-0000-0000-000000000001/a.pdf',2,true)$q$);
-select tests.works('add OneDrive, PowerPoint, Word, video, external and attachment materials', $q$insert into public.learning_materials(track_id,session_id,title,material_type,url) select 'e0000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001', t, t::public.material_type, 'https://example.org/'||t from unnest(array['onedrive','powerpoint','word','video','external_link','attachment']) t$q$);
+select tests.works('add OneDrive, PowerPoint, Word, video, external and attachment materials', $q$insert into public.learning_materials(track_id,session_id,title,material_type,url) select 'e0000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001', t, t::public.material_type, case when t='onedrive' then 'https://1drv.ms/' else 'https://example.org/' end||t from unnest(array['onedrive','powerpoint','word','video','external_link','attachment']) t$q$);
 select tests.count_is('one session holds many materials', $q$select 1 from public.learning_materials where session_id='30000000-0000-0000-0000-000000000001'$q$, 10);
 select tests.works('instructor reorders and edits a material', $q$update public.learning_materials set position=5, title='Renamed' where title='Video'$q$);
 select tests.works('instructor removes a material', $q$delete from public.learning_materials where title='Renamed'$q$);
 select tests.fails('link-type material without url rejected', $q$insert into public.learning_materials(track_id,session_id,title,material_type,storage_path) values ('e0000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001','x','youtube','p')$q$);
 select tests.fails('javascript: urls rejected', $q$insert into public.learning_materials(track_id,session_id,title,material_type,url) values ('e0000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001','x','external_link','javascript:alert(1)')$q$);
-select tests.fails('instructor cannot add material to another track session', $q$insert into public.learning_materials(track_id,session_id,title,url) values ('e0000000-0000-0000-0000-000000000002','30000000-0000-0000-0000-000000000002','x','http://u')$q$);
+select tests.fails('instructor cannot add material to another track session', $q$insert into public.learning_materials(track_id,session_id,title,url) values ('e0000000-0000-0000-0000-000000000002','30000000-0000-0000-0000-000000000002','x','https://u.example')$q$);
 -- assignments: track level, optional session
 select tests.works('assignment linked to a session', $q$insert into public.assignments(track_id,session_id,title) values ('e0000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001','Session HW')$q$);
 select tests.count_is('assignment without a session exists too (track level)', $q$select 1 from public.assignments where track_id='e0000000-0000-0000-0000-000000000001' and session_id is null$q$, 3);

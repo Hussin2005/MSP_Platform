@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { BookIcon, UserIcon } from '@/components/icons'
 import { PageHeader } from '@/components/PageHeader'
 import { Badge, Button, Card, ConfirmDialog, DataTable, Dialog, EmptyState, FormField, Input, Select, Textarea, type BadgeTone } from '@/components/ui'
@@ -115,6 +116,7 @@ export function AdminTracksPage() {
               align: 'end',
               cell: (t) => (
                 <div className="flex justify-end gap-1">
+                  <Link to={`/admin/tracks/${t.trackId}/content`}><Button size="sm" variant="ghost">Content</Button></Link>
                   <Button size="sm" variant="ghost" onClick={() => setStudentsOf(t)}>Students</Button>
                   <Button size="sm" variant="ghost" onClick={() => setStaffing(t)}>Instructors</Button>
                   <Button size="sm" variant="ghost" onClick={() => void openEdit(t)}>Edit</Button>
