@@ -109,26 +109,26 @@ select tests.count_is('another student cannot see stu2 notification', 'select * 
 select tests.count_is('another student cannot see stu2 profile', $q$select * from public.profiles where id = 'c0000000-0000-0000-0000-000000000002'$q$, 0);
 
 -- enrollment: request never grants access
-select tests.fails('cannot request enrollment on behalf of someone else', $q$insert into public.enrollment_requests(track_id, student_id) values ('e0000000-0000-0000-0000-000000000001','c0000000-0000-0000-0000-000000000002')$q$);
-select tests.fails('cannot request an unpublished track', $q$insert into public.enrollment_requests(track_id, student_id) values ('e0000000-0000-0000-0000-000000000003', auth.uid())$q$);
-select tests.fails('incomplete profile cannot request enrollment', $q$insert into public.enrollment_requests(track_id, student_id) values ('e0000000-0000-0000-0000-000000000001', auth.uid())$q$);
+select tests.fails('cannot request enrollment on behalf of someone else', $q$insert into public.track_applications(track_id, student_id, statement) values ('e0000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000002', 'x')$q$);
+select tests.fails('cannot request an unpublished track', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000003','my statement')$q$);
+select tests.fails('incomplete profile cannot request enrollment', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000001','my statement')$q$);
 select tests.works('stu3 completes profile', $q$select public.complete_profile('Stu Three','+20 122 222 2222','Ain Shams')$q$);
-select tests.fails('cannot insert an already approved request', $q$insert into public.enrollment_requests(track_id, student_id, status) values ('e0000000-0000-0000-0000-000000000001', auth.uid(), 'approved')$q$);
-select tests.works('student requests enrollment in a published track', $q$insert into public.enrollment_requests(track_id, student_id) values ('e0000000-0000-0000-0000-000000000001', auth.uid())$q$);
-select tests.fails('duplicate pending request rejected', $q$insert into public.enrollment_requests(track_id, student_id) values ('e0000000-0000-0000-0000-000000000001', auth.uid())$q$);
+select tests.fails('cannot insert an already approved request', $q$insert into public.track_applications(track_id, student_id, status, statement) values ('e0000000-0000-0000-0000-000000000002', auth.uid(), 'accepted', 'x')$q$);
+select tests.works('student requests enrollment in a published track', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000001','my statement')$q$);
+select tests.fails('duplicate pending request rejected', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000001','my statement')$q$);
 select tests.as_owner();
 update public.profiles set is_active = false where id = 'c0000000-0000-0000-0000-000000000002';
 select tests.as_user('c0000000-0000-0000-0000-000000000002');
-select tests.fails('deactivated student cannot request enrollment', $q$insert into public.enrollment_requests(track_id, student_id) values ('e0000000-0000-0000-0000-000000000001', auth.uid())$q$);
+select tests.fails('deactivated student cannot request enrollment', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000001','my statement')$q$);
 select tests.as_owner();
 update public.profiles set is_active = true where id = 'c0000000-0000-0000-0000-000000000002';
 select tests.as_user('c0000000-0000-0000-0000-000000000003');
 select tests.count_is('pending request gives NO access to track sessions', 'select * from public.track_sessions', 0);
 select tests.fails('student cannot enroll self', $q$select public.enroll_student('e0000000-0000-0000-0000-000000000001', auth.uid())$q$);
-select tests.fails('student cannot approve own request', $q$select public.decide_enrollment_request((select id from public.enrollment_requests limit 1), true)$q$);
+select tests.fails('student cannot approve own request', $q$select public.decide_application((select id from public.track_applications limit 1), true)$q$);
 select tests.count_is('student sees the catalog: published tracks only (draft hidden)', 'select * from public.tracks', 1);
 select tests.as_user('a0000000-0000-0000-0000-000000000001');
-select tests.works('admin approves the request', $q$select public.decide_enrollment_request((select id from public.enrollment_requests limit 1), true)$q$);
+select tests.works('admin approves the request', $q$select public.decide_application((select id from public.track_applications limit 1), true)$q$);
 select tests.as_user('c0000000-0000-0000-0000-000000000003');
 select tests.count_is('after approval the student sees the track session', 'select * from public.track_sessions', 1);
 select tests.as_owner();

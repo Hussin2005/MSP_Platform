@@ -90,7 +90,7 @@ insert into public.badges(id,code,name) values ('50000000-0000-0000-0000-0000000
 select tests.ok('RLS enabled on every public table',
   (select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace
    where n.nspname='public' and c.relkind='r' and not c.relrowsecurity) = 0);
-select tests.ok('all 24 tables exist (Phase 2-4 minus 4 track tables plus track_instructors and track_enrollments)', (select count(*) from information_schema.tables where table_schema='public' and table_type='BASE TABLE') = 24);
+select tests.ok('all 26 tables exist (24 + application_notes + application_events)', (select count(*) from information_schema.tables where table_schema='public' and table_type='BASE TABLE') = 26);
 select tests.ok('every table uses a uuid primary key (except profiles->auth uuid, platform_settings text key)',
   (select count(*) from information_schema.columns c join information_schema.tables t using(table_schema,table_name)
    where c.table_schema='public' and t.table_type='BASE TABLE' and c.column_name='id' and c.data_type<>'uuid') = 0);
@@ -147,12 +147,12 @@ select tests.fails('cannot submit after deadline (late not allowed)', $q$insert 
 select tests.fails('cannot submit as another student', $q$insert into public.submissions(assignment_id,student_id,body) values ('20000000-0000-0000-0000-000000000001','c0000000-0000-0000-0000-000000000002','x')$q$);
 select tests.works('student can edit own ungraded submission', $q$update public.submissions set body='edited' where student_id=auth.uid()$q$);
 -- enrollment request rules
-select tests.fails('cannot request a draft track', $q$insert into public.enrollment_requests(track_id,student_id) values ('e0000000-0000-0000-0000-000000000003', auth.uid())$q$);
-select tests.fails('cannot request a track already enrolled in', $q$insert into public.enrollment_requests(track_id,student_id) values ('e0000000-0000-0000-0000-000000000001', auth.uid())$q$);
-select tests.fails('cannot create an already-approved request', $q$insert into public.enrollment_requests(track_id,student_id,status) values ('e0000000-0000-0000-0000-000000000002', auth.uid(),'approved')$q$);
-select tests.works('can request enrollment in a published track', $q$insert into public.enrollment_requests(track_id,student_id) values ('e0000000-0000-0000-0000-000000000002', auth.uid())$q$);
-select tests.fails('duplicate pending request rejected', $q$insert into public.enrollment_requests(track_id,student_id) values ('e0000000-0000-0000-0000-000000000002', auth.uid())$q$);
-select tests.fails('student cannot approve own request', $q$select public.decide_enrollment_request((select id from public.enrollment_requests limit 1), true, null)$q$);
+select tests.fails('cannot request a draft track', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000003','my statement')$q$);
+select tests.fails('cannot request a track already enrolled in', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000001','my statement')$q$);
+select tests.fails('cannot create an already-approved request', $q$insert into public.track_applications(track_id, student_id, status, statement) values ('e0000000-0000-0000-0000-000000000002', auth.uid(), 'accepted', 'x')$q$);
+select tests.works('can request enrollment in a published track', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000002','my statement')$q$);
+select tests.fails('duplicate pending request rejected', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000002','my statement')$q$);
+select tests.fails('student cannot approve own request', $q$select public.decide_application((select id from public.track_applications limit 1), true, null)$q$);
 select tests.as_owner();
 
 -- ---------- instructor 1 (track A) ----------
@@ -231,8 +231,8 @@ select tests.works('re-enrolling is idempotent (no duplicate)', $q$select public
 select tests.fails('direct duplicate enrollment rejected', $q$insert into public.track_enrollments(track_id,student_id) values ('e0000000-0000-0000-0000-000000000002','c0000000-0000-0000-0000-000000000001')$q$);
 select tests.fails('cannot assign non-instructor to track', $q$select public.assign_instructor('e0000000-0000-0000-0000-000000000001','c0000000-0000-0000-0000-000000000002')$q$);
 select tests.fails('cannot enroll a non-student', $q$select public.enroll_student('e0000000-0000-0000-0000-000000000001','b0000000-0000-0000-0000-000000000001')$q$);
-select tests.works('admin approves a request atomically', format($q$select public.decide_enrollment_request(%L, true, 'welcome')$q$, (select id from public.enrollment_requests limit 1)));
-select tests.fails('request cannot be decided twice', format($q$select public.decide_enrollment_request(%L, false, null)$q$, (select id from public.enrollment_requests limit 1)));
+select tests.works('admin approves a request atomically', format($q$select public.decide_application(%L, true, 'welcome')$q$, (select id from public.track_applications limit 1)));
+select tests.fails('request cannot be decided twice', format($q$select public.decide_application(%L, false, null)$q$, (select id from public.track_applications limit 1)));
 select tests.works('admin grants instructor role', $q$select public.grant_role('c0000000-0000-0000-0000-000000000002','instructor')$q$);
 select tests.works('admin revokes it', $q$select public.revoke_role('c0000000-0000-0000-0000-000000000002','instructor')$q$);
 select tests.fails('cannot revoke last admin', $q$select public.revoke_role('a0000000-0000-0000-0000-000000000001','admin')$q$);
@@ -327,7 +327,7 @@ select tests.count_is('student2 sees only the published materials of track A (un
 select tests.count_is('student2 does not see archived sessions', $q$select 1 from public.track_sessions where track_id='e0000000-0000-0000-0000-000000000001'$q$, 19);
 select tests.fails('student cannot see another track leaderboard', $q$select * from public.leaderboard('e0000000-0000-0000-0000-000000000002')$q$);
 select tests.fails('student cannot read statistics', $q$select * from public.get_track_stats()$q$);
-select tests.fails('student cannot request an archived track', $q$insert into public.enrollment_requests(track_id,student_id) values ('e0000000-0000-0000-0000-0000000000a1', auth.uid())$q$);
+select tests.fails('student cannot request an archived track', $q$select public.apply_to_track('e0000000-0000-0000-0000-0000000000a1','my statement')$q$);
 select tests.count_is('archived track is hidden from the catalog', $q$select 1 from public.tracks where id='e0000000-0000-0000-0000-0000000000a1'$q$, 0);
 select tests.as_owner();
 select tests.as_user('c0000000-0000-0000-0000-000000000003');

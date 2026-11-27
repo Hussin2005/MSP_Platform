@@ -1,0 +1,164 @@
+import { useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { PageHeader } from '@/components/PageHeader'
+import { Badge, Button, Card, CardBody, CardHeader, Dialog, EmptyState, FormField, Input, Skeleton, Textarea } from '@/components/ui'
+import { useToast } from '@/features/toast/ToastProvider'
+import { useAsyncData } from '@/hooks/useAsyncData'
+import {
+  addNote, decideApplication, getApplication, listEvents, listNotes, scheduleInterview, STATUS_LABEL, type ApplicationStatus,
+} from '@/services/applications'
+import { statusTone } from '../student/StudentApplicationsPage'
+
+function Row({ label, value }: { label: string; value: string | null }) {
+  return (
+    <div>
+      <dt className="text-xs text-fg-muted">{label}</dt>
+      <dd className="text-sm text-fg">{value || '-'}</dd>
+    </div>
+  )
+}
+
+export function ApplicationDetailPage({ backTo }: { backTo: string }) {
+  const { id = '' } = useParams()
+  const { toast } = useToast()
+  const app = useAsyncData(() => getApplication(id), [id])
+  const notes = useAsyncData(() => listNotes(id), [id])
+  const events = useAsyncData(() => listEvents(id), [id])
+  const [note, setNote] = useState('')
+  const [when, setWhen] = useState('')
+  const [where, setWhere] = useState('')
+  const [decision, setDecision] = useState<{ accept: boolean } | null>(null)
+  const [decisionNote, setDecisionNote] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function run(action: () => Promise<void>, success: string) {
+    setBusy(true)
+    try {
+      await action()
+      toast({ title: success, tone: 'success' })
+      await Promise.all([app.reload(), notes.reload(), events.reload()])
+      return true
+    } catch (e) {
+      toast({ title: 'Action failed', description: e instanceof Error ? e.message : undefined, tone: 'error' })
+      await app.reload()   // someone else may have decided in the meantime
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const a = app.data
+  const open = a !== null && (a.status === 'pending' || a.status === 'interview_scheduled')
+
+  if (app.loading && !a) return <Skeleton className="h-48 w-full" />
+  if (app.error) return <p role="alert" className="rounded-md bg-danger-soft px-3 py-2.5 text-sm text-danger">{app.error}</p>
+  if (!a) {
+    return (
+      <Card>
+        <EmptyState title="Application not found" description="It does not exist or belongs to a track you do not teach." action={<Link className="text-brand hover:underline" to={backTo}>Back to applications</Link>} />
+      </Card>
+    )
+  }
+
+  return (
+    <>
+      <PageHeader title={a.studentName} description={`Application to ${a.trackTitle}`} actions={<Badge tone={statusTone[a.status as ApplicationStatus]}>{STATUS_LABEL[a.status]}</Badge>} />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader title="Applicant" />
+          <CardBody>
+            <dl className="grid grid-cols-2 gap-3">
+              <Row label="Email" value={a.studentEmail} />
+              <Row label="Phone" value={a.studentPhone} />
+              <Row label="University" value={a.university} />
+              <Row label="Department" value={a.department} />
+            </dl>
+            <h3 className="mt-4 text-xs text-fg-muted">Statement</h3>
+            <p className="mt-1 whitespace-pre-wrap text-sm text-fg">{a.statement}</p>
+          </CardBody>
+        </Card>
+        <Card>
+          <CardHeader title="Decision" />
+          <CardBody>
+            {a.interviewAt && <p className="mb-3 text-sm text-fg">Interview: {new Date(a.interviewAt).toLocaleString()}{a.interviewLocation ? ` · ${a.interviewLocation}` : ''}</p>}
+            {!open ? (
+              <p className="text-sm text-fg">
+                {STATUS_LABEL[a.status]} by {a.decidedByName || 'an instructor'}{a.decidedAt ? ` on ${new Date(a.decidedAt).toLocaleString()}` : ''}.
+                {a.decisionNote ? ` Note: ${a.decisionNote}` : ''}
+              </p>
+            ) : (
+              <div className="space-y-4">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <FormField label="Interview date and time"><Input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} /></FormField>
+                  <FormField label="Link or place"><Input value={where} maxLength={500} onChange={(e) => setWhere(e.target.value)} /></FormField>
+                </div>
+                <Button variant="secondary" disabled={busy || !when} onClick={() => void run(() => scheduleInterview(a.id, new Date(when), where), 'Interview scheduled')}>
+                  {a.status === 'interview_scheduled' ? 'Reschedule interview' : 'Schedule interview'}
+                </Button>
+                <div className="flex gap-2 border-t border-border pt-4">
+                  <Button disabled={busy} onClick={() => { setDecisionNote(''); setDecision({ accept: true }) }}>Accept</Button>
+                  <Button variant="danger" disabled={busy} onClick={() => { setDecisionNote(''); setDecision({ accept: false }) }}>Reject</Button>
+                </div>
+              </div>
+            )}
+          </CardBody>
+        </Card>
+        <Card>
+          <CardHeader title="Interview notes" description="Only instructors of this track and admins can see these." />
+          <CardBody>
+            <ul className="mb-4 space-y-2">
+              {(notes.data ?? []).map((n) => (
+                <li key={n.id} className="rounded-md bg-surface-2 px-3 py-2 text-sm">
+                  <p className="whitespace-pre-wrap text-fg">{n.body}</p>
+                  <p className="mt-1 text-xs text-fg-muted">{new Date(n.createdAt).toLocaleString()}</p>
+                </li>
+              ))}
+              {notes.data?.length === 0 && <li className="text-sm text-fg-muted">No notes yet.</li>}
+            </ul>
+            <FormField label="Add a note"><Textarea rows={3} value={note} maxLength={4000} onChange={(e) => setNote(e.target.value)} /></FormField>
+            <Button className="mt-2" size="sm" variant="secondary" disabled={busy || !note.trim()} onClick={() => void run(async () => { await addNote(a.id, note.trim()); setNote('') }, 'Note added')}>Save note</Button>
+          </CardBody>
+        </Card>
+        <Card>
+          <CardHeader title="History" />
+          <CardBody>
+            <ol className="space-y-2 text-sm">
+              {(events.data ?? []).map((e) => (
+                <li key={e.id} className="text-fg">
+                  {e.fromStatus ? `${STATUS_LABEL[e.fromStatus]} → ` : ''}{STATUS_LABEL[e.toStatus]}
+                  <span className="ms-2 text-xs text-fg-muted">{new Date(e.createdAt).toLocaleString()}</span>
+                </li>
+              ))}
+            </ol>
+          </CardBody>
+        </Card>
+      </div>
+      <Dialog
+        open={decision !== null}
+        onClose={() => setDecision(null)}
+        title={decision?.accept ? 'Accept this applicant?' : 'Reject this applicant?'}
+        description={decision?.accept ? `${a.studentName} is enrolled in ${a.trackTitle} right away. This cannot be undone here.` : `${a.studentName} will be told the application was not accepted. This cannot be undone.`}
+        size="sm"
+        dismissible={!busy}
+        footer={
+          <>
+            <Button variant="secondary" disabled={busy} onClick={() => setDecision(null)}>Cancel</Button>
+            <Button
+              variant={decision?.accept ? 'primary' : 'danger'}
+              loading={busy}
+              onClick={async () => {
+                if (!decision) return
+                await run(() => decideApplication(a.id, decision.accept, decisionNote), decision.accept ? 'Applicant accepted' : 'Applicant rejected')
+                setDecision(null)
+              }}
+            >
+              {decision?.accept ? 'Accept' : 'Reject'}
+            </Button>
+          </>
+        }
+      >
+        <FormField label="Note to the student (optional)"><Textarea rows={3} value={decisionNote} maxLength={2000} onChange={(e) => setDecisionNote(e.target.value)} /></FormField>
+      </Dialog>
+    </>
+  )
+}

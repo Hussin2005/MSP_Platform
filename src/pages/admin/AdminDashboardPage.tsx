@@ -24,7 +24,7 @@ export function AdminDashboardPage() {
       <div className="grid gap-4 sm:grid-cols-3">
         <Stat label="Registered users" value={data?.users} to="/admin/users" hint="Manage roles and status" />
         <Stat label="Pending instructor invites" value={data?.pendingInvites} to="/admin/users" hint="Waiting for the person to register" />
-        <Stat label="Pending enrollment requests" value={data?.pendingRequests} to="/admin/tracks" hint="Approve or reject on the Tracks page" />
+        <Stat label="Open applications" value={data?.openApplications} to="/admin/applications" hint="Pending or interview scheduled" />
       </div>
     </>
   )

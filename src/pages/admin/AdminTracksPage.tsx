@@ -1,19 +1,18 @@
 import { useState } from 'react'
 import { BookIcon } from '@/components/icons'
 import { PageHeader } from '@/components/PageHeader'
-import { Badge, Button, Card, CardHeader, ConfirmDialog, DataTable, Dialog, EmptyState, FormField, Input, Select, type BadgeTone } from '@/components/ui'
+import { Badge, Button, Card, ConfirmDialog, DataTable, Dialog, EmptyState, FormField, Input, Select, type BadgeTone } from '@/components/ui'
 import { useToast } from '@/features/toast/ToastProvider'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import {
-  assignInstructor, createTrack, decideRequest, getTrackDescription, getTrackStats, listAssignableInstructors, listPendingRequests,
+  assignInstructor, createTrack, getTrackDescription, getTrackStats, listAssignableInstructors,
   listTrackInstructors, unassignInstructor, updateTrack, type TrackStats, type TrackStatus,
 } from '@/services/tracks'
-import { formatDate } from '@/utils/format'
 
 const statusTone: Record<TrackStatus, BadgeTone> = { draft: 'neutral', published: 'success', archived: 'warning' }
 const statusOptions: { value: TrackStatus; label: string }[] = [
   { value: 'draft', label: 'Draft (hidden)' },
-  { value: 'published', label: 'Published (students can request)' },
+  { value: 'published', label: 'Published (students can apply)' },
   { value: 'archived', label: 'Archived' },
 ]
 
@@ -27,14 +26,13 @@ export function AdminTracksPage() {
   const [archive, setArchive] = useState<TrackStats | null>(null)
   const [staffing, setStaffing] = useState<TrackStats | null>(null)
   const stats = useAsyncData(getTrackStats, [])
-  const requests = useAsyncData(listPendingRequests, [])
 
   async function run(action: () => Promise<void>, success: string) {
     setBusy(true)
     try {
       await action()
       toast({ title: success, tone: 'success' })
-      await Promise.all([stats.reload(), requests.reload()])
+      await stats.reload()
       return true
     } catch (e) {
       toast({ title: 'Action failed', description: e instanceof Error ? e.message : undefined, tone: 'error' })
@@ -99,34 +97,6 @@ export function AdminTracksPage() {
                   <Button size="sm" variant="ghost" onClick={() => setStaffing(t)}>Instructors</Button>
                   <Button size="sm" variant="ghost" onClick={() => void openEdit(t)}>Edit</Button>
                   {t.status !== 'archived' && <Button size="sm" variant="ghost" onClick={() => setArchive(t)}>Archive</Button>}
-                </div>
-              ),
-            },
-          ]}
-        />
-      </Card>
-
-      <Card className="mt-6">
-        <CardHeader title="Pending enrollment requests" description="Students get access to a track only after you approve." />
-        {requests.error && <p role="alert" className="px-4 pb-3 text-sm text-danger">{requests.error}</p>}
-        <DataTable
-          caption="Pending requests"
-          loading={requests.loading}
-          rows={requests.data ?? []}
-          rowKey={(r) => r.id}
-          emptyTitle="No pending requests"
-          columns={[
-            { key: 'stu', header: 'Student', cell: (r) => <span className="font-medium text-fg">{r.studentName}</span> },
-            { key: 'trk', header: 'Track', cell: (r) => r.trackTitle },
-            { key: 'date', header: 'Requested', cell: (r) => formatDate(r.createdAt) },
-            {
-              key: 'act',
-              header: '',
-              align: 'end',
-              cell: (r) => (
-                <div className="flex justify-end gap-1">
-                  <Button size="sm" disabled={busy} onClick={() => void run(() => decideRequest(r.id, true), 'Request approved')}>Approve</Button>
-                  <Button size="sm" variant="ghost" disabled={busy} onClick={() => void run(() => decideRequest(r.id, false), 'Request rejected')}>Reject</Button>
                 </div>
               ),
             },

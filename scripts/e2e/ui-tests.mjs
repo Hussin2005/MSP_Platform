@@ -39,8 +39,10 @@ async function login(p, email, pw = PW) {
 const text = (p) => p.evaluate(() => document.body.innerText)
 const clickText = (p, t) => p.evaluate((t) => { const b = [...document.querySelectorAll('button,a,[role=tab]')].find((e) => e.textContent.trim().includes(t)); if (b) { b.click(); return true } return false }, t)
 
-// signed out
+const PART = process.env.PART || 'all'
 let p = await open()
+if (PART === 'all' || PART === 'base') {
+// signed out
 await go(p, '/admin'); check('signed-out /admin redirects to /login', path(p) === '/login', path(p))
 await go(p, '/student/catalog'); check('signed-out /student/catalog redirects to /login', path(p) === '/login', path(p))
 await shot(p, 'login-desktop-light')
@@ -72,7 +74,7 @@ for (const [r, home] of roles) {
     await go(p, '/instructor'); check('student: /instructor is forbidden', path(p) !== '/instructor', path(p))
     await go(p, '/student/catalog'); await shot(p, 'student-catalog-desktop-light')
     check('student: catalog lists a real track', /E2E/i.test(await text(p)))
-    await go(p, '/student/requests'); await shot(p, 'student-requests-desktop-light')
+    await go(p, '/student/applications'); await shot(p, 'student-applications-desktop-light')
     await go(p, '/profile'); await shot(p, 'profile-desktop-light')
   }
   if (r === 'admin') {
@@ -80,7 +82,7 @@ for (const [r, home] of roles) {
     check('admin: users page lists the fixtures', /msp-e2e\.test/.test(await text(p)))
     await shot(p, 'admin-users-desktop-light')
     await go(p, '/admin/tracks'); await sleep(800)
-    check('admin: tracks page lists the track with live statistics', /E2E Web Track/.test(await text(p)) && /Pending enrollment requests/.test(await text(p)), (await text(p)).slice(0, 200))
+    check('admin: tracks page lists the track with live statistics', /E2E Web Track/.test(await text(p)), (await text(p)).slice(0, 200))
     await shot(p, 'admin-tracks-desktop-light')
     if (await clickText(p, 'Instructors')) { await sleep(800); check('admin: instructors dialog shows the assigned instructor', /E2E Instructor|Instructor/.test(await text(p))); await shot(p, 'admin-track-instructors-desktop-light'); await p.keyboard.press('Escape') }
     if (await clickText(p, 'Instructor invites')) { await sleep(800); await shot(p, 'admin-invites-desktop-light') }
@@ -93,6 +95,63 @@ for (const [r, home] of roles) {
   await p.close()
 }
 
+}
+if (PART === 'all' || PART === 'apps') {
+// application flow: student applies, instructor reviews and accepts, student gets access
+const typeInto = (pg, sel, v) => pg.type(sel, v)
+p = await open()
+await login(p, 'e2e-student@msp-e2e.test')
+await go(p, '/student/catalog')
+check('apply: catalog offers Apply on the published track', await clickText(p, 'Apply'))
+await sleep(500)
+await p.type('textarea', 'I want to learn web development and build projects.')
+await shot(p, 'application-apply-dialog-desktop-light')
+check('apply: submitting the dialog works', await clickText(p, 'Send application'))
+await sleep(1800)
+await go(p, '/student/catalog')
+check('apply: catalog now shows the application as Pending (no second Apply)', /Pending/.test(await text(p)) && !(await clickText(p, 'Send application')), (await text(p)).slice(0, 200))
+await shot(p, 'student-catalog-after-apply-desktop-light')
+await go(p, '/student/applications'); check('apply: My applications lists it as Pending', /E2E Web Track/.test(await text(p)) && /Pending/.test(await text(p)))
+await shot(p, 'student-applications-pending-desktop-light')
+await p.close()
+
+p = await open()
+await login(p, 'e2e-instructor@msp-e2e.test')
+await go(p, '/instructor'); await sleep(600)
+check('review: instructor dashboard counts the open application', /Applications/.test(await text(p)))
+await go(p, '/notifications'); await sleep(800)
+check('review: instructor has an in-app notification for the application', /New application: E2E Web Track/.test(await text(p)), (await text(p)).slice(0, 300))
+await shot(p, 'instructor-notifications-desktop-light')
+await go(p, '/instructor/applications'); await sleep(800)
+check('review: instructor lists the applicant', /E2E Student/.test(await text(p)))
+await shot(p, 'instructor-applications-desktop-light')
+await clickText(p, 'E2E Student'); await sleep(1200)
+const dt = await text(p)
+check('review: detail shows the student info and statement', /e2e-student@msp-e2e\.test/.test(dt) && /build projects/.test(dt), dt.slice(0, 300))
+await shot(p, 'instructor-application-detail-desktop-light', true)
+check('review: Accept opens a confirmation', await clickText(p, 'Accept')); await sleep(500)
+await shot(p, 'instructor-accept-dialog-desktop-light')
+await p.evaluate(() => { const b = [...document.querySelectorAll('[role=dialog] button')].find((e) => e.textContent.trim() === 'Accept'); b && b.click() })
+await sleep(2000)
+check('review: the application is now Accepted with the decider recorded', /Accepted by E2E Instructor/.test(await text(p)), (await text(p)).slice(0, 400))
+await shot(p, 'instructor-application-accepted-desktop-light', true)
+await p.close()
+
+p = await open()
+await login(p, 'e2e-student@msp-e2e.test')
+await go(p, '/student/applications')
+check('accepted: student sees Accepted', /Accepted/.test(await text(p)))
+await shot(p, 'student-applications-accepted-desktop-light')
+await go(p, '/student/catalog'); check('accepted: catalog shows Enrolled', /Enrolled/.test(await text(p)))
+await go(p, '/notifications'); check('accepted: student has the acceptance notification', /Application accepted: E2E Web Track/.test(await text(p)))
+await shot(p, 'student-notifications-desktop-light')
+await p.close()
+p = await open(390, 844, 'light'); await login(p, 'e2e-instructor@msp-e2e.test'); await go(p, '/instructor/applications'); await shot(p, 'instructor-applications-mobile-light')
+check('mobile: applications page has no horizontal overflow', await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1))
+await p.close()
+
+}
+if (PART === 'all' || PART === 'base') {
 // incomplete profile student is sent to complete-profile
 p = await open()
 await login(p, 'e2e-newstudent@msp-e2e.test')
@@ -108,6 +167,7 @@ check('mobile: no horizontal overflow', await p.evaluate(() => document.document
 await p.close()
 p = await open(390, 844, 'dark'); await go(p, '/login'); await shot(p, 'login-mobile-dark'); await p.close()
 
+}
 const real = problems.filter((x) => !/Failed to load resource.*(400|401|403)/.test(x))
 console.log(`\nUI E2E: ${pass} passed, ${fail} failed`)
 console.log(`Console problems: ${real.length}`); real.slice(0, 15).forEach((x) => console.log('  ' + x))

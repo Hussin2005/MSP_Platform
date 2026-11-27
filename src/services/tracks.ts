@@ -20,14 +20,6 @@ export interface TrackInstructor {
   name: string
 }
 
-export interface PendingRequest {
-  id: string
-  trackId: string
-  trackTitle: string
-  studentName: string
-  createdAt: string
-}
-
 export async function getTrackStats(): Promise<TrackStats[]> {
   const { data, error } = await db().rpc('get_track_stats')
   if (error) throw dbError(error)
@@ -92,30 +84,5 @@ export async function assignInstructor(trackId: string, instructorId: string): P
 
 export async function unassignInstructor(trackId: string, instructorId: string): Promise<void> {
   const { error } = await db().rpc('unassign_instructor', { _track: trackId, _instructor: instructorId })
-  if (error) throw dbError(error)
-}
-
-export async function listPendingRequests(): Promise<PendingRequest[]> {
-  const { data, error } = await db()
-    .from('enrollment_requests')
-    .select('id, track_id, created_at, tracks(title), profiles!enrollment_requests_student_id_fkey(full_name)')
-    .eq('status', 'pending')
-    .order('created_at')
-  if (error) throw dbError(error)
-  return (data ?? []).map((r) => {
-    const t = r.tracks as unknown as { title: string } | { title: string }[] | null
-    const p = r.profiles as unknown as { full_name: string } | { full_name: string }[] | null
-    return {
-      id: r.id,
-      trackId: r.track_id,
-      trackTitle: (Array.isArray(t) ? t[0]?.title : t?.title) ?? 'Track',
-      studentName: (Array.isArray(p) ? p[0]?.full_name : p?.full_name) || 'Student',
-      createdAt: r.created_at,
-    }
-  })
-}
-
-export async function decideRequest(id: string, approve: boolean): Promise<void> {
-  const { error } = await db().rpc('decide_enrollment_request', { _request: id, _approve: approve })
   if (error) throw dbError(error)
 }

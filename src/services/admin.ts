@@ -67,16 +67,16 @@ export async function revokeInvite(id: string): Promise<void> {
   if (error) throw dbError(error)
 }
 
-export async function adminStats(): Promise<{ users: number; pendingInvites: number; pendingRequests: number }> {
+export async function adminStats(): Promise<{ users: number; pendingInvites: number; openApplications: number }> {
   const c = db()
   const [users, invites, requests] = await Promise.all([
     c.rpc('admin_list_users', { _limit: 1, _offset: 0 }),
     c.from('instructor_invites').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
-    c.from('enrollment_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+    c.from('track_applications').select('id', { count: 'exact', head: true }).in('status', ['pending', 'interview_scheduled']),
   ])
   if (users.error) throw dbError(users.error)
   if (invites.error) throw dbError(invites.error)
   if (requests.error) throw dbError(requests.error)
   const rows = (users.data ?? []) as { total: number }[]
-  return { users: rows.length ? Number(rows[0].total) : 0, pendingInvites: invites.count ?? 0, pendingRequests: requests.count ?? 0 }
+  return { users: rows.length ? Number(rows[0].total) : 0, pendingInvites: invites.count ?? 0, openApplications: requests.count ?? 0 }
 }

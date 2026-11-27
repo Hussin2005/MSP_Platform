@@ -104,29 +104,29 @@ Indexes:
 - `UNIQUE track_enrollments_key on track_enrollments USING btree (track_id, student_id)`
 - `track_enrollments_student_idx on track_enrollments USING btree (student_id, status)`
 
-#### `enrollment_requests`
+#### `track_applications` (evolved from `enrollment_requests`)
 
 | Column | Type | Null | Default | References |
 |---|---|---|---|---|
 | `id` | uuid | no | `gen_random_uuid()` |  |
-| `student_id` | uuid | no |  | profiles (CASCADE) |
-| `status` | request_status | no | `'pending'::request_status` |  |
-| `message` | text | yes |  |  |
-| `decided_by` | uuid | yes |  | profiles (SET NULL) |
-| `decided_at` | timestamptz | yes |  |  |
-| `decision_note` | text | yes |  |  |
-| `created_at` | timestamptz | no | `now()` |  |
-| `updated_at` | timestamptz | no | `now()` |  |
 | `track_id` | uuid | no |  | tracks (CASCADE) |
+| `student_id` | uuid | no |  | profiles (CASCADE) |
+| `status` | application_status | no | `'pending'` | pending, interview_scheduled, accepted, rejected |
+| `statement` | text | no |  | 1 to 1000 characters |
+| `interview_at` | timestamptz | yes |  | required while `interview_scheduled` |
+| `interview_location` | text | yes |  |  |
+| `decided_by` | uuid | yes |  | profiles (SET NULL) |
+| `decided_at` | timestamptz | yes |  | set exactly when accepted or rejected |
+| `decision_note` | text | yes |  |  |
+| `created_at`, `updated_at` | timestamptz | no | `now()` |  |
 
-Constraints:
-- `enrollment_requests_message_check: CHECK (((message IS NULL) OR (char_length(message) <= 1000)))`
+Indexes: `UNIQUE track_applications_active_key (track_id, student_id) WHERE status IN ('pending','interview_scheduled','accepted')`, `track_applications_track_status_idx (track_id, status)`, plus student and track indexes.
 
-Indexes:
-- `UNIQUE enrollment_requests_pending_key on enrollment_requests USING btree (track_id, student_id) WHERE (status = 'pending'::request_status)`
-- `enrollment_requests_status_idx on enrollment_requests USING btree (status, created_at)`
-- `enrollment_requests_student_idx on enrollment_requests USING btree (student_id)`
-- `enrollment_requests_track_idx on enrollment_requests USING btree (track_id)`
+Triggers: `track_applications_guard` (allowed transitions, immutable identity/statement, decisions only by an instructor of the track or an admin, final states cannot change), `track_application_after_change` (history event, in-app notifications, enrollment upsert on acceptance).
+
+#### `application_notes`: `id`, `application_id` (CASCADE), `author_id` (SET NULL), `body` (1 to 4000), `created_at`. Staff only.
+
+#### `application_events`: `id`, `application_id` (CASCADE), `actor_id` (SET NULL), `from_status`, `to_status`, `note`, `created_at`. Append-only.
 
 ### Learning materials
 
@@ -495,7 +495,7 @@ Constraints:
 
 Helpers (used by RLS): `has_role`, `is_admin`, `is_instructor`, `is_track_instructor`, `can_manage_track`, `is_enrolled_in_track`, `can_access_track`, `instructs_student`, `studies_with_instructor`, `track_of_assignment`, `track_of_submission`, `track_of_session`, `try_uuid`, `owns_submission`, `submission_is_graded`, `assignment_is_published`.
 
-RPCs (single transaction each): `grant_role`, `revoke_role`, `set_user_active`, `enroll_student`, `set_enrollment_status`, `assign_instructor`, `unassign_instructor`, `reorder_sessions`, `leaderboard`, `get_track_stats`, `decide_enrollment_request`, `cancel_enrollment_request`, `grade_submission`, `record_attendance`, `award_points`, `award_badge`, `update_platform_setting`. Not callable by app users: `bootstrap_first_admin`, `notify_user`.
+RPCs (single transaction each): `grant_role`, `revoke_role`, `set_user_active`, `enroll_student`, `set_enrollment_status`, `assign_instructor`, `unassign_instructor`, `reorder_sessions`, `leaderboard`, `get_track_stats`, `apply_to_track`, `schedule_interview`, `decide_application`, `add_application_note`, `list_applications`, `cancel_enrollment_request`, `grade_submission`, `record_attendance`, `award_points`, `award_badge`, `update_platform_setting`. Not callable by app users: `bootstrap_first_admin`, `notify_user`.
 
 Triggers:
 - `on_auth_user_created`: creates profile + `student` role for every new auth user (role is hardcoded, never read from signup data).

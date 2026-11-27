@@ -25,7 +25,9 @@ Authorization is enforced in PostgreSQL (Row Level Security + secure functions).
 | `tracks` | read published | read published + own | full |
 | `track_instructors` | read for enrolled tracks | read own track | read; assign/unassign via RPC (one track per instructor) |
 | `track_enrollments` | read own | read own track | read; change via RPC |
-| `enrollment_requests` | create own pending request for a published track; read own; cancel via RPC | none | read; decide via RPC |
+| `track_applications` | apply via `apply_to_track`; read own | read applications of own track (`list_applications` adds applicant details); schedule interview, decide, add notes via RPC | read all; same RPCs on any track |
+| `application_notes` | none | read/add on own track | read/add |
+| `application_events` | none | read on own track | read; append-only history |
 | `learning_materials` | read **published** materials of enrolled tracks | full on own track | full |
 | `assignments`, `assignment_attachments` | read published, enrolled tracks | full on own track | full |
 | `submissions`, `submission_files` | create/edit own until graded or deadline; read own | read in own track | read |

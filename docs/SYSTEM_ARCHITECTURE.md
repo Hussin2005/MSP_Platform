@@ -93,7 +93,9 @@ Core tables (all with `id uuid primary key default gen_random_uuid()`, `created_
 | `tracks` | The learning unit | `title`, `description`, `status` (`draft`,`published`,`archived`) |
 | `track_instructors` | Instructors of a track | `unique(instructor_id)`: one track per instructor; several instructors per track |
 | `track_enrollments` | Students in a track | `unique(track_id,student_id)`, `status` |
-| `enrollment_requests` | Student asks for a track, admin decides | one open request per student and track |
+| `track_applications` | Student applies to a track; instructors or admin review | one active application per student and track (partial unique index); `status` pending, interview_scheduled, accepted, rejected |
+| `application_notes` | Interview notes (staff only) | `application_id`, `author_id`, `body` |
+| `application_events` | Append-only status history | `from_status`, `to_status`, `actor_id` |
 | `track_sessions` | Dynamic sessions | `track_id`, `session_number` (auto, reorderable), `status` (`active`,`archived`) |
 | `learning_materials` | Materials of a session | `session_id`, `track_id`, `material_type` (pdf, powerpoint, word, video, youtube, onedrive, external_link, attachment) |
 | `assignments` | Track assignments | `track_id`, optional `session_id`, `due_at`, `max_score` |
@@ -107,7 +109,7 @@ Core tables (all with `id uuid primary key default gen_random_uuid()`, `created_
 
 - Multi-track platform: `tracks` is the only learning unit. There are no courses.
 - An instructor teaches exactly one track (`unique(instructor_id)`); a track can have several instructors.
-- Students request a track; an admin approves (`decide_enrollment_request`) and a `track_enrollments` row is created.
+- Students apply to a track (`apply_to_track`); an instructor of the track or an admin schedules an interview and accepts or rejects (`decide_application`). Acceptance creates or re-activates the `track_enrollments` row in the same transaction. See `docs/APPLICATIONS.md`.
 - Per-track independence: sessions, materials, assignments, attendance and points all hang off `track_id`; materials belong to a session.
 - Sessions with data are archived, never deleted (restrict foreign keys).
 - Access wall: every RLS read policy on track content checks `track_enrollments` (students) or `track_instructors` (instructors).

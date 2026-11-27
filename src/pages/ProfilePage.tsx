@@ -74,7 +74,7 @@ export function ProfilePage({ onboarding = false }: { onboarding?: boolean }) {
     <>
       <PageHeader
         title={onboarding ? 'Complete your profile' : 'Your profile'}
-        description={onboarding ? 'We need a few details before you can browse tracks and request enrollment.' : 'Your personal information.'}
+        description={onboarding ? 'We need a few details before you can browse tracks and apply to tracks.' : 'Your personal information.'}
       />
       <Card className="max-w-3xl">
         <CardHeader

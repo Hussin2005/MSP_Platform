@@ -20,7 +20,7 @@ React Router v6, with a role-aware guard wrapping protected areas:
   /app/dashboard         → role-aware dashboard (all roles)
 
   # Student
-  /app/tracks                      → track catalog + my requests
+  /app/tracks                      → track catalog (apply) + my applications
   /app/tracks/:trackId             → track home (guard: must be enrolled): sessions, materials, assignments
   /app/grades                      → my grades and feedback
   /app/attendance                  → my attendance history
@@ -37,7 +37,7 @@ React Router v6, with a role-aware guard wrapping protected areas:
   # Admin (adds)
   /app/admin                     → analytics overview
   /app/admin/users               → manage users and roles
-  /app/admin/tracks              → CRUD tracks, assign instructors, approve requests, statistics
+  /app/admin/tracks              → CRUD tracks, assign instructors, review applications, statistics
 
 /app/notifications         → notification center (all roles)
 /app/profile               → own profile (all roles)
@@ -60,7 +60,7 @@ Every data screen ships with loading, empty, error and success states (no fake b
 3. **Publish the track** (status draft, published or archived).
 4. **Assign instructors** to the track: an instructor can hold only one track.
 5. **Manage users** (`/app/admin/users`): change a role, deactivate an account, reset access.
-6. **Approve track requests** from students, or enroll students directly.
+6. **Review track applications** (instructors of the track do this too), or enroll students directly.
 7. **Monitor**: per-track submission rates, grading backlog, attendance, leaderboard integrity.
 
 ## 3. Instructor Journey

@@ -20,16 +20,16 @@ export function getNavGroups(role: Role | null): NavGroup[] {
     case 'admin':
       return [
         { items: [{ label: 'Dashboard', to: '/admin', icon: HomeIcon, end: true }] },
-        { label: 'Administration', items: [{ label: 'Tracks', to: '/admin/tracks', icon: BookIcon }, { label: 'Users', to: '/admin/users', icon: UsersIcon }] },
+        { label: 'Administration', items: [{ label: 'Tracks', to: '/admin/tracks', icon: BookIcon }, { label: 'Applications', to: '/admin/applications', icon: ClipboardIcon }, { label: 'Users', to: '/admin/users', icon: UsersIcon }] },
         account,
         { label: 'Developer', items: [{ label: 'Design system', to: '/design-system', icon: PaletteIcon }] },
       ]
     case 'instructor':
-      return [{ items: [{ label: 'Dashboard', to: '/instructor', icon: HomeIcon, end: true }] }, account]
+      return [{ items: [{ label: 'Dashboard', to: '/instructor', icon: HomeIcon, end: true }, { label: 'Applications', to: '/instructor/applications', icon: ClipboardIcon }] }, account]
     case 'student':
       return [
         { items: [{ label: 'Dashboard', to: '/student', icon: HomeIcon, end: true }] },
-        { label: 'Learning', items: [{ label: 'Browse tracks', to: '/student/catalog', icon: BookIcon }, { label: 'My requests', to: '/student/requests', icon: ClipboardIcon }] },
+        { label: 'Learning', items: [{ label: 'Browse tracks', to: '/student/catalog', icon: BookIcon }, { label: 'My applications', to: '/student/applications', icon: ClipboardIcon }] },
         account,
       ]
     default:

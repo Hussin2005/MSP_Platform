@@ -7,7 +7,7 @@ erDiagram
     profiles ||--o{ user_roles : "user_id"
     profiles ||--o{ track_instructors : "instructor_id (unique)"
     profiles ||--o{ track_enrollments : "student_id"
-    profiles ||--o{ enrollment_requests : "student_id"
+    profiles ||--o{ track_applications : "student_id"
     profiles ||--o{ submissions : "student_id"
     profiles ||--o{ attendance_records : "student_id"
     profiles ||--o{ point_transactions : "student_id"
@@ -15,7 +15,7 @@ erDiagram
     profiles ||--o{ notifications : "user_id"
     tracks ||--o{ track_instructors : "track_id"
     tracks ||--o{ track_enrollments : "track_id"
-    tracks ||--o{ enrollment_requests : "track_id"
+    tracks ||--o{ track_applications : "track_id"
     tracks ||--o{ track_sessions : "track_id"
     tracks ||--o{ learning_materials : "track_id"
     tracks ||--o{ assignments : "track_id"
@@ -41,5 +41,5 @@ Actor columns (`created_by`, `granted_by`, `assigned_by`, `enrolled_by`, `decide
 ## Reading guide
 
 - **Track → everything else.** There are no courses. Sessions, materials, assignments, attendance, points and announcements hang off `tracks`; materials belong to a session.
-- **Students** reach a track through `track_enrollments` (after an admin approves an `enrollment_requests` row); **instructors** through `track_instructors` (one track per instructor).
+- **Students** reach a track through `track_enrollments` (after an instructor or admin accepts a `track_applications` row); **instructors** through `track_instructors` (one track per instructor).
 - **Submissions → grades / feedback / files** form the assignment chain; `point_transactions` is an append-only ledger.

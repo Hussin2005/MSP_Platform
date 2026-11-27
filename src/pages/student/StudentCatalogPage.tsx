@@ -1,32 +1,40 @@
 import { useState } from 'react'
 import { BookIcon } from '@/components/icons'
 import { PageHeader } from '@/components/PageHeader'
-import { Badge, Button, Card, CardBody, CardHeader, ConfirmDialog, EmptyState, Skeleton } from '@/components/ui'
-import { useAuth } from '@/features/auth/AuthProvider'
+import { Badge, Button, Card, CardBody, CardHeader, Dialog, EmptyState, FormField, Skeleton, Textarea } from '@/components/ui'
 import { useToast } from '@/features/toast/ToastProvider'
 import { useAsyncData } from '@/hooks/useAsyncData'
-import { getCatalog, getMyEnrolledTrackIds, getMyRequests, requestEnrollment, type CatalogTrack } from '@/services/learning'
+import { applyToTrack, getMyApplications, STATUS_LABEL } from '@/services/applications'
+import { getCatalog, getMyEnrolledTrackIds, type CatalogTrack } from '@/services/learning'
 
 export function StudentCatalogPage() {
-  const { context } = useAuth()
-  const { toast } = useToast()
+    const { toast } = useToast()
   const [target, setTarget] = useState<CatalogTrack | null>(null)
   const [busy, setBusy] = useState(false)
+  const [statement, setStatement] = useState('')
+  const [formError, setFormError] = useState<string | null>(null)
   const { data, loading, error, reload } = useAsyncData(async () => {
-    const [catalog, requests, enrolled] = await Promise.all([getCatalog(), getMyRequests(), getMyEnrolledTrackIds()])
-    return { catalog, pending: new Set(requests.filter((r) => r.status === 'pending').map((r) => r.trackId)), enrolled: new Set(enrolled) }
+    const [catalog, applications, enrolled] = await Promise.all([getCatalog(), getMyApplications(), getMyEnrolledTrackIds()])
+    // the newest application per track that is still open (pending or interview scheduled)
+    const open = new Map(applications.filter((a) => a.status === 'pending' || a.status === 'interview_scheduled').map((a) => [a.trackId, a.status]))
+    return { catalog, open, enrolled: new Set(enrolled) }
   }, [])
 
-  async function confirm() {
-    if (!target || !context) return
+  async function submit() {
+    if (!target) return
+    const text = statement.trim()
+    if (!text) return setFormError('Tell the instructors why you want to join this track.')
+    if (text.length > 1000) return setFormError('Keep it under 1000 characters.')
+    setFormError(null)
     setBusy(true)
     try {
-      await requestEnrollment(target.id, context.userId)
-      toast({ title: 'Request sent', description: `An administrator will review your request for ${target.title}.`, tone: 'success' })
+      await applyToTrack(target.id, text)
+      toast({ title: 'Application sent', description: `The instructors of ${target.title} will review it.`, tone: 'success' })
       setTarget(null)
+      setStatement('')
       await reload()
     } catch (e) {
-      toast({ title: 'Could not send request', description: e instanceof Error ? e.message : undefined, tone: 'error' })
+      setFormError(e instanceof Error ? e.message : 'Could not send the application')
     } finally {
       setBusy(false)
     }
@@ -34,7 +42,7 @@ export function StudentCatalogPage() {
 
   return (
     <>
-      <PageHeader title="Browse tracks" description="Request enrollment. You get access only after an administrator approves." />
+      <PageHeader title="Browse tracks" description="Apply to the tracks you want. You get access to a track only after an instructor accepts your application." />
       {loading ? (
         <div className="space-y-4">
           <Skeleton className="h-32 w-full" />
@@ -54,11 +62,11 @@ export function StudentCatalogPage() {
               <CardBody>
                 {data.enrolled.has(t.id) ? (
                   <Badge tone="success">Enrolled</Badge>
-                ) : data.pending.has(t.id) ? (
-                  <Badge tone="warning">Request pending</Badge>
+                ) : data.open.has(t.id) ? (
+                  <Badge tone="warning">{STATUS_LABEL[data.open.get(t.id)!]}</Badge>
                 ) : (
-                  <Button size="sm" variant="secondary" onClick={() => setTarget(t)}>
-                    Request enrollment
+                  <Button size="sm" variant="secondary" onClick={() => { setStatement(''); setFormError(null); setTarget(t) }}>
+                    Apply
                   </Button>
                 )}
               </CardBody>
@@ -66,15 +74,23 @@ export function StudentCatalogPage() {
           ))}
         </div>
       )}
-      <ConfirmDialog
+      <Dialog
         open={target !== null}
-        title="Request enrollment?"
-        description={target ? `Send a request to join ${target.title}. You will get access once it is approved.` : ''}
-        confirmLabel="Send request"
-        loading={busy}
-        onConfirm={confirm}
-        onCancel={() => setTarget(null)}
-      />
+        onClose={() => setTarget(null)}
+        title={target ? `Apply to ${target.title}` : 'Apply'}
+        description="Your name, email, phone, university and this statement are shared with the instructors of the track."
+        dismissible={!busy}
+        footer={
+          <>
+            <Button variant="ghost" disabled={busy} onClick={() => setTarget(null)}>Cancel</Button>
+            <Button loading={busy} onClick={() => void submit()}>Send application</Button>
+          </>
+        }
+      >
+        <FormField label="Why do you want to join?" required error={formError ?? undefined} hint={`${statement.trim().length}/1000`}>
+          <Textarea value={statement} maxLength={1000} rows={5} onChange={(e) => setStatement(e.target.value)} data-autofocus />
+        </FormField>
+      </Dialog>
     </>
   )
 }

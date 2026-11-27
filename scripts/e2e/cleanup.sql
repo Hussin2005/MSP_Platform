@@ -1,5 +1,5 @@
 -- Removes everything seed.sql and the E2E runs created.
-delete from public.enrollment_requests where student_id::text like 'e2e00000-%';
+delete from public.track_applications where student_id::text like 'e2e00000-%';
 delete from public.attendance_records where track_id::text like 'e2e10000-%';
 delete from public.submissions where assignment_id in (select id from public.assignments where track_id::text like 'e2e10000-%');
 delete from public.assignments where track_id::text like 'e2e10000-%';

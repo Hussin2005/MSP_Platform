@@ -3,6 +3,8 @@ import { AuthProvider } from '@/features/auth/AuthProvider'
 import { PublicOnly, RequireAuth, RequireCompletedProfile, RequireRole, RootRedirect } from '@/features/auth/guards'
 import { AppLayout } from '@/layouts/AppLayout'
 import { AuthLayout } from '@/layouts/AuthLayout'
+import { ApplicationDetailPage } from '@/pages/applications/ApplicationDetailPage'
+import { ApplicationsListPage } from '@/pages/applications/ApplicationsListPage'
 import { AdminDashboardPage } from '@/pages/admin/AdminDashboardPage'
 import { AdminTracksPage } from '@/pages/admin/AdminTracksPage'
 import { AdminUsersPage } from '@/pages/admin/AdminUsersPage'
@@ -19,7 +21,7 @@ import { ProfilePage } from '@/pages/ProfilePage'
 import { SettingsPage } from '@/pages/SettingsPage'
 import { StudentCatalogPage } from '@/pages/student/StudentCatalogPage'
 import { StudentDashboardPage } from '@/pages/student/StudentDashboardPage'
-import { StudentRequestsPage } from '@/pages/student/StudentRequestsPage'
+import { StudentApplicationsPage } from '@/pages/student/StudentApplicationsPage'
 
 /**
  * Route guards only choose which screen to show. Real access control is in the database (RLS + secure functions),
@@ -59,12 +61,18 @@ export const routes: RouteObject[] = [
               { path: 'admin', element: <AdminDashboardPage />, handle: { crumb: 'Admin' } },
               { path: 'admin/users', element: <AdminUsersPage />, handle: { crumb: 'Users' } },
               { path: 'admin/tracks', element: <AdminTracksPage />, handle: { crumb: 'Tracks' } },
+              { path: 'admin/applications', element: <ApplicationsListPage basePath="/admin/applications" />, handle: { crumb: 'Applications' } },
+              { path: 'admin/applications/:id', element: <ApplicationDetailPage backTo="/admin/applications" />, handle: { crumb: 'Application' } },
               { path: 'design-system', element: <DesignSystemPage />, handle: { crumb: 'Design system' } },
             ],
           },
           {
             element: <RequireRole roles={['instructor']} />,
-            children: [{ path: 'instructor', element: <InstructorDashboardPage />, handle: { crumb: 'Instructor' } }],
+            children: [
+              { path: 'instructor', element: <InstructorDashboardPage />, handle: { crumb: 'Instructor' } },
+              { path: 'instructor/applications', element: <ApplicationsListPage basePath="/instructor/applications" />, handle: { crumb: 'Applications' } },
+              { path: 'instructor/applications/:id', element: <ApplicationDetailPage backTo="/instructor/applications" />, handle: { crumb: 'Application' } },
+            ],
           },
           {
             element: <RequireRole roles={['student']} />,
@@ -74,7 +82,7 @@ export const routes: RouteObject[] = [
                 children: [
                   { path: 'student', element: <StudentDashboardPage />, handle: { crumb: 'Student' } },
                   { path: 'student/catalog', element: <StudentCatalogPage />, handle: { crumb: 'Browse tracks' } },
-                  { path: 'student/requests', element: <StudentRequestsPage />, handle: { crumb: 'My requests' } },
+                  { path: 'student/applications', element: <StudentApplicationsPage />, handle: { crumb: 'My applications' } },
                 ],
               },
             ],
