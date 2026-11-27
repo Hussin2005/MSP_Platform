@@ -1,0 +1,20 @@
+-- Removes everything seed-perf.sql created (and the emails it queued). Then re-enable the email scheduler:
+--   select cron.alter_job(jobid, active := true) from cron.job where jobname = 'send-email-outbox';
+delete from public.notification_outbox where to_email like '%@msp-perf.test' or application_id in (select id from public.track_applications where student_id::text like 'ae20%');
+delete from public.track_applications where student_id::text like 'ae20%';
+alter table public.point_transactions disable trigger user;
+delete from public.point_transactions where student_id::text like 'ae20%';
+alter table public.point_transactions enable trigger user;
+delete from public.attendance_records where student_id::text like 'ae20%' or track_id::text like 'ae30%';
+delete from public.grades where submission_id in (select id from public.submissions where student_id::text like 'ae20%');
+delete from public.submissions where student_id::text like 'ae20%';
+alter table public.assignments disable trigger assignments_block_delete;
+delete from public.assignments where track_id::text like 'ae30%';
+alter table public.assignments enable trigger assignments_block_delete;
+delete from public.learning_materials where track_id::text like 'ae30%';
+delete from public.track_enrollments where track_id::text like 'ae30%';
+delete from public.track_instructors where track_id::text like 'ae30%';
+delete from public.track_sessions where track_id::text like 'ae30%';
+delete from public.tracks where id::text like 'ae30%';
+delete from auth.users where email like '%@msp-perf.test';
+delete from public.audit_logs where created_at >= :'since';
