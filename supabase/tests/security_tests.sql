@@ -90,7 +90,7 @@ insert into public.badges(id,code,name) values ('50000000-0000-0000-0000-0000000
 select tests.ok('RLS enabled on every public table',
   (select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace
    where n.nspname='public' and c.relkind='r' and not c.relrowsecurity) = 0);
-select tests.ok('all 26 tables exist (24 + application_notes + application_events)', (select count(*) from information_schema.tables where table_schema='public' and table_type='BASE TABLE') = 26);
+select tests.ok('all 27 tables exist (26 + notification_outbox)', (select count(*) from information_schema.tables where table_schema='public' and table_type='BASE TABLE') = 27);
 select tests.ok('every table uses a uuid primary key (except profiles->auth uuid, platform_settings text key)',
   (select count(*) from information_schema.columns c join information_schema.tables t using(table_schema,table_name)
    where c.table_schema='public' and t.table_type='BASE TABLE' and c.column_name='id' and c.data_type<>'uuid') = 0);

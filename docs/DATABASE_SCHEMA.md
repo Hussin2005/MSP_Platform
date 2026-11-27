@@ -58,6 +58,8 @@ Indexes:
 | `created_at` | timestamptz | no | `now()` |  |
 | `updated_at` | timestamptz | no | `now()` |  |
 | `status` | track_status | no | `'draft'::track_status` |  |
+| `requirements` | text | yes |  |  |
+| `image_path` | text | yes |  |  |
 
 Constraints:
 - `tracks_title_check: CHECK (((char_length(title) >= 1) AND (char_length(title) <= 200)))`
@@ -437,6 +439,28 @@ Indexes:
 - `notifications_unread_idx on notifications USING btree (user_id) WHERE (read_at IS NULL)`
 - `notifications_user_idx on notifications USING btree (user_id, created_at DESC)`
 
+#### `notification_outbox`
+
+| Column | Type | Null | Default | References |
+|---|---|---|---|---|
+| `id` | uuid | no | `gen_random_uuid()` |  |
+| `application_id` | uuid | no |  | track_applications (CASCADE) |
+| `to_email` | text | no |  |  |
+| `kind` | text | no |  |  |
+| `subject` | text | no |  |  |
+| `body` | text | no |  |  |
+| `status` | text | no | `'pending'` |  |
+| `attempts` | int | no | `0` |  |
+| `last_error` | text | yes |  |  |
+| `created_at` | timestamptz | no | `now()` |  |
+| `sent_at` | timestamptz | yes |  |  |
+
+Constraints:
+- `UNIQUE (application_id, to_email, kind)` — one mail of each kind per recipient and application, so retries never send duplicates.
+- `kind` is one of `application_received`, `interview_scheduled`, `application_accepted`, `application_rejected`; `status` is `pending`, `sent` or `failed`.
+
+Not readable by app roles. Written by the `track_application_after_change` trigger; processed only by the `send-email` Edge Function through `claim_outbox_batch` / `resolve_outbox_email` (granted to `service_role` only). Failed rows are retried with backoff by the `send-email-outbox` pg_cron job (every minute, via pg_net; URL, hook secret and anon key read from the Supabase Vault secrets `send_email_function_url`, `send_email_hook_secret`, `send_email_anon_key`).
+
 #### `announcements`
 
 | Column | Type | Null | Default | References |
@@ -495,7 +519,7 @@ Constraints:
 
 Helpers (used by RLS): `has_role`, `is_admin`, `is_instructor`, `is_track_instructor`, `can_manage_track`, `is_enrolled_in_track`, `can_access_track`, `instructs_student`, `studies_with_instructor`, `track_of_assignment`, `track_of_submission`, `track_of_session`, `try_uuid`, `owns_submission`, `submission_is_graded`, `assignment_is_published`.
 
-RPCs (single transaction each): `grant_role`, `revoke_role`, `set_user_active`, `enroll_student`, `set_enrollment_status`, `assign_instructor`, `unassign_instructor`, `reorder_sessions`, `leaderboard`, `get_track_stats`, `apply_to_track`, `schedule_interview`, `decide_application`, `add_application_note`, `list_applications`, `cancel_enrollment_request`, `grade_submission`, `record_attendance`, `award_points`, `award_badge`, `update_platform_setting`. Not callable by app users: `bootstrap_first_admin`, `notify_user`.
+RPCs (single transaction each): `grant_role`, `revoke_role`, `set_user_active`, `enroll_student`, `set_enrollment_status`, `assign_instructor`, `unassign_instructor`, `reorder_sessions`, `leaderboard`, `get_track_stats`, `apply_to_track`, `schedule_interview`, `decide_application`, `add_application_note`, `list_applications`, `cancel_enrollment_request`, `catalog_tracks`, `admin_list_track_enrollments`, `admin_enroll_student`, `admin_drop_enrollment`, `grade_submission`, `record_attendance`, `award_points`, `award_badge`, `update_platform_setting`. Not callable by app users: `bootstrap_first_admin`, `notify_user`, `queue_application_email`, `claim_outbox_batch`, `resolve_outbox_email`.
 
 Triggers:
 - `on_auth_user_created`: creates profile + `student` role for every new auth user (role is hardcoded, never read from signup data).
@@ -507,6 +531,7 @@ Triggers:
 - Instructors: `unique(instructor_id)` on `track_instructors` means an instructor teaches exactly one track; a track can have several instructors.
 - Sessions: `session_number` is assigned automatically (next free number), unique per track (deferrable, so `reorder_sessions` can swap numbers); `track_id` can never change on sessions, materials or assignments. A session with attendance, materials or assignments cannot be deleted (foreign keys restrict); archive it instead.
 - `point_transactions`: UPDATE and DELETE blocked (append-only; correct with a compensating row).
+- `track_application_after_change`: queues the matching `notification_outbox` rows in the same transaction as each application change.
 - `audit_row_change`: writes to `audit_logs` for roles, instructors, enrollments, enrollment decisions, grades, points, badges, tracks, track sessions, settings and account (de)activation.
 
 ## Duplicate prevention summary
@@ -522,6 +547,7 @@ Triggers:
 | One grade per submission | `unique (submission_id)` |
 | One award per source event and rule | unique index on `(student_id, source_type, source_id, rule_id)` where `source_id is not null`; `award_points` requires a source for rule awards |
 | One badge per student | `unique (student_id, badge_id)` |
+| One email per application, recipient and kind | `unique (application_id, to_email, kind)` on `notification_outbox` |
 
 ## Not in this phase
 
@@ -530,7 +556,7 @@ Triggers:
 
 ## Storage
 
-Private bucket `track-materials` (path `<track_id>/<session_id>/<file>`, 50 MB limit, document/video/image types). Staff of the track (and admins) manage files; students can read only files of **published** materials in tracks they are enrolled in.
+Public bucket `track-images` (track cover images, path `<track_id>/<file>`, 5 MB limit, image types only). Anyone can read; only admins can upload, replace or delete. Private bucket `track-materials` (path `<track_id>/<session_id>/<file>`, 50 MB limit, document/video/image types). Staff of the track (and admins) manage files; students can read only files of **published** materials in tracks they are enrolled in.
 
 ## Leaderboards and statistics
 

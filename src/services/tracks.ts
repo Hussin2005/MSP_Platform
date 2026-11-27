@@ -20,6 +20,20 @@ export interface TrackInstructor {
   name: string
 }
 
+export interface TrackDetails {
+  description: string
+  requirements: string
+  imagePath: string | null
+}
+
+export interface TrackEnrollment {
+  studentId: string
+  fullName: string
+  email: string
+  status: 'active' | 'completed' | 'dropped'
+  enrolledAt: string
+}
+
 export async function getTrackStats(): Promise<TrackStats[]> {
   const { data, error } = await db().rpc('get_track_stats')
   if (error) throw dbError(error)
@@ -37,20 +51,44 @@ export async function getTrackStats(): Promise<TrackStats[]> {
   }))
 }
 
-export async function getTrackDescription(id: string): Promise<string> {
-  const { data, error } = await db().from('tracks').select('description').eq('id', id).single()
+export async function getTrackDetails(id: string): Promise<TrackDetails> {
+  const { data, error } = await db().from('tracks').select('description, requirements, image_path').eq('id', id).single()
   if (error) throw dbError(error)
-  return data?.description ?? ''
+  return { description: data?.description ?? '', requirements: data?.requirements ?? '', imagePath: (data?.image_path as string | null) ?? null }
 }
 
-export async function createTrack(title: string, description: string, status: TrackStatus): Promise<void> {
-  const { error } = await db().from('tracks').insert({ title, description: description || null, status })
+/** Creates a track and returns its id (so an image can be uploaded right after). */
+export async function createTrack(title: string, description: string, status: TrackStatus, requirements: string): Promise<string> {
+  const { data, error } = await db()
+    .from('tracks')
+    .insert({ title, description: description || null, requirements: requirements || null, status })
+    .select('id')
+    .single()
   if (error) throw dbError(error)
+  return data.id as string
 }
 
-export async function updateTrack(id: string, patch: { title?: string; description?: string; status?: TrackStatus }): Promise<void> {
+export async function updateTrack(
+  id: string,
+  patch: { title?: string; description?: string; status?: TrackStatus; requirements?: string; image_path?: string | null },
+): Promise<void> {
   const { error } = await db().from('tracks').update(patch).eq('id', id)
   if (error) throw dbError(error)
+}
+
+/** Uploads a track image to the public track-images bucket and returns its object path. */
+export async function uploadTrackImage(trackId: string, file: File): Promise<string> {
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-80)
+  const path = `${trackId}/${Date.now()}-${safeName}`
+  const { error } = await db().storage.from('track-images').upload(path, file, { contentType: file.type, upsert: false })
+  if (error) throw dbError(error)
+  return path
+}
+
+/** Public URL for a track image (the bucket is public; an empty path gives an empty URL). */
+export function trackImageUrl(path: string | null): string {
+  if (!path) return ''
+  return db().storage.from('track-images').getPublicUrl(path).data.publicUrl
 }
 
 export async function listTrackInstructors(trackId: string): Promise<TrackInstructor[]> {
@@ -84,5 +122,47 @@ export async function assignInstructor(trackId: string, instructorId: string): P
 
 export async function unassignInstructor(trackId: string, instructorId: string): Promise<void> {
   const { error } = await db().rpc('unassign_instructor', { _track: trackId, _instructor: instructorId })
+  if (error) throw dbError(error)
+}
+
+// --- Enrollment management (admin) ---------------------------------------------------------------
+
+export async function listTrackEnrollments(trackId: string): Promise<TrackEnrollment[]> {
+  const { data, error } = await db().rpc('admin_list_track_enrollments', { _track: trackId })
+  if (error) throw dbError(error)
+  return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
+    studentId: r.student_id as string,
+    fullName: (r.full_name as string) || 'Student',
+    email: (r.email as string) || '',
+    status: r.status as TrackEnrollment['status'],
+    enrolledAt: r.enrolled_at as string,
+  }))
+}
+
+/** Students who could be added to this track: student accounts, active, profile complete, not already enrolled. */
+export async function listEnrollableStudents(trackId: string): Promise<{ id: string; name: string }[]> {
+  const [users, enrolled] = await Promise.all([
+    db().rpc('admin_list_users', { _search: null, _limit: 200, _offset: 0 }),
+    db().rpc('admin_list_track_enrollments', { _track: trackId }),
+  ])
+  if (users.error) throw dbError(users.error)
+  if (enrolled.error) throw dbError(enrolled.error)
+  const taken = new Set(
+    ((enrolled.data ?? []) as Record<string, unknown>[])
+      .filter((r) => r.status === 'active' || r.status === 'completed')
+      .map((r) => r.student_id as string),
+  )
+  return ((users.data ?? []) as Record<string, unknown>[])
+    .filter((u) => u.role === 'student' && u.is_active && u.profile_completed && !taken.has(u.id as string))
+    .map((u) => ({ id: u.id as string, name: ((u.full_name as string) || (u.email as string)) }))
+}
+
+export async function enrollStudent(trackId: string, studentId: string): Promise<void> {
+  const { error } = await db().rpc('admin_enroll_student', { _track: trackId, _student: studentId })
+  if (error) throw dbError(error)
+}
+
+export async function dropEnrollment(trackId: string, studentId: string): Promise<void> {
+  const { error } = await db().rpc('admin_drop_enrollment', { _track: trackId, _student: studentId })
   if (error) throw dbError(error)
 }

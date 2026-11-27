@@ -1,16 +1,31 @@
 import { db, dbError } from './db'
 
+export interface CatalogInstructor {
+  id: string
+  name: string | null
+}
+
 export interface CatalogTrack {
   id: string
   title: string
   description: string
+  requirements: string
+  imagePath: string | null
+  instructors: CatalogInstructor[]
 }
 
-/** Published tracks the student can apply to, plus any track they belong to. RLS returns nothing else. */
+/** Published tracks the student can apply to, with requirements and instructor names (catalog_tracks RPC). */
 export async function getCatalog(): Promise<CatalogTrack[]> {
-  const { data, error } = await db().from('tracks').select('id, title, description').order('title')
+  const { data, error } = await db().rpc('catalog_tracks')
   if (error) throw dbError(error)
-  return (data ?? []).map((t) => ({ id: t.id, title: t.title, description: t.description ?? '' }))
+  return ((data ?? []) as Record<string, unknown>[]).map((t) => ({
+    id: t.id as string,
+    title: t.title as string,
+    description: (t.description as string) ?? '',
+    requirements: (t.requirements as string) ?? '',
+    imagePath: (t.image_path as string | null) ?? null,
+    instructors: ((t.instructors as CatalogInstructor[]) ?? []).map((i) => ({ id: i.id, name: i.name })),
+  }))
 }
 
 export async function getMyEnrolledTrackIds(): Promise<string[]> {

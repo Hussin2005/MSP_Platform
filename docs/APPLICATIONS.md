@@ -18,8 +18,16 @@ Written by a trigger in the same transaction as the change, so they cannot be lo
 - Interview scheduled or changed, accepted, rejected: the student.
 Shown on the Notifications page (mark read, open link).
 
-## Email (not built)
-No email is sent for applications yet. Edge Functions cannot connect to SMTP ports 25 and 587 (Supabase limits page), so the Gmail account used for Supabase Auth would need port 465 or the Gmail HTTP API, plus deploying a function and storing the app password as a function secret. Nothing paid is involved, but it needs the owner's go-ahead. Planned design: a `notification_outbox` table (unique per application, recipient and kind, with status and attempts), an Edge Function that sends queued rows with retries, and a link of the form `{SITE_URL}/instructor/applications/{id}` that requires sign-in (no tokens in links).
+## Email (wired)
+Sent through an outbox, so the database transaction never waits on SMTP:
+
+1. The `track_application_after_change` trigger queues rows in `notification_outbox` (unique per application, recipient and kind, with status and attempts) in the same transaction as the change. Kinds: `application_received` (to every instructor of the track, or every admin if it has none), `interview_scheduled`, `application_accepted`, `application_rejected` (to the student).
+2. A pg_cron job (`send-email-outbox`, every minute) calls the `send-email` Edge Function in `process-outbox` mode via pg_net. The job reads the function URL, the hook secret and the anon key from Supabase Vault secrets `send_email_function_url`, `send_email_hook_secret`, `send_email_anon_key`.
+3. The function (`supabase/functions/send-email`) claims a batch with `claim_outbox_batch`, sends each mail over Gmail SMTP on port 465 (denomailer), then marks it `sent` or failed with `resolve_outbox_email`. Failed rows are retried with backoff; a row is never sent twice because claiming is atomic and the outbox row is unique per application, recipient and kind.
+
+The function accepts either the service-role key as bearer or the anon JWT plus an `x-hook-secret` header equal to the `OUTBOX_HOOK_SECRET` function secret; everything else gets 401. The cron job uses the second form.
+
+Links in the emails use `{site_url}/...` where `site_url` is a platform setting; set it with `update_platform_setting('site_url', '"<url>"')` once the public domain exists. Until then links point at localhost, which is expected in development.
 
 ## Tests
 `supabase/tests/application_tests.sql` (SQL, runs in a rolled-back transaction), `scripts/e2e/api-tests.mjs` (real Auth + PostgREST) and `scripts/e2e/ui-tests.mjs` (browser, `PART=apps` for the application flow).

@@ -8,3 +8,5 @@ $P -d msp_test -f supabase/tests/00_local_supabase_stub.sql
 for f in supabase/migrations/*.sql; do $P -d msp_test -f "$f"; done
 $P -d msp_test -f supabase/tests/security_tests.sql
 $P -d msp_test -f supabase/tests/auth_tests.sql
+$P -d msp_test -f supabase/tests/application_tests.sql
+$P -d msp_test -f supabase/tests/phase5_tests.sql

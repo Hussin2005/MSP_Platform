@@ -1,13 +1,15 @@
 import { useState } from 'react'
-import { BookIcon } from '@/components/icons'
+import { BookIcon, UserIcon } from '@/components/icons'
 import { PageHeader } from '@/components/PageHeader'
-import { Badge, Button, Card, ConfirmDialog, DataTable, Dialog, EmptyState, FormField, Input, Select, type BadgeTone } from '@/components/ui'
+import { Badge, Button, Card, ConfirmDialog, DataTable, Dialog, EmptyState, FormField, Input, Select, Textarea, type BadgeTone } from '@/components/ui'
 import { useToast } from '@/features/toast/ToastProvider'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import {
-  assignInstructor, createTrack, getTrackDescription, getTrackStats, listAssignableInstructors,
-  listTrackInstructors, unassignInstructor, updateTrack, type TrackStats, type TrackStatus,
+  assignInstructor, createTrack, dropEnrollment, enrollStudent, getTrackDetails, getTrackStats,
+  listAssignableInstructors, listEnrollableStudents, listTrackEnrollments, listTrackInstructors,
+  trackImageUrl, unassignInstructor, updateTrack, uploadTrackImage, type TrackStats, type TrackStatus,
 } from '@/services/tracks'
+import { formatDate } from '@/utils/format'
 
 const statusTone: Record<TrackStatus, BadgeTone> = { draft: 'neutral', published: 'success', archived: 'warning' }
 const statusOptions: { value: TrackStatus; label: string }[] = [
@@ -16,7 +18,15 @@ const statusOptions: { value: TrackStatus; label: string }[] = [
   { value: 'archived', label: 'Archived' },
 ]
 
-interface Editing { id: string | null; title: string; description: string; status: TrackStatus }
+interface Editing {
+  id: string | null
+  title: string
+  description: string
+  requirements: string
+  status: TrackStatus
+  imagePath: string | null
+  imageFile: File | null
+}
 
 export function AdminTracksPage() {
   const { toast } = useToast()
@@ -25,6 +35,7 @@ export function AdminTracksPage() {
   const [busy, setBusy] = useState(false)
   const [archive, setArchive] = useState<TrackStats | null>(null)
   const [staffing, setStaffing] = useState<TrackStats | null>(null)
+  const [studentsOf, setStudentsOf] = useState<TrackStats | null>(null)
   const stats = useAsyncData(getTrackStats, [])
 
   async function run(action: () => Promise<void>, success: string) {
@@ -45,7 +56,8 @@ export function AdminTracksPage() {
   async function openEdit(t: TrackStats) {
     setFormError(null)
     try {
-      setEditing({ id: t.trackId, title: t.title, description: await getTrackDescription(t.trackId), status: t.status })
+      const d = await getTrackDetails(t.trackId)
+      setEditing({ id: t.trackId, title: t.title, description: d.description, requirements: d.requirements, status: t.status, imagePath: d.imagePath, imageFile: null })
     } catch (e) {
       toast({ title: 'Could not load the track', description: e instanceof Error ? e.message : undefined, tone: 'error' })
     }
@@ -55,9 +67,18 @@ export function AdminTracksPage() {
     if (!editing) return
     const title = editing.title.trim()
     if (!title) return setFormError('Enter a track title')
+    if (editing.requirements.length > 2000) return setFormError('Keep the requirements under 2000 characters.')
     setFormError(null)
     const ok = await run(
-      () => (editing.id ? updateTrack(editing.id, { title, description: editing.description.trim(), status: editing.status }) : createTrack(title, editing.description.trim(), editing.status)),
+      async () => {
+        const trackId = editing.id
+          ? await updateTrack(editing.id, { title, description: editing.description.trim(), requirements: editing.requirements.trim(), status: editing.status }).then(() => editing.id!)
+          : await createTrack(title, editing.description.trim(), editing.status, editing.requirements.trim())
+        if (editing.imageFile) {
+          const path = await uploadTrackImage(trackId, editing.imageFile)
+          await updateTrack(trackId, { image_path: path })
+        }
+      },
       editing.id ? 'Track updated' : 'Track created',
     )
     if (ok) setEditing(null)
@@ -68,7 +89,7 @@ export function AdminTracksPage() {
       <PageHeader
         title="Tracks"
         description="A track is the main learning unit: its own instructors, students, sessions, materials, assignments and attendance."
-        actions={<Button onClick={() => { setFormError(null); setEditing({ id: null, title: '', description: '', status: 'draft' }) }}>New track</Button>}
+        actions={<Button onClick={() => { setFormError(null); setEditing({ id: null, title: '', description: '', requirements: '', status: 'draft', imagePath: null, imageFile: null }) }}>New track</Button>}
       />
       {stats.error && <p role="alert" className="mb-4 rounded-md bg-danger-soft px-3 py-2.5 text-sm text-danger">{stats.error}</p>}
       <Card>
@@ -94,6 +115,7 @@ export function AdminTracksPage() {
               align: 'end',
               cell: (t) => (
                 <div className="flex justify-end gap-1">
+                  <Button size="sm" variant="ghost" onClick={() => setStudentsOf(t)}>Students</Button>
                   <Button size="sm" variant="ghost" onClick={() => setStaffing(t)}>Instructors</Button>
                   <Button size="sm" variant="ghost" onClick={() => void openEdit(t)}>Edit</Button>
                   {t.status !== 'archived' && <Button size="sm" variant="ghost" onClick={() => setArchive(t)}>Archive</Button>}
@@ -122,7 +144,36 @@ export function AdminTracksPage() {
               <Input data-autofocus value={editing.title} maxLength={200} onChange={(e) => setEditing({ ...editing, title: e.target.value })} />
             </FormField>
             <FormField label="Description">
-              <Input value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.target.value })} />
+              <Textarea rows={3} value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.target.value })} />
+            </FormField>
+            <FormField label="Requirements" hint={`${editing.requirements.length}/2000. Shown to students in the catalog.`}>
+              <Textarea rows={3} maxLength={2000} value={editing.requirements} onChange={(e) => setEditing({ ...editing, requirements: e.target.value })} />
+            </FormField>
+            <FormField label="Image" hint="PNG, JPEG or WebP, up to 5 MB. Shown in the student catalog.">
+              <div className="space-y-2">
+                {(editing.imagePath || editing.imageFile) && (
+                  <img
+                    src={editing.imageFile ? URL.createObjectURL(editing.imageFile) : trackImageUrl(editing.imagePath)}
+                    alt="Track image"
+                    className="h-24 w-auto rounded-md border border-border object-cover"
+                  />
+                )}
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="text-sm text-fg-muted file:mr-3 file:rounded-md file:border file:border-border file:bg-surface file:px-3 file:py-1.5 file:text-sm file:text-fg"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0] ?? null
+                    if (f && f.size > 5 * 1024 * 1024) {
+                      setFormError('The image must be 5 MB or smaller.')
+                      e.target.value = ''
+                      return
+                    }
+                    setFormError(null)
+                    setEditing({ ...editing, imageFile: f })
+                  }}
+                />
+              </div>
             </FormField>
             <FormField label="Status">
               <Select value={editing.status} options={statusOptions} onChange={(e) => setEditing({ ...editing, status: e.target.value as TrackStatus })} />
@@ -147,6 +198,7 @@ export function AdminTracksPage() {
       />
 
       {staffing && <InstructorsDialog track={staffing} onClose={() => { setStaffing(null); void stats.reload() }} />}
+      {studentsOf && <StudentsDialog track={studentsOf} onClose={() => { setStudentsOf(null); void stats.reload() }} />}
     </>
   )
 }
@@ -198,6 +250,69 @@ function InstructorsDialog({ track, onClose }: { track: TrackStats; onClose: () 
           </FormField>
           <Button disabled={!pick || busy} loading={busy} onClick={() => void run(() => assignInstructor(track.trackId, pick), 'Instructor assigned')}>Assign</Button>
         </div>
+      </div>
+    </Dialog>
+  )
+}
+
+function StudentsDialog({ track, onClose }: { track: TrackStats; onClose: () => void }) {
+  const { toast } = useToast()
+  const [pick, setPick] = useState('')
+  const [busy, setBusy] = useState(false)
+  const enrollments = useAsyncData(() => listTrackEnrollments(track.trackId), [track.trackId])
+  const enrollable = useAsyncData(() => listEnrollableStudents(track.trackId), [track.trackId])
+
+  async function run(action: () => Promise<void>, success: string) {
+    setBusy(true)
+    try {
+      await action()
+      toast({ title: success, tone: 'success' })
+      setPick('')
+      await Promise.all([enrollments.reload(), enrollable.reload()])
+    } catch (e) {
+      toast({ title: 'Action failed', description: e instanceof Error ? e.message : undefined, tone: 'error' })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Dialog open onClose={onClose} title={`Students of ${track.title}`} description="Enrolled students. Adding or removing a student takes effect immediately and notifies them." footer={<Button onClick={onClose}>Done</Button>}>
+      <div className="space-y-4">
+        {enrollments.error && <p role="alert" className="rounded-md bg-danger-soft px-3 py-2.5 text-sm text-danger">{enrollments.error}</p>}
+        {enrollments.data && enrollments.data.length === 0 ? (
+          <EmptyState icon={<UserIcon width={24} height={24} />} title="No students yet" description="Students appear here when their application is accepted, or when you enroll them directly." />
+        ) : (
+          <ul className="divide-y divide-border">
+            {(enrollments.data ?? []).map((s) => (
+              <li key={s.studentId} className="flex items-center justify-between gap-3 py-2">
+                <div className="min-w-0">
+                  <p className="truncate text-fg">{s.fullName}</p>
+                  <p className="truncate text-xs text-fg-muted">{s.email} · since {formatDate(s.enrolledAt)}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge tone={s.status === 'active' ? 'success' : s.status === 'completed' ? 'brand' : 'neutral'} className="capitalize">{s.status}</Badge>
+                  {s.status === 'active' && (
+                    <Button size="sm" variant="ghost" disabled={busy} onClick={() => void run(() => dropEnrollment(track.trackId, s.studentId), `${s.fullName} removed from the track`)}>Remove</Button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        {track.status !== 'archived' && (
+          <div className="flex items-end gap-2">
+            <FormField label="Enroll a student directly" className="flex-1">
+              <Select
+                value={pick}
+                onChange={(e) => setPick(e.target.value)}
+                placeholder={(enrollable.data ?? []).length === 0 ? 'No students to add' : 'Choose a student'}
+                options={(enrollable.data ?? []).map((s) => ({ value: s.id, label: s.name }))}
+              />
+            </FormField>
+            <Button disabled={!pick || busy} loading={busy} onClick={() => void run(() => enrollStudent(track.trackId, pick), 'Student enrolled')}>Enroll</Button>
+          </div>
+        )}
       </div>
     </Dialog>
   )

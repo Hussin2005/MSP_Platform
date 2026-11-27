@@ -1,15 +1,22 @@
 import { useState } from 'react'
-import { BookIcon } from '@/components/icons'
+import { BookIcon, UserIcon } from '@/components/icons'
 import { PageHeader } from '@/components/PageHeader'
 import { Badge, Button, Card, CardBody, CardHeader, Dialog, EmptyState, FormField, Skeleton, Textarea } from '@/components/ui'
 import { useToast } from '@/features/toast/ToastProvider'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import { applyToTrack, getMyApplications, STATUS_LABEL } from '@/services/applications'
 import { getCatalog, getMyEnrolledTrackIds, type CatalogTrack } from '@/services/learning'
+import { trackImageUrl } from '@/services/tracks'
+
+function instructorNames(t: CatalogTrack): string {
+  const names = t.instructors.map((i) => i.name).filter((n): n is string => !!n)
+  return names.join(', ')
+}
 
 export function StudentCatalogPage() {
     const { toast } = useToast()
   const [target, setTarget] = useState<CatalogTrack | null>(null)
+  const [details, setDetails] = useState<CatalogTrack | null>(null)
   const [busy, setBusy] = useState(false)
   const [statement, setStatement] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
@@ -58,22 +65,52 @@ export function StudentCatalogPage() {
         <div className="grid gap-4 md:grid-cols-2">
           {data.catalog.map((t) => (
             <Card key={t.id}>
+              {t.imagePath && (
+                <img src={trackImageUrl(t.imagePath)} alt="" className="h-36 w-full rounded-t-lg object-cover" />
+              )}
               <CardHeader title={t.title} description={t.description || undefined} />
               <CardBody>
-                {data.enrolled.has(t.id) ? (
-                  <Badge tone="success">Enrolled</Badge>
-                ) : data.open.has(t.id) ? (
-                  <Badge tone="warning">{STATUS_LABEL[data.open.get(t.id)!]}</Badge>
-                ) : (
-                  <Button size="sm" variant="secondary" onClick={() => { setStatement(''); setFormError(null); setTarget(t) }}>
-                    Apply
-                  </Button>
-                )}
+                <div className="space-y-3">
+                  <p className="flex items-center gap-1.5 text-sm text-fg-muted">
+                    <UserIcon width={16} height={16} />
+                    {instructorNames(t) || 'Instructors to be announced'}
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <Button size="sm" variant="ghost" onClick={() => setDetails(t)}>Details</Button>
+                    {data.enrolled.has(t.id) ? (
+                      <Badge tone="success">Enrolled</Badge>
+                    ) : data.open.has(t.id) ? (
+                      <Badge tone="warning">{STATUS_LABEL[data.open.get(t.id)!]}</Badge>
+                    ) : (
+                      <Button size="sm" variant="secondary" onClick={() => { setStatement(''); setFormError(null); setTarget(t) }}>
+                        Apply
+                      </Button>
+                    )}
+                  </div>
+                </div>
               </CardBody>
             </Card>
           ))}
         </div>
       )}
+
+      <Dialog open={details !== null} onClose={() => setDetails(null)} title={details?.title ?? 'Track'} footer={<Button onClick={() => setDetails(null)}>Close</Button>}>
+        {details && (
+          <div className="space-y-4">
+            {details.imagePath && <img src={trackImageUrl(details.imagePath)} alt="" className="h-40 w-full rounded-md object-cover" />}
+            {details.description && <p className="whitespace-pre-wrap text-sm text-fg">{details.description}</p>}
+            <div>
+              <h3 className="text-xs text-fg-muted">Instructors</h3>
+              <p className="mt-1 text-sm text-fg">{instructorNames(details) || 'To be announced'}</p>
+            </div>
+            <div>
+              <h3 className="text-xs text-fg-muted">Requirements</h3>
+              <p className="mt-1 whitespace-pre-wrap text-sm text-fg">{details.requirements || 'No specific requirements.'}</p>
+            </div>
+          </div>
+        )}
+      </Dialog>
+
       <Dialog
         open={target !== null}
         onClose={() => setTarget(null)}
