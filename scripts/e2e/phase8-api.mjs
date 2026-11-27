@@ -42,6 +42,13 @@ check('changing to absent removes the attendance points', total(pts) === 0 && pt
 r = await ins.rpc('record_attendance', { _session: S1, _records: [{ student_id: ST2, status: 'excused' }] })
 check('excused has no default rule and awards nothing', total(await ledger(ST2)) === 0, JSON.stringify(await ledger(ST2)))
 await ins.rpc('record_attendance', { _session: S1, _records: [{ student_id: ST2, status: 'late' }] })
+let cycleErr = null
+for (const st of ['present', 'late', 'present', 'absent', 'present', 'late']) {
+  const rr = await ins.rpc('record_attendance', { _session: S1, _records: [{ student_id: ST2, status: st }] })
+  if (rr.error) cycleErr = rr.error.message
+}
+check('repeated status changes never hit a duplicate-key error', !cycleErr, cycleErr)
+check('the ledger nets to the last status after several changes', total(await ledger(ST2)) === 2, JSON.stringify(await ledger(ST2)))
 
 check('other-track instructor cannot mark this session', !!(await ins2.rpc('record_attendance', { _session: S1, _records: [{ student_id: ST1, status: 'present' }] })).error)
 check('student cannot mark attendance', !!(await s1.rpc('record_attendance', { _session: S1, _records: [{ student_id: ST1, status: 'present' }] })).error)

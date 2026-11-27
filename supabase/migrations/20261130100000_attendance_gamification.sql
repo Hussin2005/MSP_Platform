@@ -79,19 +79,23 @@ declare
   delta integer := 0;
   first_award boolean;
   rid uuid;
+  prev uuid;
 begin
   select * into a from public.attendance_records where id = _attendance;
   if not found then raise exception 'attendance record not found' using errcode = 'no_data_found'; end if;
   select * into r from public.attendance_rule(a.track_id, a.status);
   if r.id is not null then target := r.points; end if;
   select coalesce(sum(points), 0) into net from public.point_transactions where attendance_id = a.id;
+  -- An adjustment points at the transaction it corrects, so several corrections of the same
+  -- attendance record stay distinguishable under the exactly-once source index.
+  select id into prev from public.point_transactions where attendance_id = a.id order by created_at desc, id desc limit 1;
   delta := target - net;
   if delta = 0 then return 0; end if;
   first_award := not exists (select 1 from public.point_transactions where attendance_id = a.id);
   insert into public.point_transactions (student_id, track_id, rule_id, points, source_type, source_id, reason, awarded_by, attendance_id)
   values (a.student_id, a.track_id, case when target <> 0 then r.id end, delta,
           case when first_award then 'attendance_record' else 'attendance_adjustment' end,
-          a.id,
+          case when first_award then a.id else prev end,
           case when first_award then 'Attendance: ' || a.status::text
                else 'Attendance changed to ' || a.status::text end,
           auth.uid(), a.id)
