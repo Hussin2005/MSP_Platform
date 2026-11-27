@@ -20,13 +20,13 @@ export function getNavGroups(role: Role | null): NavGroup[] {
     case 'admin':
       return [
         { items: [{ label: 'Dashboard', to: '/admin', icon: HomeIcon, end: true }] },
-        { label: 'Administration', items: [{ label: 'Tracks', to: '/admin/tracks', icon: BookIcon }, { label: 'Applications', to: '/admin/applications', icon: ClipboardIcon }, { label: 'Users', to: '/admin/users', icon: UsersIcon }] },
+        { label: 'Administration', items: [{ label: 'Tracks', to: '/admin/tracks', icon: BookIcon }, { label: 'Applications', to: '/admin/applications', icon: ClipboardIcon }, { label: 'Users', to: '/admin/users', icon: UsersIcon }, { label: 'Email delivery', to: '/admin/emails', icon: BellIcon }, { label: 'Reports', to: '/reports', icon: ClipboardIcon }] },
         { label: 'Engagement', items: [{ label: 'Attendance', to: '/admin/attendance', icon: CalendarCheckIcon }, { label: 'Points', to: '/admin/points', icon: TrophyIcon }, { label: 'Badges', to: '/admin/badges', icon: TrophyIcon }, { label: 'Leaderboard', to: '/leaderboard', icon: TrophyIcon }] },
         account,
         { label: 'Developer', items: [{ label: 'Design system', to: '/design-system', icon: PaletteIcon }] },
       ]
     case 'instructor':
-      return [{ items: [{ label: 'Dashboard', to: '/instructor', icon: HomeIcon, end: true }, { label: 'My track', to: '/instructor/track', icon: BookIcon }, { label: 'Assignments', to: '/instructor/assignments', icon: ClipboardIcon }, { label: 'Attendance', to: '/instructor/attendance', icon: CalendarCheckIcon }, { label: 'Points', to: '/instructor/points', icon: TrophyIcon }, { label: 'Applications', to: '/instructor/applications', icon: ClipboardIcon }, { label: 'Leaderboard', to: '/leaderboard', icon: TrophyIcon }] }, account]
+      return [{ items: [{ label: 'Dashboard', to: '/instructor', icon: HomeIcon, end: true }, { label: 'My track', to: '/instructor/track', icon: BookIcon }, { label: 'Assignments', to: '/instructor/assignments', icon: ClipboardIcon }, { label: 'Attendance', to: '/instructor/attendance', icon: CalendarCheckIcon }, { label: 'Points', to: '/instructor/points', icon: TrophyIcon }, { label: 'Applications', to: '/instructor/applications', icon: ClipboardIcon }, { label: 'Analytics', to: '/instructor/analytics', icon: HomeIcon }, { label: 'Reports', to: '/reports', icon: ClipboardIcon }, { label: 'Leaderboard', to: '/leaderboard', icon: TrophyIcon }] }, account]
     case 'student':
       return [
         { items: [{ label: 'Dashboard', to: '/student', icon: HomeIcon, end: true }] },

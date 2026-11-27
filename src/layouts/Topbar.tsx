@@ -1,4 +1,6 @@
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
+import { unreadCount } from '@/services/notifications'
 import { BellIcon, ChevronDownIcon, LogOutIcon, MenuIcon, SettingsIcon, SidebarIcon, UserIcon } from '@/components/icons'
 import { Avatar, Dropdown, IconButton } from '@/components/ui'
 import { ThemeToggle } from '@/features/theme/ThemeToggle'
@@ -16,6 +18,18 @@ export function Topbar({ onOpenMobileNav, onToggleSidebar, sidebarCollapsed }: T
   const navigate = useNavigate()
   const { context, email, signOut } = useAuth()
   const name = context?.fullName || email || 'Account'
+  const location = useLocation()
+  const [unread, setUnread] = useState(0)
+  const signedIn = !!context
+  // Unread count: on every page change and once a minute. A failure just keeps the last number.
+  useEffect(() => {
+    if (!signedIn) return
+    let alive = true
+    const load = () => unreadCount().then((n) => { if (alive) setUnread(n) }).catch(() => undefined)
+    void load()
+    const t = setInterval(load, 60000)
+    return () => { alive = false; clearInterval(t) }
+  }, [signedIn, location.pathname])
   return (
     <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-border bg-surface/90 px-3 backdrop-blur sm:px-5">
       <IconButton label="Open navigation menu" onClick={onOpenMobileNav} className="lg:hidden">
@@ -32,11 +46,12 @@ export function Topbar({ onOpenMobileNav, onToggleSidebar, sidebarCollapsed }: T
         <ThemeToggle />
         <Link
           to="/notifications"
-          aria-label="Notifications"
+          aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
           title="Notifications"
-          className="inline-flex h-10 w-10 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg"
+          className="relative inline-flex h-10 w-10 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg"
         >
           <BellIcon />
+          {unread > 0 && <span data-testid="unread-badge" className="absolute end-1 top-1 min-w-4 rounded-full bg-danger px-1 text-center text-[10px] font-semibold leading-4 text-white">{unread > 99 ? '99+' : unread}</span>}
         </Link>
         <Dropdown
           trigger={({ ref, ...props }) => (

@@ -38,6 +38,10 @@ import { InstructorPointsPage } from '@/pages/instructor/InstructorPointsPage'
 import { AdminAttendancePage } from '@/pages/admin/AdminAttendancePage'
 import { AdminPointsPage } from '@/pages/admin/AdminPointsPage'
 import { AdminBadgesPage } from '@/pages/admin/AdminBadgesPage'
+import { AdminEmailsPage } from '@/pages/admin/AdminEmailsPage'
+import { InstructorAnalyticsPage } from '@/pages/instructor/InstructorAnalyticsPage'
+import { TrackAnalyticsPage } from '@/pages/analytics/TrackAnalyticsPage'
+import { ReportsPage } from '@/pages/ReportsPage'
 import { LeaderboardPage } from '@/pages/LeaderboardPage'
 
 /**
@@ -74,8 +78,16 @@ export const routes: RouteObject[] = [
           { path: 'forbidden', element: <ForbiddenPage />, handle: { crumb: 'No access' } },
           { path: 'leaderboard', element: <LeaderboardPage />, handle: { crumb: 'Leaderboard' } },
           {
+            element: <RequireRole roles={['admin', 'instructor']} />,
+            children: [
+              { path: 'analytics/tracks/:trackId', element: <TrackAnalyticsPage />, handle: { crumb: 'Track analytics' } },
+              { path: 'reports', element: <ReportsPage />, handle: { crumb: 'Reports' } },
+            ],
+          },
+          {
             element: <RequireRole roles={['admin']} />,
             children: [
+              { path: 'admin/emails', element: <AdminEmailsPage />, handle: { crumb: 'Email delivery' } },
               { path: 'admin', element: <AdminDashboardPage />, handle: { crumb: 'Admin' } },
               { path: 'admin/users', element: <AdminUsersPage />, handle: { crumb: 'Users' } },
               { path: 'admin/tracks', element: <AdminTracksPage />, handle: { crumb: 'Tracks' } },
@@ -94,6 +106,7 @@ export const routes: RouteObject[] = [
             element: <RequireRole roles={['instructor']} />,
             children: [
               { path: 'instructor', element: <InstructorDashboardPage />, handle: { crumb: 'Instructor' } },
+              { path: 'instructor/analytics', element: <InstructorAnalyticsPage />, handle: { crumb: 'Analytics' } },
               { path: 'instructor/track', element: <InstructorTrackPage />, handle: { crumb: 'My track' } },
               { path: 'instructor/assignments', element: <InstructorAssignmentsPage />, handle: { crumb: 'Assignments' } },
               { path: 'instructor/assignments/:assignmentId', element: <AssignmentSubmissionsPage backTo={() => '/instructor/assignments'} />, handle: { crumb: 'Submissions' } },

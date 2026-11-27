@@ -4,6 +4,8 @@ import { Card, CardBody, CardHeader } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { useTheme, type ThemeSetting } from '@/features/theme/ThemeProvider'
 import type { ReactNode } from 'react'
+import { useAsyncData } from '@/hooks/useAsyncData'
+import { listPreferences, setPreference } from '@/services/notifications'
 
 const options: { id: ThemeSetting; label: string; icon: ReactNode; hint: string }[] = [
   { id: 'light', label: 'Light', icon: <SunIcon />, hint: 'Bright surfaces' },
@@ -13,6 +15,7 @@ const options: { id: ThemeSetting; label: string; icon: ReactNode; hint: string 
 
 export function SettingsPage() {
   const { theme, setTheme } = useTheme()
+  const prefs = useAsyncData(listPreferences, [])
   return (
     <>
       <PageHeader title="Settings" description="Personal preferences for this device." />
@@ -41,6 +44,30 @@ export function SettingsPage() {
               )
             })}
           </div>
+        </CardBody>
+      </Card>
+      <Card className="mt-4 max-w-2xl">
+        <CardHeader title="Notifications" description="Choose which in-app notifications you receive. Application and security notifications are always on." />
+        <CardBody>
+          {prefs.error && <p role="alert" className="mb-3 text-sm text-danger">{prefs.error}</p>}
+          <ul className="divide-y divide-border">
+            {(prefs.data ?? []).map((p) => (
+              <li key={p.category} className="flex items-center justify-between gap-4 py-3">
+                <div>
+                  <p className="text-sm font-medium text-fg">{p.label}</p>
+                  <p className="text-xs text-fg-muted">{p.description}</p>
+                </div>
+                <input
+                  type="checkbox"
+                  aria-label={`${p.label} notifications`}
+                  data-testid={`pref-${p.category}`}
+                  checked={p.inApp}
+                  disabled={p.isCritical}
+                  onChange={(e) => void setPreference(p.category, e.target.checked).then(prefs.reload).catch(() => prefs.reload())}
+                />
+              </li>
+            ))}
+          </ul>
         </CardBody>
       </Card>
     </>

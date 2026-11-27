@@ -1,0 +1,197 @@
+import { toCsv } from '@/utils/csv'
+import { db, dbError } from './db'
+
+export interface AppCounts { total: number; pending: number; interview_scheduled: number; accepted: number; rejected: number }
+export interface AttendanceCounts { marked: number; present: number; late: number; absent: number; excused: number; rate: number | null }
+
+export interface AdminOverview {
+  students: number
+  instructors: number
+  active_tracks: number
+  total_tracks: number
+  applications: AppCounts
+  active_enrollments: number
+  enrolled_students: number
+  attendance: AttendanceCounts
+  assignments: { published: number; total: number }
+  submissions: { total: number; evaluated: number; late: number }
+  points_total: number
+  activity_7d: { applications: number; enrollments: number; submissions: number; attendance: number }
+  email: { pending: number; sent: number; failed: number }
+}
+
+export async function getAdminOverview(): Promise<AdminOverview> {
+  const { data, error } = await db().rpc('admin_overview')
+  if (error) throw dbError(error)
+  return data as AdminOverview
+}
+
+export interface TrendPoint { day: string; applied: number; accepted: number; rejected: number }
+
+export async function getApplicationTrend(trackId: string | null, days = 30): Promise<TrendPoint[]> {
+  const { data, error } = await db().rpc('application_trend', { _track: trackId, _days: days })
+  if (error) throw dbError(error)
+  return ((data ?? []) as Record<string, unknown>[]).map((r) => ({ day: r.day as string, applied: Number(r.applied), accepted: Number(r.accepted), rejected: Number(r.rejected) }))
+}
+
+export interface DistributionRow { trackId: string; title: string; status: string; active: number; completed: number; dropped: number; applications: number }
+
+export async function getEnrollmentDistribution(): Promise<DistributionRow[]> {
+  const { data, error } = await db().rpc('admin_enrollment_distribution')
+  if (error) throw dbError(error)
+  return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
+    trackId: r.track_id as string, title: r.title as string, status: r.status as string,
+    active: Number(r.active), completed: Number(r.completed), dropped: Number(r.dropped), applications: Number(r.applications),
+  }))
+}
+
+export interface ActivityRow { id: string; action: string; tableName: string; actorName: string | null; createdAt: string; totalCount: number }
+
+export async function getActivity(limit: number, offset: number): Promise<ActivityRow[]> {
+  const { data, error } = await db().rpc('admin_activity', { _limit: limit, _offset: offset })
+  if (error) throw dbError(error)
+  return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
+    id: r.id as string, action: r.action as string, tableName: r.table_name as string,
+    actorName: (r.actor_name as string | null) ?? null, createdAt: r.created_at as string, totalCount: Number(r.total_count),
+  }))
+}
+
+export interface TrackSummary {
+  trackId: string
+  title: string
+  status: string
+  applicants: number
+  pending: number
+  accepted: number
+  rejected: number
+  activeStudents: number
+  sessions: number
+  attendanceRate: number | null
+  publishedAssignments: number
+  expectedSubmissions: number
+  submissions: number
+  evaluated: number
+  completionRate: number | null
+  pointsTotal: number
+}
+
+const num = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v))
+
+export async function listTrackSummaries(): Promise<TrackSummary[]> {
+  const { data, error } = await db().rpc('track_analytics_list')
+  if (error) throw dbError(error)
+  return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
+    trackId: r.track_id as string, title: r.title as string, status: r.status as string,
+    applicants: Number(r.applicants), pending: Number(r.pending), accepted: Number(r.accepted), rejected: Number(r.rejected),
+    activeStudents: Number(r.active_students), sessions: Number(r.sessions), attendanceRate: num(r.attendance_rate),
+    publishedAssignments: Number(r.published_assignments), expectedSubmissions: Number(r.expected_submissions),
+    submissions: Number(r.submissions), evaluated: Number(r.evaluated), completionRate: num(r.completion_rate), pointsTotal: Number(r.points_total),
+  }))
+}
+
+export interface TrackAnalytics {
+  track: { id: string; title: string; status: string }
+  applicants: AppCounts
+  enrollments: { active: number; completed: number; dropped: number; accepted_students: number }
+  sessions: { count: number; held: number }
+  attendance: AttendanceCounts
+  session_attendance: { id: string; number: number; title: string; starts_at: string | null; marked: number; present: number; late: number; absent: number; excused: number }[]
+  assignments: { id: string; title: string; status: string; due_at: string | null; expected: number; submitted: number; evaluated: number; late: number }[]
+  completion: { published_assignments: number; expected: number; submitted: number; evaluated: number; pending_evaluation: number; rate: number | null; evaluation_rate: number | null }
+  points_total: number
+}
+
+export async function getTrackAnalytics(trackId: string): Promise<TrackAnalytics> {
+  const { data, error } = await db().rpc('track_analytics', { _track: trackId })
+  if (error) throw dbError(error)
+  return data as TrackAnalytics
+}
+
+// ---- Reports (CSV) ----------------------------------------------------------------------------------
+
+export type ReportKind = 'applications' | 'attendance' | 'submissions' | 'students'
+
+interface ReportDef { rpc: string; headers: string[]; row: (r: Record<string, unknown>) => unknown[] }
+
+const REPORTS: Record<ReportKind, ReportDef> = {
+  applications: {
+    rpc: 'report_applications',
+    headers: ['Student', 'Status', 'Applied at', 'Decided at', 'Interview at'],
+    row: (r) => [r.student_name, r.status, r.applied_at, r.decided_at, r.interview_at],
+  },
+  attendance: {
+    rpc: 'report_attendance',
+    headers: ['Session number', 'Session', 'Session date', 'Student', 'Status', 'Note', 'Marked at'],
+    row: (r) => [r.session_number, r.session_title, r.session_date, r.student_name, r.status, r.note, r.marked_at],
+  },
+  submissions: {
+    rpc: 'report_submissions',
+    headers: ['Assignment', 'Student', 'Submitted at', 'Late', 'Evaluation', 'Score', 'Max score'],
+    row: (r) => [r.assignment_title, r.student_name, r.submitted_at, r.is_late ? 'yes' : 'no', r.evaluation_status, r.score, r.max_score],
+  },
+  students: {
+    rpc: 'report_students',
+    headers: ['Student', 'Enrollment', 'Points', 'Present', 'Late', 'Absent', 'Excused', 'Attendance rate %'],
+    row: (r) => [r.student_name, r.enrollment, r.points, r.present, r.late, r.absent, r.excused, r.attendance_rate],
+  },
+}
+
+export const REPORT_LABELS: Record<ReportKind, string> = {
+  applications: 'Applications',
+  attendance: 'Attendance',
+  submissions: 'Submissions and grades',
+  students: 'Students and points',
+}
+
+const PAGE = 500
+const MAX_ROWS = 50000
+
+/** Builds one report as CSV text, one page at a time (never the whole table in a single request). */
+export async function buildReportCsv(kind: ReportKind, trackId: string): Promise<{ csv: string; rows: number }> {
+  const def = REPORTS[kind]
+  const out: unknown[][] = []
+  for (let offset = 0; offset < MAX_ROWS; offset += PAGE) {
+    const { data, error } = await db().rpc(def.rpc, { _track: trackId, _limit: PAGE, _offset: offset })
+    if (error) throw dbError(error)
+    const rows = (data ?? []) as Record<string, unknown>[]
+    for (const r of rows) out.push(def.row(r))
+    const total = rows.length ? Number(rows[0].total_count) : 0
+    if (rows.length < PAGE || out.length >= total) break
+  }
+  return { csv: toCsv(def.headers, out), rows: out.length }
+}
+
+export function trackSummariesCsv(rows: TrackSummary[]): string {
+  return toCsv(
+    ['Track', 'Status', 'Applicants', 'Open applications', 'Accepted', 'Rejected', 'Active students', 'Sessions', 'Attendance rate %', 'Published assignments', 'Expected submissions', 'Submissions', 'Evaluated', 'Completion %', 'Points'],
+    rows.map((t) => [t.title, t.status, t.applicants, t.pending, t.accepted, t.rejected, t.activeStudents, t.sessions, t.attendanceRate, t.publishedAssignments, t.expectedSubmissions, t.submissions, t.evaluated, t.completionRate, t.pointsTotal]),
+  )
+}
+
+// ---- Notifications ----------------------------------------------------------------------------------
+
+export interface EmailDelivery {
+  id: string; kind: string; recipientName: string | null; toEmail: string; subject: string; status: string
+  attempts: number; lastError: string | null; createdAt: string; sentAt: string | null; totalCount: number
+}
+
+export async function getEmailSummary(): Promise<{ pending: number; sent: number; failed: number; total: number }> {
+  const { data, error } = await db().rpc('admin_email_summary')
+  if (error) throw dbError(error)
+  return data as { pending: number; sent: number; failed: number; total: number }
+}
+
+export async function listEmailDeliveries(status: string | null, limit: number, offset: number): Promise<EmailDelivery[]> {
+  const { data, error } = await db().rpc('admin_email_deliveries', { _status: status, _limit: limit, _offset: offset })
+  if (error) throw dbError(error)
+  return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
+    id: r.id as string, kind: r.kind as string, recipientName: (r.recipient_name as string | null) ?? null, toEmail: r.to_email as string,
+    subject: r.subject as string, status: r.status as string, attempts: Number(r.attempts), lastError: (r.last_error as string | null) ?? null,
+    createdAt: r.created_at as string, sentAt: (r.sent_at as string | null) ?? null, totalCount: Number(r.total_count),
+  }))
+}
+
+export async function retryEmail(id: string): Promise<void> {
+  const { error } = await db().rpc('admin_retry_email', { _id: id })
+  if (error) throw dbError(error)
+}
