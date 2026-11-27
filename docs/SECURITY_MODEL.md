@@ -80,3 +80,6 @@ No keys, passwords or tokens are committed. The frontend will need only `VITE_SU
 
 ## Phase 4 additions
 See `docs/AUTHENTICATION.md`. Added: profile completion gate on enrollment requests, admin-only role/activation RPCs with last-admin and self-change guards, Auth-level ban on deactivation, instructor invites claimed only by a confirmed matching email, `my_context()` as the single source of the user's role for the UI. No service role key is used anywhere in the app.
+
+## Phase 7: assignments and evaluation
+Submissions, files, feedback and grades are written only by `submit_assignment()` and `evaluate_submission()` (security definer, role and enrollment checked inside). Students need an active enrollment for their own submissions and grades. Grading history is staff-only. The private `assignment-files` bucket has track-scoped storage policies. The ledger guard reserves the `assignment` and `assignment_adjustment` source types for the evaluation function. See `docs/ASSIGNMENTS.md`.

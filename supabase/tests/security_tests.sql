@@ -90,7 +90,7 @@ insert into public.badges(id,code,name) values ('50000000-0000-0000-0000-0000000
 select tests.ok('RLS enabled on every public table',
   (select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace
    where n.nspname='public' and c.relkind='r' and not c.relrowsecurity) = 0);
-select tests.ok('all 27 tables exist (26 + notification_outbox)', (select count(*) from information_schema.tables where table_schema='public' and table_type='BASE TABLE') = 27);
+select tests.ok('all 30 tables exist (26 + notification_outbox + 3 from Phase 7)', (select count(*) from information_schema.tables where table_schema='public' and table_type='BASE TABLE') = 30);
 select tests.ok('every table uses a uuid primary key (except profiles->auth uuid, platform_settings text key)',
   (select count(*) from information_schema.columns c join information_schema.tables t using(table_schema,table_name)
    where c.table_schema='public' and t.table_type='BASE TABLE' and c.column_name='id' and c.data_type<>'uuid') = 0);
@@ -140,12 +140,13 @@ select tests.fails('student cannot write audit_logs', $q$insert into public.audi
 select tests.count_is('student sees no platform_settings', 'select 1 from public.platform_settings', 0);
 select tests.fails('student cannot update platform settings', $q$select public.update_platform_setting('instructor_manual_points_max','999'::jsonb)$q$);
 -- submissions
-select tests.works('student submits to enrolled track assignment', $q$insert into public.submissions(assignment_id,student_id,body) values ('20000000-0000-0000-0000-000000000001', auth.uid(), 'my work')$q$);
-select tests.fails('duplicate submission rejected', $q$insert into public.submissions(assignment_id,student_id,body) values ('20000000-0000-0000-0000-000000000001', auth.uid(), 'again')$q$);
-select tests.fails('cannot submit to track not enrolled in', $q$insert into public.submissions(assignment_id,student_id,body) values ('20000000-0000-0000-0000-000000000002', auth.uid(), 'x')$q$);
-select tests.fails('cannot submit after deadline (late not allowed)', $q$insert into public.submissions(assignment_id,student_id,body) values ('20000000-0000-0000-0000-000000000003', auth.uid(), 'x')$q$);
+select tests.works('student submits to enrolled track assignment', $q$select public.submit_assignment('20000000-0000-0000-0000-000000000001', 'my work')$q$);
+select tests.fails('a second direct insert is rejected (no table privilege, one submission per student)', $q$insert into public.submissions(assignment_id,student_id,body) values ('20000000-0000-0000-0000-000000000001', auth.uid(), 'again')$q$);
+select tests.fails('cannot submit to track not enrolled in', $q$select public.submit_assignment('20000000-0000-0000-0000-000000000002', 'x')$q$);
+select tests.fails('cannot submit after deadline (late not allowed)', $q$select public.submit_assignment('20000000-0000-0000-0000-000000000003', 'x')$q$);
 select tests.fails('cannot submit as another student', $q$insert into public.submissions(assignment_id,student_id,body) values ('20000000-0000-0000-0000-000000000001','c0000000-0000-0000-0000-000000000002','x')$q$);
-select tests.works('student can edit own ungraded submission', $q$update public.submissions set body='edited' where student_id=auth.uid()$q$);
+select tests.works('student can replace own ungraded submission', $q$select public.submit_assignment('20000000-0000-0000-0000-000000000001', 'edited')$q$);
+select tests.fails('student cannot edit a submission row directly', $q$update public.submissions set body='direct' where student_id=auth.uid()$q$);
 -- enrollment request rules
 select tests.fails('cannot request a draft track', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000003','my statement')$q$);
 select tests.fails('cannot request a track already enrolled in', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000001','my statement')$q$);
@@ -200,8 +201,8 @@ select tests.count_is('student sees feedback on own submission', 'select 1 from 
 select tests.count_is('student sees own attendance only', 'select 1 from public.attendance_records', 1);
 select tests.count_is('student sees own point history', 'select 1 from public.point_transactions', 1);
 select tests.ok('point total is derived from ledger', (select total_points from public.student_point_totals) = 5);
-select tests.count_is('student sees notifications for own events', 'select 1 from public.notifications', 3);
-select tests.fails('graded submission is locked for edits', $q$update public.submissions set body='tamper' where student_id=auth.uid()$q$);
+select tests.count_is('student sees notifications for own events', 'select 1 from public.notifications', 5);
+select tests.fails('graded submission is locked for edits', $q$select public.submit_assignment('20000000-0000-0000-0000-000000000001', 'tamper')$q$);
 select tests.fails('files cannot be added after grading', format($q$insert into public.submission_files(submission_id,file_name,storage_path) values (%L,'a','b')$q$, (select id from public.submissions limit 1)));
 select tests.works('student marks own notification read', $q$update public.notifications set read_at = now() where user_id = auth.uid()$q$);
 select tests.fails('student cannot change notification content', $q$update public.notifications set title='x'$q$);
@@ -361,6 +362,6 @@ select n, case when ok then 'PASS' else 'FAIL' end as result, name, coalesce(det
 do $$ declare f int; t int; begin
   select count(*) filter (where not ok), count(*) into f, t from tests.results;
   raise notice 'TOTAL % tests, % failed', t, f;
-  if f > 0 then raise exception '% test(s) failed', f; end if;
+  if f > 0 then raise exception '% test(s) failed: %', f, (select string_agg(name || ' [' || coalesce(detail,'') || ']', E'\n') from tests.results where not ok); end if;
 end $$;
 rollback;

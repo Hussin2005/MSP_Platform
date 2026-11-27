@@ -117,6 +117,7 @@ export function AdminTracksPage() {
               cell: (t) => (
                 <div className="flex justify-end gap-1">
                   <Link to={`/admin/tracks/${t.trackId}/content`}><Button size="sm" variant="ghost">Content</Button></Link>
+                  <Link to={`/admin/tracks/${t.trackId}/assignments`}><Button size="sm" variant="ghost">Assignments</Button></Link>
                   <Button size="sm" variant="ghost" onClick={() => setStudentsOf(t)}>Students</Button>
                   <Button size="sm" variant="ghost" onClick={() => setStaffing(t)}>Instructors</Button>
                   <Button size="sm" variant="ghost" onClick={() => void openEdit(t)}>Edit</Button>

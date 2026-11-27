@@ -13,7 +13,7 @@ import { MaterialItem } from './MaterialItem'
 
 const pad = (n: number) => String(n).padStart(2, '0')
 /** ISO timestamp -> value for <input type="datetime-local"> in the viewer's time zone. */
-function toLocalInput(iso: string | null): string {
+export function toLocalInput(iso: string | null): string {
   if (!iso) return ''
   const d = new Date(iso)
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`

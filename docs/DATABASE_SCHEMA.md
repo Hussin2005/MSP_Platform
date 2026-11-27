@@ -561,3 +561,6 @@ Public bucket `track-images` (track cover images, path `<track_id>/<file>`, 5 MB
 ## Leaderboards and statistics
 
 `leaderboard(_track default null, _limit)` ranks active students by `SUM(point_transactions.points)` globally or for one track (track points have `track_id` set; platform-wide awards count only in the global board). `get_track_stats(_track)` returns instructors, students, sessions, assignments, submissions, attendance rate and points per track for admins and the track's instructors.
+
+## Phase 7 additions
+`assignments`: instructions, starts_at, max_points, status, submission_types, allowed_extensions, allow_resubmission, published_at. `submissions`: link_url, version, evaluation_status, evaluated_at, is_late. `submission_files.version`, `point_transactions.submission_id`. New tables: `submission_versions`, `grade_history`, `assignment_reminders`. New functions: `submit_assignment`, `evaluate_submission`, `send_assignment_reminders`. See `docs/ASSIGNMENTS.md`.

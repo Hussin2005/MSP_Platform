@@ -70,7 +70,7 @@ export function StudentTrackPage() {
               <ul className="space-y-1 text-sm">
                 {assignments.slice(0, 4).map((a) => (
                   <li key={a.id} className="flex items-center justify-between gap-2">
-                    <span className="truncate text-fg">{a.title}</span>
+                    <Link to={`/student/assignments/${a.id}`} className="truncate text-fg hover:underline">{a.title}</Link>
                     <Badge tone={a.submitted ? 'success' : 'neutral'}>{a.submitted ? 'Submitted' : a.dueAt ? `Due ${formatDate(a.dueAt)}` : 'Open'}</Badge>
                   </li>
                 ))}
