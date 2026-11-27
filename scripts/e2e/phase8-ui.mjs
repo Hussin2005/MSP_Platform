@@ -22,7 +22,15 @@ async function open() {
 const go = async (p, to) => { await p.goto(BASE + to, { waitUntil: 'networkidle0' }); await sleep(700) }
 const shot = (p, n, full = false) => p.screenshot({ path: `${OUT}/${n}.png`, fullPage: full })
 const text = (p) => p.evaluate(() => (document.querySelector('main') ?? document.body).innerText)
-async function login(p, email) { await go(p, '/login'); await p.type('input[type=email]', email); await p.type('input[type=password]', PW); await p.click('button[type=submit]'); await sleep(2500) }
+async function login(p, email) {
+  await go(p, '/login')
+  await p.waitForSelector('input[type=email]', { timeout: 20000 })
+  await p.type('input[type=email]', email); await p.type('input[type=password]', PW)
+  await p.click('button[type=submit]')
+  // wait until the sign-in form is gone rather than guessing a fixed delay
+  await p.waitForFunction(() => !document.querySelector('input[type=password]'), { timeout: 25000 }).catch(() => {})
+  await sleep(1200)
+}
 const clickText = (p, t, sel = 'button,a') => p.evaluate((t, sel) => { const b = [...document.querySelectorAll(sel)].find((e) => e.textContent.trim() === t); if (b) { b.click(); return true } return false }, t, sel)
 const setVal = (p, sel, v) => p.evaluate((sel, v) => { const el = document.querySelector(sel); if (!el) return false; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('change', { bubbles: true })); return true }, sel, v)
 try {
