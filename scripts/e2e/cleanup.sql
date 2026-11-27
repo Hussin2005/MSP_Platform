@@ -21,3 +21,6 @@ delete from public.tracks where id::text like 'e2e10000-%';
 delete from public.instructor_invites where email like '%@msp-e2e.test';
 delete from auth.users where email like '%@msp-e2e.test';   -- cascades profiles, roles, notifications
 delete from public.audit_logs where created_at >= :'since';
+-- the Phase 8 suite raises the instructor manual points limit; production default is 0 (manual points off), so always restore it.
+update public.platform_settings set value = '0'::jsonb where key = 'instructor_manual_points_max';
+update public.platform_settings set value = '100'::jsonb where key = 'assignment_points_max';
