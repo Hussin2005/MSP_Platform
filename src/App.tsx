@@ -14,6 +14,7 @@ import { StudentAssignmentPage } from '@/pages/student/StudentAssignmentPage'
 import { AdminTrackContentPage } from '@/pages/admin/AdminTrackContentPage'
 import { AdminTracksPage } from '@/pages/admin/AdminTracksPage'
 import { AdminUsersPage } from '@/pages/admin/AdminUsersPage'
+import { ConfirmEmailActionPage } from '@/pages/auth/ConfirmEmailActionPage'
 import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage'
 import { LoginPage } from '@/pages/auth/LoginPage'
 import { RegisterPage } from '@/pages/auth/RegisterPage'
@@ -62,6 +63,7 @@ export const routes: RouteObject[] = [
         ],
       },
       { path: 'reset-password', element: <ResetPasswordPage /> },
+      { path: 'auth/confirm', element: <ConfirmEmailActionPage /> },
     ],
   },
   {
