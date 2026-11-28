@@ -133,7 +133,10 @@ export function AuthProvider({ children, client: injected }: AuthProviderProps) 
       async signIn(email, password): Promise<AuthResult> {
         if (!client) return { error: 'The app is not connected to the backend yet.' }
         const { error } = await client.auth.signInWithPassword({ email: email.trim(), password })
-        if (error) return { error: friendlyAuthError(error) }
+        if (error) {
+          const unconfirmed = error.code === 'email_not_confirmed' || (error.message ?? '').toLowerCase().includes('email not confirmed')
+          return { error: friendlyAuthError(error), needsConfirmation: unconfirmed }
+        }
         setNotice(null)
         return {}
       },
@@ -158,6 +161,13 @@ export function AuthProvider({ children, client: injected }: AuthProviderProps) 
       async requestPasswordReset(email): Promise<AuthResult> {
         if (!client) return { error: 'The app is not connected to the backend yet.' }
         const { error } = await client.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/reset-password` })
+        // Same answer whether or not the address exists, so the form cannot be used to probe for accounts.
+        if (error && (error.status === 429 || error.code === 'over_email_send_rate_limit' || error.code === 'over_request_rate_limit')) return { error: friendlyAuthError(error) }
+        return {}
+      },
+      async resendConfirmation(email): Promise<AuthResult> {
+        if (!client) return { error: 'The app is not connected to the backend yet.' }
+        const { error } = await client.auth.resend({ type: 'signup', email: email.trim() })
         // Same answer whether or not the address exists, so the form cannot be used to probe for accounts.
         if (error && (error.status === 429 || error.code === 'over_email_send_rate_limit' || error.code === 'over_request_rate_limit')) return { error: friendlyAuthError(error) }
         return {}

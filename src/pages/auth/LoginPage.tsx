@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { MailIcon, LockIcon } from '@/components/icons'
-import { Button, Card, CardBody, FormField, Input } from '@/components/ui'
+import { Button, Card, CardBody, FormField, Input, PasswordInput } from '@/components/ui'
 import { AuthNoticeBanner, NotConfiguredBanner } from '@/features/auth/AuthNoticeBanner'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { useFormState } from '@/hooks/useFormState'
@@ -12,6 +12,7 @@ export function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const [formError, setFormError] = useState<string | null>(null)
+  const [unconfirmed, setUnconfirmed] = useState(false)
   const form = useFormState({ email: '', password: '' }, { email: [required('Enter your email'), email()], password: [required('Enter your password')] })
 
   const onSubmit = form.handleSubmit(async (v) => {
@@ -19,6 +20,7 @@ export function LoginPage() {
     const res = await signIn(v.email, v.password)
     if (res.error) {
       setFormError(res.error)
+      setUnconfirmed(Boolean(res.needsConfirmation))
       return
     }
     // The role-based redirect happens in <PublicOnly/> once the database role is loaded.
@@ -40,12 +42,19 @@ export function LoginPage() {
             {formError}
           </p>
         )}
+        {unconfirmed && (
+          <p className="text-sm">
+            <Link to={`/resend-confirmation?email=${encodeURIComponent(form.values.email.trim())}`} className="font-medium text-brand hover:underline">
+              Send a new confirmation email
+            </Link>
+          </p>
+        )}
         <form onSubmit={onSubmit} noValidate className="space-y-4">
           <FormField label="Email" error={form.errors.email} required>
             <Input type="email" autoComplete="email" inputMode="email" leadingIcon={<MailIcon width={16} height={16} />} {...form.field('email')} />
           </FormField>
           <FormField label="Password" error={form.errors.password} required>
-            <Input type="password" autoComplete="current-password" leadingIcon={<LockIcon width={16} height={16} />} {...form.field('password')} />
+            <PasswordInput autoComplete="current-password" leadingIcon={<LockIcon width={16} height={16} />} {...form.field('password')} />
           </FormField>
           <div className="flex justify-end">
             <Link to="/forgot-password" className="text-sm font-medium text-brand hover:underline">
@@ -60,6 +69,12 @@ export function LoginPage() {
           New student?{' '}
           <Link to="/register" className="font-medium text-brand hover:underline">
             Create an account
+          </Link>
+        </p>
+        <p className="text-center text-sm text-fg-muted">
+          Did not get the confirmation email?{' '}
+          <Link to="/resend-confirmation" className="font-medium text-brand hover:underline">
+            Send it again
           </Link>
         </p>
       </CardBody>

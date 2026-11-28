@@ -53,4 +53,6 @@ export const PlusIcon = (p: IconProps) => <Svg {...p}><path d="M12 5v14M5 12h14"
 export const UsersIcon = (p: IconProps) => <Svg {...p}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3a6.5 6.5 0 0 1 3.5 5.7" /></Svg>
 export const MailIcon = (p: IconProps) => <Svg {...p}><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3.5 7 8.5 6 8.5-6" /></Svg>
 export const LockIcon = (p: IconProps) => <Svg {...p}><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></Svg>
+export const EyeIcon = (p: IconProps) => <Svg {...p}><path d="M2.5 12S6 6 12 6s9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z" /><circle cx="12" cy="12" r="3" /></Svg>
+export const EyeOffIcon = (p: IconProps) => <Svg {...p}><path d="M3 3l18 18" /><path d="M10.7 6.2A11 11 0 0 1 12 6c6 0 9.5 6 9.5 6a17.9 17.9 0 0 1-2.9 3.5" /><path d="M6.6 7.7C3.9 9.4 2.5 12 2.5 12S6 18 12 18c1.4 0 2.7-.3 3.9-.8" /><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" /></Svg>
 export const ShieldIcon = (p: IconProps) => <Svg {...p}><path d="M12 3 4.5 6v5.5c0 4.5 3.2 8 7.5 9.5 4.3-1.5 7.5-5 7.5-9.5V6L12 3Z" /><path d="m9 12 2.2 2.2L15.5 10" /></Svg>

@@ -18,6 +18,7 @@ import { ConfirmEmailActionPage } from '@/pages/auth/ConfirmEmailActionPage'
 import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage'
 import { LoginPage } from '@/pages/auth/LoginPage'
 import { RegisterPage } from '@/pages/auth/RegisterPage'
+import { ResendConfirmationPage } from '@/pages/auth/ResendConfirmationPage'
 import { ResetPasswordPage } from '@/pages/auth/ResetPasswordPage'
 import { DesignSystemPage } from '@/pages/DesignSystemPage'
 import { ForbiddenPage } from '@/pages/ForbiddenPage'
@@ -60,6 +61,7 @@ export const routes: RouteObject[] = [
           { path: 'login', element: <LoginPage /> },
           { path: 'register', element: <RegisterPage /> },
           { path: 'forgot-password', element: <ForgotPasswordPage /> },
+          { path: 'resend-confirmation', element: <ResendConfirmationPage /> },
         ],
       },
       { path: 'reset-password', element: <ResetPasswordPage /> },

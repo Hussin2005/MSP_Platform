@@ -23,6 +23,7 @@ function fakeClient(opts: { session?: { user: { id: string; email: string } } | 
         return { data: { subscription: { unsubscribe: vi.fn() } } }
       }),
       signInWithPassword: vi.fn(async ({ password }: { email: string; password: string }) => {
+        if (password === 'Unconfirmed1') return { data: {}, error: { message: 'Email not confirmed', code: 'email_not_confirmed', status: 400 } }
         if (password !== 'Correct-pass1') return { data: {}, error: { message: 'Invalid login credentials', code: 'invalid_credentials', status: 400 } }
         session = { user: { id: 'u1', email: 'a@b.co' } }
         listener('SIGNED_IN', session)
@@ -35,6 +36,7 @@ function fakeClient(opts: { session?: { user: { id: string; email: string } } | 
         return { error: null }
       }),
       resetPasswordForEmail: vi.fn(async () => ({ data: {}, error: null })),
+      resend: vi.fn(async () => ({ data: {}, error: null })),
       updateUser: vi.fn(async () => ({ data: {}, error: null })),
     },
     rpc: vi.fn(async (name: string) => {
@@ -177,7 +179,7 @@ describe('login', () => {
     const f = fakeClient()
     renderAt('/login', f.client)
     await userEvent.type(await screen.findByLabelText(/Email/), 'a@b.co')
-    await userEvent.type(screen.getByLabelText(/Password/), 'wrong-pass1')
+    await userEvent.type(screen.getByLabelText(/^Password/), 'wrong-pass1')
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Incorrect email or password.')
   })
@@ -194,7 +196,7 @@ describe('login', () => {
     const f = fakeClient({ context: ctx('instructor') })
     const router = renderAt('/login', f.client)
     await userEvent.type(await screen.findByLabelText(/Email/), 'a@b.co')
-    await userEvent.type(screen.getByLabelText(/Password/), 'Correct-pass1')
+    await userEvent.type(screen.getByLabelText(/^Password/), 'Correct-pass1')
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/instructor'))
   })
@@ -261,5 +263,37 @@ describe('password reset', () => {
     await waitFor(() => expect(f.raw.auth.updateUser).toHaveBeenCalledWith({ password: 'Brand-new1' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
     expect(await screen.findByText(/Password updated/)).toBeInTheDocument()
+  })
+})
+
+describe('resend confirmation and password visibility', () => {
+  it('gives the same answer for any address and calls the resend endpoint', async () => {
+    const f = fakeClient()
+    renderAt('/resend-confirmation', f.client)
+    await userEvent.type(await screen.findByLabelText(/Email/), 'nobody@x.co')
+    await userEvent.click(screen.getByRole('button', { name: 'Send confirmation email' }))
+    expect(await screen.findByText(/If that address belongs to an account that is not confirmed yet/)).toBeInTheDocument()
+    expect(f.raw.auth.resend).toHaveBeenCalledWith({ type: 'signup', email: 'nobody@x.co' })
+  })
+
+  it('offers the resend link when sign-in fails because the email is not confirmed', async () => {
+    const f = fakeClient()
+    renderAt('/login', f.client)
+    await userEvent.type(await screen.findByLabelText(/Email/), 'a@b.co')
+    await userEvent.type(screen.getByLabelText(/^Password/), 'Unconfirmed1')
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    const link = await screen.findByRole('link', { name: 'Send a new confirmation email' })
+    expect(link).toHaveAttribute('href', '/resend-confirmation?email=a%40b.co')
+  })
+
+  it('shows and hides the typed password', async () => {
+    const f = fakeClient()
+    renderAt('/login', f.client)
+    const input = await screen.findByLabelText(/^Password/)
+    expect(input).toHaveAttribute('type', 'password')
+    await userEvent.click(screen.getByRole('button', { name: 'Show password' }))
+    expect(input).toHaveAttribute('type', 'text')
+    await userEvent.click(screen.getByRole('button', { name: 'Hide password' }))
+    expect(input).toHaveAttribute('type', 'password')
   })
 })

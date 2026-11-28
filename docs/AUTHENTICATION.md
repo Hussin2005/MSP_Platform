@@ -15,6 +15,8 @@ Supabase Auth handles identity (passwords, sessions, email). The database decide
 | Session | Stored by supabase-js, refreshed automatically, survives reload. Expiry or a deactivated account signs the user out with a notice. |
 | Protected routes | `RequireAuth`, `RequireRole`, `RequireProfile` guards. They are convenience only; data access is checked again by RLS. |
 | Forgot / reset password | `/forgot-password` sends a Supabase recovery email; `/reset-password` sets the new password (PKCE). |
+| Resend confirmation | `/resend-confirmation` calls `auth.resend({ type: 'signup' })` and sends the same "Confirm signup" email again. It is linked from the login page and from the "Check your email" screen, and a failed sign-in with an unconfirmed email offers it too. The page answers the same for every address (no account probing), waits 60 seconds per browser, and Supabase rate-limits sends per address and per project. |
+| Showing a password | Password fields use `PasswordInput`, which adds a show/hide button. The value is never stored or logged; only the input type changes. |
 | Logout | `signOut`, local state cleared. |
 | Instructor accounts | Admin invites an email (`invite_instructor`). When that person registers and confirms the same email, the database grants `instructor` automatically. Nobody can self-assign the role. |
 | Roles, activate / deactivate, user list | Admin only (`set_user_role`, `set_user_active`, `admin_list_users`). Deactivation also bans the account in Auth, so sign-in and token refresh fail. Admins cannot change their own role or deactivate themselves; the last admin is protected. |

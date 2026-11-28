@@ -34,6 +34,8 @@ export interface AuthContextValue {
   signUp: (input: { email: string; password: string; fullName: string }) => Promise<AuthResult>
   signOut: () => Promise<void>
   requestPasswordReset: (email: string) => Promise<AuthResult>
+  /** Send the confirmation link again. The answer never reveals whether the address has an account. */
+  resendConfirmation: (email: string) => Promise<AuthResult>
   updatePassword: (password: string) => Promise<AuthResult>
   refreshContext: () => Promise<void>
 }

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { LockIcon } from '@/components/icons'
-import { Button, Card, CardBody, EmptyState, FormField, Input, Spinner } from '@/components/ui'
+import { Button, Card, CardBody, EmptyState, FormField, PasswordInput, Spinner } from '@/components/ui'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { useFormState } from '@/hooks/useFormState'
 import { matches, required, strongPassword } from '@/utils/validators'
@@ -65,10 +65,10 @@ export function ResetPasswordPage() {
         )}
         <form onSubmit={onSubmit} noValidate className="space-y-4">
           <FormField label="New password" hint="At least 8 characters with a letter and a number." error={form.errors.password} required>
-            <Input type="password" autoComplete="new-password" leadingIcon={<LockIcon width={16} height={16} />} {...form.field('password')} />
+            <PasswordInput autoComplete="new-password" leadingIcon={<LockIcon width={16} height={16} />} {...form.field('password')} />
           </FormField>
           <FormField label="Confirm new password" error={form.errors.confirm} required>
-            <Input type="password" autoComplete="new-password" leadingIcon={<LockIcon width={16} height={16} />} {...form.field('confirm')} />
+            <PasswordInput autoComplete="new-password" leadingIcon={<LockIcon width={16} height={16} />} {...form.field('confirm')} />
           </FormField>
           <Button type="submit" fullWidth loading={form.submitting}>
             Update password

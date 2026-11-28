@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { LockIcon, MailIcon, UserIcon, CheckIcon } from '@/components/icons'
-import { Button, Card, CardBody, FormField, Input } from '@/components/ui'
+import { Button, Card, CardBody, FormField, Input, PasswordInput } from '@/components/ui'
 import { NotConfiguredBanner } from '@/features/auth/AuthNoticeBanner'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { useFormState } from '@/hooks/useFormState'
@@ -39,6 +39,12 @@ export function RegisterPage() {
           <p className="text-sm text-fg-muted">
             If <strong className="text-fg">{sentTo}</strong> can be registered, we sent a confirmation link. Open it, then sign in to finish your profile.
           </p>
+          <p className="text-sm text-fg-muted">
+            Nothing arrived?{' '}
+            <Link to={`/resend-confirmation?email=${encodeURIComponent(sentTo)}`} className="font-medium text-brand hover:underline">
+              Send the confirmation email again
+            </Link>
+          </p>
           <Link to="/login" className="inline-block text-sm font-medium text-brand hover:underline">
             Back to sign in
           </Link>
@@ -68,10 +74,10 @@ export function RegisterPage() {
             <Input type="email" autoComplete="email" inputMode="email" leadingIcon={<MailIcon width={16} height={16} />} {...form.field('email')} />
           </FormField>
           <FormField label="Password" hint="At least 8 characters with a letter and a number." error={form.errors.password} required>
-            <Input type="password" autoComplete="new-password" leadingIcon={<LockIcon width={16} height={16} />} {...form.field('password')} />
+            <PasswordInput autoComplete="new-password" leadingIcon={<LockIcon width={16} height={16} />} {...form.field('password')} />
           </FormField>
           <FormField label="Confirm password" error={form.errors.confirm} required>
-            <Input type="password" autoComplete="new-password" leadingIcon={<LockIcon width={16} height={16} />} {...form.field('confirm')} />
+            <PasswordInput autoComplete="new-password" leadingIcon={<LockIcon width={16} height={16} />} {...form.field('confirm')} />
           </FormField>
           <Button type="submit" fullWidth loading={form.submitting}>
             Create account

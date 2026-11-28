@@ -1,6 +1,6 @@
-import { forwardRef, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
+import { forwardRef, useState, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import { cn } from '@/lib/cn'
-import { ChevronDownIcon } from '../icons'
+import { ChevronDownIcon, EyeIcon, EyeOffIcon } from '../icons'
 
 const base =
   'w-full rounded-md border bg-surface text-fg placeholder:text-fg-subtle transition-colors ' +
@@ -22,6 +22,37 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input({ i
     )
   }
   return <input ref={ref} className={cn(base, state(invalid), 'h-10 px-3 text-sm', className)} {...rest} />
+})
+
+export interface PasswordInputProps extends Omit<InputProps, 'type'> {}
+
+/**
+ * Password field with a show/hide toggle, so a person can check what they typed before submitting.
+ * The value is never stored anywhere; only the input type changes.
+ */
+export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(function PasswordInput({ invalid, leadingIcon, className, ...rest }, ref) {
+  const [visible, setVisible] = useState(false)
+  return (
+    <div className="relative">
+      {leadingIcon && <span className="pointer-events-none absolute inset-y-0 start-3 flex items-center text-fg-subtle">{leadingIcon}</span>}
+      <input
+        ref={ref}
+        type={visible ? 'text' : 'password'}
+        className={cn(base, state(invalid), 'h-10 pe-11 text-sm', leadingIcon ? 'ps-10' : 'ps-3', className)}
+        {...rest}
+      />
+      <button
+        type="button"
+        onClick={() => setVisible((v) => !v)}
+        aria-label={visible ? 'Hide password' : 'Show password'}
+        aria-pressed={visible}
+        title={visible ? 'Hide password' : 'Show password'}
+        className="absolute end-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded text-fg-subtle transition-colors hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+      >
+        {visible ? <EyeOffIcon width={16} height={16} /> : <EyeIcon width={16} height={16} />}
+      </button>
+    </div>
+  )
 })
 
 export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
