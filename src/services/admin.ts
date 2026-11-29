@@ -35,8 +35,43 @@ export function accountControls(
   }
 }
 
-export async function listUsers(search: string, page: number, pageSize: number): Promise<{ users: AdminUser[]; total: number }> {
-  const { data, error } = await db().rpc('admin_list_users', { _search: search || null, _limit: pageSize, _offset: (page - 1) * pageSize })
+/** The Users page filters. `role` keeps one role, `trackId` keeps that track's instructors and students. */
+export interface UserFilters {
+  role: Role | null
+  trackId: string | null
+}
+
+export const noUserFilters: UserFilters = { role: null, trackId: null }
+
+export interface TrackOption {
+  id: string
+  title: string
+  status: string
+}
+
+const roleNoun: Record<Role, string> = { admin: 'Admins', instructor: 'Instructors', student: 'Students' }
+
+/**
+ * Plain-language description of the active Users filters, or null when none is set.
+ * `trackTitle` is the selected track's title (null while it is still loading).
+ */
+export function userFilterSummary(filters: UserFilters, trackTitle: string | null): string | null {
+  if (!filters.role && !filters.trackId) return null
+  if (filters.trackId) {
+    const who = filters.role ? roleNoun[filters.role] : 'Instructors and students'
+    return trackTitle ? `${who} in ${trackTitle}` : who
+  }
+  return filters.role ? roleNoun[filters.role] : null
+}
+
+export async function listUsers(search: string, filters: UserFilters, page: number, pageSize: number): Promise<{ users: AdminUser[]; total: number }> {
+  const { data, error } = await db().rpc('admin_list_users', {
+    _search: search || null,
+    _limit: pageSize,
+    _offset: (page - 1) * pageSize,
+    _role: filters.role,
+    _track: filters.trackId,
+  })
   if (error) throw dbError(error)
   const rows = (data ?? []) as Record<string, unknown>[]
   return {
@@ -54,6 +89,13 @@ export async function listUsers(search: string, page: number, pageSize: number):
       lastSignInAt: (r.last_sign_in_at as string | null) ?? null,
     })),
   }
+}
+
+/** Every track, for the Users page track filter. */
+export async function listTrackOptions(): Promise<TrackOption[]> {
+  const { data, error } = await db().from('tracks').select('id, title, status').order('title')
+  if (error) throw dbError(error)
+  return (data ?? []).map((t) => ({ id: t.id as string, title: t.title as string, status: t.status as string }))
 }
 
 export async function setUserRole(userId: string, role: Role): Promise<void> {

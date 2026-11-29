@@ -9,7 +9,10 @@ import type { Role } from '@/features/auth/types'
 import { useToast } from '@/features/toast/ToastProvider'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import { useFormState } from '@/hooks/useFormState'
-import { accountControls, deleteUserAccount, inviteInstructor, listInvites, listUsers, resendInvite, revokeInvite, setUserActive, setUserRole, type AdminUser, type Invite } from '@/services/admin'
+import {
+  accountControls, deleteUserAccount, inviteInstructor, listInvites, listTrackOptions, listUsers, resendInvite, revokeInvite,
+  setUserActive, setUserRole, userFilterSummary, type AdminUser, type Invite, type UserFilters,
+} from '@/services/admin'
 import { formatDate } from '@/utils/format'
 import { email as emailRule, required } from '@/utils/validators'
 
@@ -26,13 +29,25 @@ function UsersTab() {
   const { toast } = useToast()
   const [search, setSearch] = useState('')
   const [query, setQuery] = useState('')
+  const [roleFilter, setRoleFilter] = useState<Role | ''>('')
+  const [trackFilter, setTrackFilter] = useState('')
   const [page, setPage] = useState(1)
   const [toggle, setToggle] = useState<AdminUser | null>(null)
   const [roleChange, setRoleChange] = useState<{ user: AdminUser; role: Role } | null>(null)
   const [deleting, setDeleting] = useState<AdminUser | null>(null)
   const [busy, setBusy] = useState(false)
-  const { data, loading, error, reload } = useAsyncData(() => listUsers(query, page, PAGE_SIZE), [query, page])
+  const filters: UserFilters = { role: roleFilter || null, trackId: trackFilter || null }
+  const tracks = useAsyncData(listTrackOptions, [])
+  const { data, loading, error, reload } = useAsyncData(() => listUsers(query, filters, page, PAGE_SIZE), [query, page, roleFilter, trackFilter])
+  const trackTitle = tracks.data?.find((t) => t.id === trackFilter)?.title ?? null
+  const summary = userFilterSummary(filters, trackTitle)
   const controls = (u: AdminUser) => accountControls(u, { userId: context?.userId, isOwner: context?.isOwner })
+
+  function clearFilters() {
+    setPage(1)
+    setRoleFilter('')
+    setTrackFilter('')
+  }
 
   async function run(action: () => Promise<void>, success: string) {
     setBusy(true)
@@ -66,14 +81,48 @@ function UsersTab() {
             <Input aria-label="Search users" placeholder="Search name or email" leadingIcon={<SearchIcon width={16} height={16} />} value={search} onChange={(e) => setSearch(e.target.value)} />
             <Button type="submit" variant="secondary">Search</Button>
           </form>
+          <div className="flex flex-wrap items-center gap-2">
+            <Select
+              aria-label="Filter by role"
+              className="h-9 w-40"
+              value={roleFilter}
+              options={[{ value: '', label: 'All roles' }, ...roleOptions]}
+              onChange={(e) => {
+                setPage(1)
+                setRoleFilter(e.target.value as Role | '')
+              }}
+            />
+            <Select
+              aria-label="Filter by track"
+              className="h-9 w-60"
+              value={trackFilter}
+              disabled={tracks.loading}
+              options={[
+                { value: '', label: tracks.loading ? 'Loading tracks...' : 'All tracks' },
+                ...(tracks.data ?? []).map((t) => ({ value: t.id, label: t.title })),
+              ]}
+              onChange={(e) => {
+                setPage(1)
+                setTrackFilter(e.target.value)
+              }}
+            />
+            {summary && <Button type="button" variant="ghost" size="sm" onClick={clearFilters}>Clear filters</Button>}
+          </div>
         </TableToolbar>
+        {summary && (
+          <p className="border-b border-border px-4 pb-3 text-xs text-fg-muted">
+            {summary}
+            {data ? ` (${data.total} ${data.total === 1 ? 'account' : 'accounts'})` : ''}
+          </p>
+        )}
         {error && <p role="alert" className="px-4 pb-3 text-sm text-danger">{error}</p>}
         <DataTable
           caption="Users"
           loading={loading}
           rows={data?.users ?? []}
           rowKey={(u) => u.id}
-          emptyTitle="No users found"
+          emptyTitle={summary ? 'No matching accounts' : 'No users found'}
+          emptyDescription={summary ? 'No account matches these filters. Clear a filter to see more.' : undefined}
           columns={[
             {
               key: 'user',
@@ -269,7 +318,7 @@ function InvitesTab() {
 export function AdminUsersPage() {
   return (
     <>
-      <PageHeader title="Users" description="View accounts, manage roles and activate or deactivate access. The platform owner account is protected: no other admin can deactivate it or change its role." />
+      <PageHeader title="Users" description="View accounts, manage roles and activate or deactivate access. Filter by role, or pick a track to see only its instructors and students. The platform owner account is protected: no other admin can deactivate it or change its role." />
       <Tabs
         items={[
           { id: 'users', label: 'Users', content: <UsersTab /> },

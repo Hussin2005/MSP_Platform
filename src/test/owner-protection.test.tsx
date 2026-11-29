@@ -22,6 +22,7 @@ vi.mock('@/services/admin', async (importOriginal) => {
   return {
     ...actual,
     listUsers: vi.fn(async () => ({ users: [ownerRow, studentRow], total: 2 })),
+    listTrackOptions: vi.fn(async () => []),
     listInvites: vi.fn(async () => []),
   }
 })
