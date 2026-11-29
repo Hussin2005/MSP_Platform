@@ -18,7 +18,7 @@ Supabase Auth handles identity (passwords, sessions, email). The database decide
 | Resend confirmation | `/resend-confirmation` calls `auth.resend({ type: 'signup' })` and sends the same "Confirm signup" email again. It is linked from the login page and from the "Check your email" screen, and a failed sign-in with an unconfirmed email offers it too. The page answers the same for every address (no account probing), waits 60 seconds per browser, and Supabase rate-limits sends per address and per project. |
 | Showing a password | Password fields use `PasswordInput`, which adds a show/hide button. The value is never stored or logged; only the input type changes. |
 | Logout | `signOut`, local state cleared. |
-| Instructor accounts | Admin invites an email (`invite_instructor`). When that person registers and confirms the same email, the database grants `instructor` automatically. Nobody can self-assign the role. |
+| Instructor accounts | Admin invites an email (`invite_instructor`). The invitation email links to `/register?invite=instructor`, which shows "Create your instructor account" instead of the student wording; the parameter carries only the role. When that person registers and confirms the same email, the database grants `instructor` automatically. Nobody can self-assign the role. |
 | Roles, activate / deactivate, user list | Admin only (`set_user_role`, `set_user_active`, `admin_list_users`). Deactivation also bans the account in Auth, so sign-in and token refresh fail. Admins cannot change their own role or deactivate themselves; the last admin is protected. |
 | Track access | A student sees track content only after an admin approves a track enrollment request (re-tested after the Tracks-only change). |
 

@@ -223,6 +223,20 @@ describe('registration', () => {
     expect(f.raw.auth.signUp).not.toHaveBeenCalled()
   })
 
+  it('says instructor registration when the invitation link is opened', async () => {
+    const f = fakeClient()
+    renderAt('/register?invite=instructor', f.client)
+    expect(await screen.findByRole('heading', { name: 'Create your instructor account' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Create your student account' })).not.toBeInTheDocument()
+    expect(screen.getByText(/You were invited as an instructor/i)).toBeInTheDocument()
+  })
+
+  it('keeps the student wording on the plain registration page', async () => {
+    const f = fakeClient()
+    renderAt('/register', f.client)
+    expect(await screen.findByRole('heading', { name: 'Create your student account' })).toBeInTheDocument()
+  })
+
   it('sends only name, email and password (never a role) and asks to confirm the email', async () => {
     const f = fakeClient()
     renderAt('/register', f.client)
