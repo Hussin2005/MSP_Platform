@@ -9,7 +9,7 @@ import type { Role } from '@/features/auth/types'
 import { useToast } from '@/features/toast/ToastProvider'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import { useFormState } from '@/hooks/useFormState'
-import { deleteUserAccount, inviteInstructor, listInvites, listUsers, resendInvite, revokeInvite, setUserActive, setUserRole, type AdminUser, type Invite } from '@/services/admin'
+import { accountControls, deleteUserAccount, inviteInstructor, listInvites, listUsers, resendInvite, revokeInvite, setUserActive, setUserRole, type AdminUser, type Invite } from '@/services/admin'
 import { formatDate } from '@/utils/format'
 import { email as emailRule, required } from '@/utils/validators'
 
@@ -32,6 +32,7 @@ function UsersTab() {
   const [deleting, setDeleting] = useState<AdminUser | null>(null)
   const [busy, setBusy] = useState(false)
   const { data, loading, error, reload } = useAsyncData(() => listUsers(query, page, PAGE_SIZE), [query, page])
+  const controls = (u: AdminUser) => accountControls(u, { userId: context?.userId, isOwner: context?.isOwner })
 
   async function run(action: () => Promise<void>, success: string) {
     setBusy(true)
@@ -92,7 +93,8 @@ function UsersTab() {
                   aria-label={`Role for ${u.email}`}
                   className="h-9 w-36"
                   value={u.role ?? ''}
-                  disabled={u.id === context?.userId}
+                  disabled={!controls(u).canChangeRole}
+                  title={u.isOwner ? 'The platform owner role cannot be changed' : undefined}
                   options={roleOptions}
                   onChange={(e) => e.target.value !== u.role && setRoleChange({ user: u, role: e.target.value as Role })}
                 />
@@ -103,6 +105,7 @@ function UsersTab() {
               header: 'Status',
               cell: (u) => (
                 <div className="flex flex-wrap gap-1">
+                  {u.isOwner && <Badge tone="brand">Platform owner</Badge>}
                   <Badge tone={u.isActive ? 'success' : 'danger'}>{u.isActive ? 'Active' : 'Deactivated'}</Badge>
                   {!u.emailConfirmed && <Badge tone="warning">Email unconfirmed</Badge>}
                 </div>
@@ -113,21 +116,29 @@ function UsersTab() {
               key: 'act',
               header: '',
               align: 'end',
-              cell: (u) =>
-                u.id === context?.userId ? (
-                  <span className="text-xs text-fg-subtle">You</span>
-                ) : (
+              cell: (u) => {
+                const c = controls(u)
+                if (c.isSelf) return <span className="text-xs text-fg-subtle">You</span>
+                if (u.isOwner) {
+                  return (
+                    <span className="text-xs text-fg-subtle" title="Only the platform owner can change this account">
+                      Protected
+                    </span>
+                  )
+                }
+                return (
                   <div className="flex justify-end gap-2">
                     <Button size="sm" variant={u.isActive ? 'ghost' : 'secondary'} onClick={() => setToggle(u)}>
                       {u.isActive ? 'Deactivate' : 'Activate'}
                     </Button>
-                    {context?.isOwner && (
+                    {c.canDelete && (
                       <Button size="sm" variant="ghost" className="text-danger" onClick={() => setDeleting(u)}>
                         Delete
                       </Button>
                     )}
                   </div>
-                ),
+                )
+              },
             },
           ]}
         />
@@ -258,7 +269,7 @@ function InvitesTab() {
 export function AdminUsersPage() {
   return (
     <>
-      <PageHeader title="Users" description="View accounts, manage roles and activate or deactivate access." />
+      <PageHeader title="Users" description="View accounts, manage roles and activate or deactivate access. The platform owner account is protected: no other admin can deactivate it or change its role." />
       <Tabs
         items={[
           { id: 'users', label: 'Users', content: <UsersTab /> },

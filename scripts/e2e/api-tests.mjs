@@ -81,6 +81,19 @@ r = await rpc('my_context', S.access_token); ok('a student context carries is_ow
 r = await rpc('delete_user_account', null, { _user: O.user.id }); ok('anon cannot delete accounts', denied(r))
 r = await rest('GET', `profiles?id=eq.${O.user.id}&select=id`, A.access_token); ok('the refused deletions left the target account intact', Array.isArray(r.json) && r.json.length === 1, JSON.stringify(r))
 
+// ---- the platform owner account is protected from every other admin ----
+r = await rpc('admin_list_users', A.access_token, { _limit: 100 })
+const ownerRow = Array.isArray(r.json) ? r.json.find((u) => u.is_owner) : null
+ok('the user list marks exactly one platform owner row', Array.isArray(r.json) && r.json.filter((u) => u.is_owner).length === 1, JSON.stringify(r.json).slice(0, 200))
+if (ownerRow) {
+  r = await rpc('set_user_active', A.access_token, { _user: ownerRow.id, _active: false }); ok('a non-owner admin cannot deactivate the platform owner', denied(r))
+  r = await rpc('set_user_role', A.access_token, { _user: ownerRow.id, _role: 'student' }); ok('a non-owner admin cannot change the platform owner role', denied(r))
+  r = await rpc('revoke_role', A.access_token, { _user: ownerRow.id, _role: 'admin' }); ok('revoke_role cannot take the admin role off the owner', denied(r))
+  r = await rpc('grant_role', A.access_token, { _user: ownerRow.id, _role: 'instructor' }); ok('grant_role cannot add a role to the owner', denied(r))
+  r = await rest('PATCH', `profiles?id=eq.${ownerRow.id}`, A.access_token, { is_active: false }, { prefer: 'return=representation' }); ok('a direct profiles update cannot deactivate the owner', denied(r) || (Array.isArray(r.json) && r.json.length === 0), JSON.stringify(r).slice(0, 150))
+  r = await rest('GET', `profiles?id=eq.${ownerRow.id}&select=is_active`, A.access_token); ok('the owner account is still active after every attempt', Array.isArray(r.json) && r.json[0]?.is_active === true, JSON.stringify(r))
+}
+
 // ---- profile completion + track applications ----
 r = await rpc('apply_to_track', N.access_token, { _track: 'e2e10000-0000-0000-0000-000000000001', _statement: 'hi' })
 ok('student with incomplete profile cannot apply', denied(r), JSON.stringify(r))

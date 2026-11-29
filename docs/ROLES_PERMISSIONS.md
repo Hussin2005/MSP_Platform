@@ -18,6 +18,7 @@ Roles: `admin`, `instructor`, `student` (table `user_roles`). New sign-ups are s
 | Leaderboard | own enrolled tracks | own track | all |
 | Analytics, reports, email delivery | no | own track | all |
 | Users, roles, platform settings | no | no | yes |
+| Deactivate an account, change its role | no | no | yes, except the platform owner account |
 | Delete an account permanently | no | no | platform owner only (the first admin account, recorded in `platform_owner`) |
 
 All of this is enforced in the database (RLS, security-definer functions, storage policies), not only in the UI. The security suite `scripts/e2e/phase10-security.mjs` tests the denials with real sessions.
@@ -36,3 +37,14 @@ audited exception to the append-only ledger). Content the user created for the p
 sessions, materials, announcements) stays, with its creator/actor columns set to null. A
 `DELETE_ACCOUNT` row in `audit_logs` survives the deletion. Deactivation (`set_user_active`)
 remains the reversible option for ordinary admins.
+
+## The owner account is protected
+
+No admin can deactivate the platform owner account or change its roles, including the owner
+themselves: losing it would leave the platform with no account that can delete users. The rule is
+enforced in `set_user_active` and `set_user_role`, and again by BEFORE triggers on `profiles`
+(`is_active`) and `user_roles` so no other path can do it either, such as the older `grant_role` /
+`revoke_role` functions or a direct client write. On the Users page the owner row is labelled
+"Platform owner", its role dropdown is disabled and its actions cell reads "Protected" instead of
+offering Deactivate. A direct database connection (a maintenance fix by the database owner) is not
+blocked, so ownership can still be repaired deliberately.

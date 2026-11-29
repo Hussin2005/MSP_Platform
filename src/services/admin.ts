@@ -7,10 +7,32 @@ export interface AdminUser {
   fullName: string
   role: Role | null
   isActive: boolean
+  /** The platform owner account. Comes from the database; nobody else can deactivate it or change its role. */
+  isOwner: boolean
   emailConfirmed: boolean
   profileCompleted: boolean
   createdAt: string
   lastSignInAt: string | null
+}
+
+/**
+ * Which controls apply to one row of the admin users table.
+ * The platform owner account is read-only here: no other admin can deactivate it or change its role,
+ * and the owner cannot do either to itself. The database refuses these changes anyway; this keeps
+ * the buttons from offering something that would fail.
+ */
+export function accountControls(
+  user: Pick<AdminUser, 'id' | 'isOwner'>,
+  viewer: { userId?: string; isOwner?: boolean },
+): { isSelf: boolean; canChangeRole: boolean; canToggleActive: boolean; canDelete: boolean } {
+  const isSelf = viewer.userId !== undefined && user.id === viewer.userId
+  const manageable = !isSelf && !user.isOwner
+  return {
+    isSelf,
+    canChangeRole: manageable,
+    canToggleActive: manageable,
+    canDelete: manageable && viewer.isOwner === true,
+  }
 }
 
 export async function listUsers(search: string, page: number, pageSize: number): Promise<{ users: AdminUser[]; total: number }> {
@@ -25,6 +47,7 @@ export async function listUsers(search: string, page: number, pageSize: number):
       fullName: (r.full_name as string) ?? '',
       role: (r.role as Role | null) ?? null,
       isActive: r.is_active as boolean,
+      isOwner: r.is_owner === true,
       emailConfirmed: r.email_confirmed as boolean,
       profileCompleted: r.profile_completed as boolean,
       createdAt: r.created_at as string,
