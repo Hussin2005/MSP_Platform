@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { BookIcon, UserIcon } from '@/components/icons'
 import { PageHeader } from '@/components/PageHeader'
-import { Badge, Button, Card, CardBody, CardHeader, Dialog, EmptyState, FormField, Skeleton, Textarea } from '@/components/ui'
+import { Badge, Button, Card, CardBody, CardHeader, Dialog, EmptyState, FormField, Skeleton, Tabs, Textarea } from '@/components/ui'
 import { useToast } from '@/features/toast/ToastProvider'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import { applyToTrack, getMyApplications, STATUS_LABEL } from '@/services/applications'
@@ -35,6 +35,22 @@ function groupByCategory(tracks: CatalogTrack[]): { category: string | null; tra
       return ra - rb || sa.localeCompare(sb)
     })
     .map(([category, list]) => ({ category, tracks: list }))
+}
+
+/** One tab per committee so a student sees one category of tracks at a time, not the whole catalog at once. */
+function CatalogCategoryTabs({ groups, renderTrack }: { groups: { category: string | null; tracks: CatalogTrack[] }[]; renderTrack: (t: CatalogTrack) => ReactNode }) {
+  if (groups.length === 1) {
+    return <div className="grid gap-4 md:grid-cols-2">{groups[0].tracks.map(renderTrack)}</div>
+  }
+  return (
+    <Tabs
+      items={groups.map((g) => ({
+        id: g.category ?? 'other',
+        label: g.category ?? 'Other',
+        content: <div className="grid gap-4 md:grid-cols-2">{g.tracks.map(renderTrack)}</div>,
+      }))}
+    />
+  )
 }
 
 export function StudentCatalogPage() {
@@ -86,12 +102,7 @@ export function StudentCatalogPage() {
           <EmptyState icon={<BookIcon width={24} height={24} />} title="No tracks yet" description="Tracks will appear here once an administrator publishes them." />
         </Card>
       ) : (
-        <div className="space-y-8">
-          {groupByCategory(data.catalog).map((g) => (
-            <section key={g.category ?? 'ungrouped'}>
-              {g.category !== null && <h2 className="mb-3 text-lg font-semibold text-fg">{g.category}</h2>}
-              <div className="grid gap-4 md:grid-cols-2">
-                {g.tracks.map((t) => (
+        <CatalogCategoryTabs groups={groupByCategory(data.catalog)} renderTrack={(t) => (
             <Card key={t.id}>
               {t.imagePath && (
                 <img src={trackImageUrl(t.imagePath)} alt="" className="h-36 w-full rounded-t-lg object-cover" />
@@ -118,11 +129,7 @@ export function StudentCatalogPage() {
                 </div>
               </CardBody>
             </Card>
-                ))}
-              </div>
-            </section>
-          ))}
-        </div>
+        )} />
       )}
 
       <Dialog open={details !== null} onClose={() => setDetails(null)} title={details?.title ?? 'Track'} footer={<Button onClick={() => setDetails(null)}>Close</Button>}>
