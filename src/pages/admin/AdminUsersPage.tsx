@@ -9,7 +9,7 @@ import type { Role } from '@/features/auth/types'
 import { useToast } from '@/features/toast/ToastProvider'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import { useFormState } from '@/hooks/useFormState'
-import { inviteInstructor, listInvites, listUsers, revokeInvite, setUserActive, setUserRole, type AdminUser, type Invite } from '@/services/admin'
+import { inviteInstructor, listInvites, listUsers, resendInvite, revokeInvite, setUserActive, setUserRole, type AdminUser, type Invite } from '@/services/admin'
 import { formatDate } from '@/utils/format'
 import { email as emailRule, required } from '@/utils/validators'
 
@@ -152,6 +152,7 @@ function InvitesTab() {
   const { toast } = useToast()
   const [formError, setFormError] = useState<string | null>(null)
   const [revoking, setRevoking] = useState<Invite | null>(null)
+  const [resending, setResending] = useState<string | null>(null)
   const { data, loading, error, reload } = useAsyncData(listInvites, [])
   const form = useFormState({ email: '' }, { email: [required('Enter the instructor email'), emailRule()] })
 
@@ -159,7 +160,7 @@ function InvitesTab() {
     setFormError(null)
     try {
       await inviteInstructor(v.email)
-      toast({ title: 'Invitation created', description: 'They become an instructor when they register and confirm this exact email.', tone: 'success' })
+      toast({ title: 'Invitation created', description: `An email with the registration link was sent to ${v.email}.`, tone: 'success' })
       form.reset()
       await reload()
     } catch (e) {
@@ -167,10 +168,23 @@ function InvitesTab() {
     }
   })
 
+  async function resend(inv: Invite) {
+    setResending(inv.id)
+    try {
+      await resendInvite(inv.id)
+      toast({ title: 'Invitation emailed again', description: `${inv.email} will get a new copy shortly.`, tone: 'success' })
+      await reload()
+    } catch (e) {
+      toast({ title: 'Could not send the email', description: e instanceof Error ? e.message : undefined, tone: 'error' })
+    } finally {
+      setResending(null)
+    }
+  }
+
   return (
     <div className="space-y-6">
       <Card>
-        <CardHeader title="Invite an instructor" description="The person registers on the sign-up page with this email and confirms it. Nobody can gain the instructor role any other way." />
+        <CardHeader title="Invite an instructor" description="The person registers on the sign-up page with this email and confirms it. We email them the registration link as soon as you create the invitation. Nobody can gain the instructor role any other way." />
         <CardBody>
           <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3 sm:flex-row sm:items-start">
             <FormField label="Instructor email" error={form.errors.email} className="flex-1" required>
@@ -193,7 +207,12 @@ function InvitesTab() {
             { key: 'email', header: 'Email', cell: (i) => <span className="font-medium text-fg">{i.email}</span> },
             { key: 'status', header: 'Status', cell: (i) => <Badge tone={inviteTone[i.status]} className="capitalize">{i.status}</Badge> },
             { key: 'exp', header: 'Expires', cell: (i) => (i.status === 'pending' ? formatDate(i.expiresAt) : '') },
-            { key: 'act', header: '', align: 'end', cell: (i) => (i.status === 'pending' ? <Button size="sm" variant="ghost" onClick={() => setRevoking(i)}>Revoke</Button> : null) },
+            { key: 'act', header: '', align: 'end', cell: (i) => (i.status === 'pending' ? (
+              <div className="flex justify-end gap-2">
+                <Button size="sm" variant="secondary" loading={resending === i.id} onClick={() => void resend(i)}>Resend email</Button>
+                <Button size="sm" variant="ghost" onClick={() => setRevoking(i)}>Revoke</Button>
+              </div>
+            ) : null) },
           ]}
         />
       </Card>

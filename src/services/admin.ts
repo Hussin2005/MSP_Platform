@@ -62,6 +62,11 @@ export async function inviteInstructor(email: string): Promise<void> {
   if (error) throw dbError(error)
 }
 
+export async function resendInvite(id: string): Promise<void> {
+  const { error } = await db().rpc('resend_instructor_invite', { _invite: id })
+  if (error) throw dbError(error)
+}
+
 export async function revokeInvite(id: string): Promise<void> {
   const { error } = await db().rpc('revoke_instructor_invite', { _invite: id })
   if (error) throw dbError(error)
