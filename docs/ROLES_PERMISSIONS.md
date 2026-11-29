@@ -8,6 +8,7 @@ Roles: `admin`, `instructor`, `student` (table `user_roles`). New sign-ups are s
 | See own applications | yes | applications of own track | all |
 | Decide applications, interview notes | no | yes | yes |
 | Enrol / drop students, assign instructors | no | no | yes |
+| Track description, requirements, image | read in the catalog | edit own track (title, category, status and staffing stay admin-only) | all |
 | Sessions, materials, assignments | read when enrolled (published only) | create/edit | all |
 | Submit assignments | when enrolled, before deadline | - | - |
 | Grade, feedback | read own | yes | yes |

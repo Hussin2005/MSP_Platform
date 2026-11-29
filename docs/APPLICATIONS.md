@@ -10,6 +10,7 @@ Students apply to a track; the track's instructors (or an admin) review, optiona
 - Students apply only to published tracks, with a complete profile, an active account and a required statement (max 1000 characters).
 - All writes go through SECURITY DEFINER functions: `apply_to_track`, `schedule_interview`, `decide_application`, `add_application_note`. The tables are read-only for app roles. `decide_application` locks the row (`FOR UPDATE`), so the first decision wins and any later one fails with "application already decided".
 - Instructors read and act only on applications of their own track (`can_manage_track`); admins on all. All instructors of a track see the same application and notes. Students see only their own applications, never the notes or history.
+- The reviewer view (`list_applications`) returns the applicant's phone and email, so the track's instructors can call them and agree an interview time. The Applications list shows the number as a call link, with a WhatsApp link when the number already carries a country code. Nothing is exposed to anyone else: a student never sees other applicants, and a number is only readable through this function for tracks the caller manages.
 - Track content stays closed until an `active` or `completed` `track_enrollments` row exists (existing RLS). A pending, interviewed or rejected application grants nothing.
 
 ## Notifications (in-app, guaranteed)

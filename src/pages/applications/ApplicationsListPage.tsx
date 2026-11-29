@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PageHeader } from '@/components/PageHeader'
+import { ContactPhone } from '@/components/ContactPhone'
 import { Badge, Card, DataTable, Select } from '@/components/ui'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import { listApplications, STATUS_LABEL, type ApplicationStatus } from '@/services/applications'
@@ -15,7 +16,7 @@ export function ApplicationsListPage({ basePath }: { basePath: '/instructor/appl
     <>
       <PageHeader
         title="Applications"
-        description="Review applications, interview applicants and decide."
+        description="Review applications, call the applicant to agree an interview time, then decide."
         actions={
           <Select
             aria-label="Filter by status"
@@ -36,6 +37,7 @@ export function ApplicationsListPage({ basePath }: { basePath: '/instructor/appl
           emptyDescription="Applications to your tracks appear here."
           columns={[
             { key: 'stu', header: 'Student', cell: (r) => <Link className="font-medium text-brand hover:underline" to={`${basePath}/${r.id}`}>{r.studentName}</Link> },
+            { key: 'phone', header: 'Phone', cell: (r) => <ContactPhone phone={r.studentPhone} /> },
             { key: 'trk', header: 'Track', cell: (r) => r.trackTitle },
             { key: 'status', header: 'Status', cell: (r) => <Badge tone={statusTone[r.status]}>{STATUS_LABEL[r.status]}</Badge> },
             { key: 'date', header: 'Applied', cell: (r) => formatDate(r.createdAt) },

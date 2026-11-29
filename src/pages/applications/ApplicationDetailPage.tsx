@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { ContactPhone } from '@/components/ContactPhone'
 import { PageHeader } from '@/components/PageHeader'
 import { Badge, Button, Card, CardBody, CardHeader, Dialog, EmptyState, FormField, Input, Skeleton, Textarea } from '@/components/ui'
 import { useToast } from '@/features/toast/ToastProvider'
@@ -65,11 +66,14 @@ export function ApplicationDetailPage({ backTo }: { backTo: string }) {
       <PageHeader title={a.studentName} description={`Application to ${a.trackTitle}`} actions={<Badge tone={statusTone[a.status as ApplicationStatus]}>{STATUS_LABEL[a.status]}</Badge>} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
-          <CardHeader title="Applicant" />
+          <CardHeader title="Applicant" description="Call or message the applicant to agree the interview time." />
           <CardBody>
             <dl className="grid grid-cols-2 gap-3">
               <Row label="Email" value={a.studentEmail} />
-              <Row label="Phone" value={a.studentPhone} />
+              <div>
+                <dt className="text-xs text-fg-muted">Phone</dt>
+                <dd className="text-sm text-fg"><ContactPhone phone={a.studentPhone} /></dd>
+              </div>
               <Row label="University" value={a.university} />
               <Row label="Department" value={a.department} />
             </dl>

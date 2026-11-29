@@ -84,6 +84,23 @@ export async function updateTrack(
   if (error) throw dbError(error)
 }
 
+/**
+ * Saves the catalog details of a track: description, requirements and image.
+ * Instructors may change only these three fields, and only for their own track (enforced in the database).
+ */
+export async function updateTrackDetails(
+  id: string,
+  details: { description: string; requirements: string; imagePath: string | null },
+): Promise<void> {
+  const { error } = await db().rpc('update_track_details', {
+    _track: id,
+    _description: details.description,
+    _requirements: details.requirements,
+    _image_path: details.imagePath,
+  })
+  if (error) throw dbError(error)
+}
+
 /** Uploads a track image to the public track-images bucket and returns its object path. */
 export async function uploadTrackImage(trackId: string, file: File): Promise<string> {
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-80)
