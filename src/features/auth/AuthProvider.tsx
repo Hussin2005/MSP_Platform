@@ -27,6 +27,7 @@ export function parseContext(raw: unknown): UserContext | null {
     profileCompleted: r.profile_completed === true,
     roles,
     role,
+    isOwner: r.is_owner === true,
   }
 }
 

@@ -8,6 +8,8 @@ export interface UserContext {
   profileCompleted: boolean
   roles: Role[]
   role: Role | null
+  /** Only the platform owner can permanently delete accounts. Comes from the database. */
+  isOwner: boolean
 }
 
 export type AuthStatus = 'loading' | 'signed-out' | 'signed-in'

@@ -43,6 +43,12 @@ export async function setUserActive(userId: string, active: boolean): Promise<vo
   if (error) throw dbError(error)
 }
 
+/** Permanently delete an account. Only the platform owner can call this; the database refuses anyone else. */
+export async function deleteUserAccount(userId: string): Promise<void> {
+  const { error } = await db().rpc('delete_user_account', { _user: userId })
+  if (error) throw dbError(error)
+}
+
 export interface Invite {
   id: string
   email: string

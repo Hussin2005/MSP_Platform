@@ -2,14 +2,14 @@ import { useState } from 'react'
 import { SearchIcon } from '@/components/icons'
 import { PageHeader } from '@/components/PageHeader'
 import {
-  Badge, Button, Card, CardBody, CardHeader, ConfirmDialog, DataTable, FormField, Input, Pagination, Select, Tabs, TableToolbar, type BadgeTone,
+  Badge, Button, Card, CardBody, CardHeader, ConfirmDialog, DataTable, DeleteAccountDialog, FormField, Input, Pagination, Select, Tabs, TableToolbar, type BadgeTone,
 } from '@/components/ui'
 import { useAuth } from '@/features/auth/AuthProvider'
 import type { Role } from '@/features/auth/types'
 import { useToast } from '@/features/toast/ToastProvider'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import { useFormState } from '@/hooks/useFormState'
-import { inviteInstructor, listInvites, listUsers, resendInvite, revokeInvite, setUserActive, setUserRole, type AdminUser, type Invite } from '@/services/admin'
+import { deleteUserAccount, inviteInstructor, listInvites, listUsers, resendInvite, revokeInvite, setUserActive, setUserRole, type AdminUser, type Invite } from '@/services/admin'
 import { formatDate } from '@/utils/format'
 import { email as emailRule, required } from '@/utils/validators'
 
@@ -29,6 +29,7 @@ function UsersTab() {
   const [page, setPage] = useState(1)
   const [toggle, setToggle] = useState<AdminUser | null>(null)
   const [roleChange, setRoleChange] = useState<{ user: AdminUser; role: Role } | null>(null)
+  const [deleting, setDeleting] = useState<AdminUser | null>(null)
   const [busy, setBusy] = useState(false)
   const { data, loading, error, reload } = useAsyncData(() => listUsers(query, page, PAGE_SIZE), [query, page])
 
@@ -44,6 +45,7 @@ function UsersTab() {
       setBusy(false)
       setToggle(null)
       setRoleChange(null)
+      setDeleting(null)
     }
   }
 
@@ -115,9 +117,16 @@ function UsersTab() {
                 u.id === context?.userId ? (
                   <span className="text-xs text-fg-subtle">You</span>
                 ) : (
-                  <Button size="sm" variant={u.isActive ? 'ghost' : 'secondary'} onClick={() => setToggle(u)}>
-                    {u.isActive ? 'Deactivate' : 'Activate'}
-                  </Button>
+                  <div className="flex justify-end gap-2">
+                    <Button size="sm" variant={u.isActive ? 'ghost' : 'secondary'} onClick={() => setToggle(u)}>
+                      {u.isActive ? 'Deactivate' : 'Activate'}
+                    </Button>
+                    {context?.isOwner && (
+                      <Button size="sm" variant="ghost" className="text-danger" onClick={() => setDeleting(u)}>
+                        Delete
+                      </Button>
+                    )}
+                  </div>
                 ),
             },
           ]}
@@ -134,6 +143,12 @@ function UsersTab() {
         loading={busy}
         onCancel={() => setToggle(null)}
         onConfirm={() => toggle && run(() => setUserActive(toggle.id, !toggle.isActive), toggle.isActive ? 'Account deactivated' : 'Account activated')}
+      />
+      <DeleteAccountDialog
+        email={deleting?.email ?? null}
+        loading={busy}
+        onCancel={() => setDeleting(null)}
+        onConfirm={() => deleting && run(() => deleteUserAccount(deleting.id), 'Account deleted')}
       />
       <ConfirmDialog
         open={roleChange !== null}

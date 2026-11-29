@@ -172,6 +172,11 @@ describe('session handling', () => {
     expect(parseContext({ user_id: 5 })).toBeNull()
     expect(parseContext({ user_id: 'x', roles: ['admin', 'root'], role: 'root', is_active: true })).toMatchObject({ roles: ['admin'], role: null })
   })
+
+  it('reads the platform-owner flag from the database context, defaulting to false', () => {
+    expect(parseContext({ user_id: 'x', roles: ['admin'], role: 'admin', is_active: true, is_owner: true })).toMatchObject({ isOwner: true })
+    expect(parseContext({ user_id: 'x', roles: ['admin'], role: 'admin', is_active: true })).toMatchObject({ isOwner: false })
+  })
 })
 
 describe('login', () => {

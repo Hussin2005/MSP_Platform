@@ -71,6 +71,16 @@ r = await rest('GET', 'audit_logs?select=*', S.access_token); ok('student cannot
 r = await rest('GET', 'profiles?select=id', A.access_token); ok('admin can read all profiles', Array.isArray(r.json) && r.json.length >= 5, JSON.stringify(r).slice(0, 100))
 r = await rpc('admin_list_users', A.access_token, { _limit: 50 }); ok('admin can list users with emails', Array.isArray(r.json) && r.json.some((u) => u.email === 'e2e-student@msp-e2e.test'), JSON.stringify(r).slice(0, 150))
 
+// ---- owner-only account deletion ----
+r = await rpc('delete_user_account', S.access_token, { _user: O.user.id }); ok('student cannot delete accounts', denied(r))
+r = await rpc('delete_user_account', I.access_token, { _user: O.user.id }); ok('instructor cannot delete accounts', denied(r))
+r = await rpc('delete_user_account', A.access_token, { _user: O.user.id }); ok('an admin who is not the platform owner cannot delete accounts', denied(r))
+r = await rest('GET', 'platform_owner?select=*', A.access_token); ok('platform_owner table is invisible even to admins', denied(r) || (Array.isArray(r.json) && r.json.length === 0), JSON.stringify(r).slice(0, 200))
+r = await rpc('my_context', A.access_token); ok('a non-owner admin context carries is_owner=false', r.json?.is_owner === false, JSON.stringify(r.json))
+r = await rpc('my_context', S.access_token); ok('a student context carries is_owner=false', r.json?.is_owner === false, JSON.stringify(r.json))
+r = await rpc('delete_user_account', null, { _user: O.user.id }); ok('anon cannot delete accounts', denied(r))
+r = await rest('GET', `profiles?id=eq.${O.user.id}&select=id`, A.access_token); ok('the refused deletions left the target account intact', Array.isArray(r.json) && r.json.length === 1, JSON.stringify(r))
+
 // ---- profile completion + track applications ----
 r = await rpc('apply_to_track', N.access_token, { _track: 'e2e10000-0000-0000-0000-000000000001', _statement: 'hi' })
 ok('student with incomplete profile cannot apply', denied(r), JSON.stringify(r))
