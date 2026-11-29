@@ -5,6 +5,7 @@ export type TrackStatus = 'draft' | 'published' | 'archived'
 export interface TrackStats {
   trackId: string
   title: string
+  category: string | null
   status: TrackStatus
   instructors: number
   students: number
@@ -24,6 +25,7 @@ export interface TrackDetails {
   description: string
   requirements: string
   imagePath: string | null
+  category: string | null
 }
 
 export interface TrackEnrollment {
@@ -40,6 +42,7 @@ export async function getTrackStats(): Promise<TrackStats[]> {
   return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
     trackId: r.track_id as string,
     title: r.title as string,
+    category: (r.category as string | null) ?? null,
     status: r.status as TrackStatus,
     instructors: Number(r.instructors),
     students: Number(r.students),
@@ -52,16 +55,21 @@ export async function getTrackStats(): Promise<TrackStats[]> {
 }
 
 export async function getTrackDetails(id: string): Promise<TrackDetails> {
-  const { data, error } = await db().from('tracks').select('description, requirements, image_path').eq('id', id).single()
+  const { data, error } = await db().from('tracks').select('description, requirements, image_path, category').eq('id', id).single()
   if (error) throw dbError(error)
-  return { description: data?.description ?? '', requirements: data?.requirements ?? '', imagePath: (data?.image_path as string | null) ?? null }
+  return {
+    description: data?.description ?? '',
+    requirements: data?.requirements ?? '',
+    imagePath: (data?.image_path as string | null) ?? null,
+    category: (data?.category as string | null) ?? null,
+  }
 }
 
 /** Creates a track and returns its id (so an image can be uploaded right after). */
-export async function createTrack(title: string, description: string, status: TrackStatus, requirements: string): Promise<string> {
+export async function createTrack(title: string, description: string, status: TrackStatus, requirements: string, category: string | null): Promise<string> {
   const { data, error } = await db()
     .from('tracks')
-    .insert({ title, description: description || null, requirements: requirements || null, status })
+    .insert({ title, description: description || null, requirements: requirements || null, status, category })
     .select('id')
     .single()
   if (error) throw dbError(error)
@@ -70,7 +78,7 @@ export async function createTrack(title: string, description: string, status: Tr
 
 export async function updateTrack(
   id: string,
-  patch: { title?: string; description?: string; status?: TrackStatus; requirements?: string; image_path?: string | null },
+  patch: { title?: string; description?: string; status?: TrackStatus; requirements?: string; image_path?: string | null; category?: string | null },
 ): Promise<void> {
   const { error } = await db().from('tracks').update(patch).eq('id', id)
   if (error) throw dbError(error)

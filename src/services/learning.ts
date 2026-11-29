@@ -11,6 +11,7 @@ export interface CatalogTrack {
   description: string
   requirements: string
   imagePath: string | null
+  category: string | null
   instructors: CatalogInstructor[]
 }
 
@@ -24,6 +25,7 @@ export async function getCatalog(): Promise<CatalogTrack[]> {
     description: (t.description as string) ?? '',
     requirements: (t.requirements as string) ?? '',
     imagePath: (t.image_path as string | null) ?? null,
+    category: (t.category as string | null) ?? null,
     instructors: ((t.instructors as CatalogInstructor[]) ?? []).map((i) => ({ id: i.id, name: i.name })),
   }))
 }

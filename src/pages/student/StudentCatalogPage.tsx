@@ -13,6 +13,30 @@ function instructorNames(t: CatalogTrack): string {
   return names.join(', ')
 }
 
+// Committees in the order they were announced; any other category sorts after them alphabetically.
+const CATEGORY_ORDER = ['OC', 'Creative', 'AC']
+
+function groupByCategory(tracks: CatalogTrack[]): { category: string | null; tracks: CatalogTrack[] }[] {
+  const groups = new Map<string | null, CatalogTrack[]>()
+  for (const t of tracks) {
+    const list = groups.get(t.category) ?? []
+    list.push(t)
+    groups.set(t.category, list)
+  }
+  const rank = (c: string | null): [number, string] => {
+    if (c === null) return [2, '']
+    const i = CATEGORY_ORDER.indexOf(c)
+    return i === -1 ? [1, c.toLowerCase()] : [0, String(i).padStart(4, '0')]
+  }
+  return [...groups.entries()]
+    .sort(([a], [b]) => {
+      const [ra, sa] = rank(a)
+      const [rb, sb] = rank(b)
+      return ra - rb || sa.localeCompare(sb)
+    })
+    .map(([category, list]) => ({ category, tracks: list }))
+}
+
 export function StudentCatalogPage() {
     const { toast } = useToast()
   const [target, setTarget] = useState<CatalogTrack | null>(null)
@@ -62,8 +86,12 @@ export function StudentCatalogPage() {
           <EmptyState icon={<BookIcon width={24} height={24} />} title="No tracks yet" description="Tracks will appear here once an administrator publishes them." />
         </Card>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
-          {data.catalog.map((t) => (
+        <div className="space-y-8">
+          {groupByCategory(data.catalog).map((g) => (
+            <section key={g.category ?? 'ungrouped'}>
+              {g.category !== null && <h2 className="mb-3 text-lg font-semibold text-fg">{g.category}</h2>}
+              <div className="grid gap-4 md:grid-cols-2">
+                {g.tracks.map((t) => (
             <Card key={t.id}>
               {t.imagePath && (
                 <img src={trackImageUrl(t.imagePath)} alt="" className="h-36 w-full rounded-t-lg object-cover" />
@@ -90,6 +118,9 @@ export function StudentCatalogPage() {
                 </div>
               </CardBody>
             </Card>
+                ))}
+              </div>
+            </section>
           ))}
         </div>
       )}

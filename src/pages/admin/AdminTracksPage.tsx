@@ -22,6 +22,7 @@ const statusOptions: { value: TrackStatus; label: string }[] = [
 interface Editing {
   id: string | null
   title: string
+  category: string
   description: string
   requirements: string
   status: TrackStatus
@@ -58,7 +59,7 @@ export function AdminTracksPage() {
     setFormError(null)
     try {
       const d = await getTrackDetails(t.trackId)
-      setEditing({ id: t.trackId, title: t.title, description: d.description, requirements: d.requirements, status: t.status, imagePath: d.imagePath, imageFile: null })
+      setEditing({ id: t.trackId, title: t.title, category: d.category ?? '', description: d.description, requirements: d.requirements, status: t.status, imagePath: d.imagePath, imageFile: null })
     } catch (e) {
       toast({ title: 'Could not load the track', description: e instanceof Error ? e.message : undefined, tone: 'error' })
     }
@@ -68,13 +69,15 @@ export function AdminTracksPage() {
     if (!editing) return
     const title = editing.title.trim()
     if (!title) return setFormError('Enter a track title')
+    if (editing.category.trim().length > 100) return setFormError('Keep the category under 100 characters.')
     if (editing.requirements.length > 2000) return setFormError('Keep the requirements under 2000 characters.')
     setFormError(null)
+    const category = editing.category.trim() || null
     const ok = await run(
       async () => {
         const trackId = editing.id
-          ? await updateTrack(editing.id, { title, description: editing.description.trim(), requirements: editing.requirements.trim(), status: editing.status }).then(() => editing.id!)
-          : await createTrack(title, editing.description.trim(), editing.status, editing.requirements.trim())
+          ? await updateTrack(editing.id, { title, category, description: editing.description.trim(), requirements: editing.requirements.trim(), status: editing.status }).then(() => editing.id!)
+          : await createTrack(title, editing.description.trim(), editing.status, editing.requirements.trim(), category)
         if (editing.imageFile) {
           const path = await uploadTrackImage(trackId, editing.imageFile)
           await updateTrack(trackId, { image_path: path })
@@ -90,7 +93,7 @@ export function AdminTracksPage() {
       <PageHeader
         title="Tracks"
         description="A track is the main learning unit: its own instructors, students, sessions, materials, assignments and attendance."
-        actions={<Button onClick={() => { setFormError(null); setEditing({ id: null, title: '', description: '', requirements: '', status: 'draft', imagePath: null, imageFile: null }) }}>New track</Button>}
+        actions={<Button onClick={() => { setFormError(null); setEditing({ id: null, title: '', category: '', description: '', requirements: '', status: 'draft', imagePath: null, imageFile: null }) }}>New track</Button>}
       />
       {stats.error && <p role="alert" className="mb-4 rounded-md bg-danger-soft px-3 py-2.5 text-sm text-danger">{stats.error}</p>}
       <Card>
@@ -103,6 +106,7 @@ export function AdminTracksPage() {
           emptyDescription="Create the first track."
           columns={[
             { key: 'title', header: 'Track', cell: (t) => <span className="font-medium text-fg">{t.title}</span> },
+            { key: 'cat', header: 'Category', cell: (t) => (t.category ? <Badge tone="brand">{t.category}</Badge> : <span className="text-fg-muted">-</span>) },
             { key: 'status', header: 'Status', cell: (t) => <Badge tone={statusTone[t.status]} className="capitalize">{t.status}</Badge> },
             { key: 'ins', header: 'Instructors', cell: (t) => t.instructors },
             { key: 'stu', header: 'Students', cell: (t) => t.students },
@@ -145,6 +149,9 @@ export function AdminTracksPage() {
           <div className="space-y-4">
             <FormField label="Title" required>
               <Input data-autofocus value={editing.title} maxLength={200} onChange={(e) => setEditing({ ...editing, title: e.target.value })} />
+            </FormField>
+            <FormField label="Category" hint="Groups the track under a section in the catalog and this list, e.g. OC, Creative, AC. Leave empty for no group.">
+              <Input value={editing.category} maxLength={100} placeholder="OC, Creative, AC..." onChange={(e) => setEditing({ ...editing, category: e.target.value })} />
             </FormField>
             <FormField label="Description">
               <Textarea rows={3} value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.target.value })} />
