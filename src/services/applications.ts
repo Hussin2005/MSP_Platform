@@ -193,3 +193,38 @@ export async function pendingApplicationCount(): Promise<number> {
   if (error) throw dbError(error)
   return count ?? 0
 }
+
+/** An application imported from the old Google Form whose owner has not signed up yet (reviewers only; checked in the database). */
+export interface LegacyApplication {
+  id: string
+  trackTitle: string
+  fullName: string
+  phone: string
+  university: string | null
+  academicYear: string | null
+  statement: string
+  experience: string | null
+  hasPriorActivity: boolean | null
+  priorActivityDetails: string | null
+  comments: string | null
+  submittedAt: string
+}
+
+export async function listLegacyApplications(): Promise<LegacyApplication[]> {
+  const { data, error } = await db().rpc('list_legacy_applications', {})
+  if (error) throw dbError(error)
+  return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
+    id: r.id as string,
+    trackTitle: r.track_title as string,
+    fullName: r.full_name as string,
+    phone: r.phone as string,
+    university: (r.university as string | null) ?? null,
+    academicYear: (r.academic_year as string | null) ?? null,
+    statement: r.statement as string,
+    experience: (r.experience as string | null) ?? null,
+    hasPriorActivity: (r.has_prior_activity as boolean | null) ?? null,
+    priorActivityDetails: (r.prior_activity_details as string | null) ?? null,
+    comments: (r.comments as string | null) ?? null,
+    submittedAt: r.submitted_at as string,
+  }))
+}
