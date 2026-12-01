@@ -78,7 +78,7 @@ function UsersTab() {
               setQuery(search.trim())
             }}
           >
-            <Input aria-label="Search users" placeholder="Search name or email" leadingIcon={<SearchIcon width={16} height={16} />} value={search} onChange={(e) => setSearch(e.target.value)} />
+            <Input aria-label="Search users" placeholder="Search name, username or email" leadingIcon={<SearchIcon width={16} height={16} />} value={search} onChange={(e) => setSearch(e.target.value)} />
             <Button type="submit" variant="secondary">Search</Button>
           </form>
           <div className="flex flex-wrap items-center gap-2">
