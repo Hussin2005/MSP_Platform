@@ -35,6 +35,22 @@ function authorized(req: Request): boolean {
   return HOOK_SECRET.length > 0 && hook === HOOK_SECRET;
 }
 
+function escapeHtml(t: string): string {
+  return t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+// Every notification is written as plain text. Build a matching HTML part so mail clients that
+// prefer HTML show a clean message: escaped text, links clickable, line breaks kept.
+function textToHtml(text: string): string {
+  const paragraphs = text.replace(/\r\n/g, "\n").trim().split(/\n{2,}/).map((para) =>
+    "<p style=\"margin:0 0 14px\">" +
+    escapeHtml(para).replace(/(https?:\/\/[^\s<]+)/g, (u) => `<a href="${u}">${u}</a>`).replace(/\n/g, "<br>") +
+    "</p>"
+  );
+  return "<!DOCTYPE html><html><body style=\"font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#1f2937\">" +
+    paragraphs.join("") + "</body></html>";
+}
+
 async function sendMail(to: string, subject: string, text: string): Promise<void> {
   const client = new SMTPClient({
     connection: {
@@ -45,7 +61,7 @@ async function sendMail(to: string, subject: string, text: string): Promise<void
     },
   });
   try {
-    await client.send({ from: `MSP Platform <${GMAIL_USER}>`, to, subject, content: text });
+    await client.send({ from: `MSP Platform <${GMAIL_USER}>`, to, subject, content: text, html: textToHtml(text) });
   } finally {
     try { await client.close(); } catch { /* already closed */ }
   }
