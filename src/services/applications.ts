@@ -18,6 +18,7 @@ export interface MyApplication {
   statement: string
   hasPriorActivity: boolean | null
   priorActivityDetails: string | null
+  experience: string | null
   comments: string | null
   interviewAt: string | null
   interviewLocation: string | null
@@ -40,6 +41,7 @@ export interface ReviewApplication {
   statement: string
   hasPriorActivity: boolean | null
   priorActivityDetails: string | null
+  experience: string | null
   comments: string | null
   academicYear: string | null
   status: ApplicationStatus
@@ -69,7 +71,7 @@ export interface ApplicationEvent {
 export async function getMyApplications(): Promise<MyApplication[]> {
   const { data, error } = await db()
     .from('track_applications')
-    .select('id, track_id, status, statement, has_prior_activity, prior_activity_details, comments, interview_at, interview_location, decision_note, decided_at, created_at, tracks(title)')
+    .select('id, track_id, status, statement, experience, has_prior_activity, prior_activity_details, comments, interview_at, interview_location, decision_note, decided_at, created_at, tracks(title)')
     .order('created_at', { ascending: false })
   if (error) throw dbError(error)
   return (data ?? []).map((r) => {
@@ -82,6 +84,7 @@ export async function getMyApplications(): Promise<MyApplication[]> {
       statement: r.statement,
       hasPriorActivity: r.has_prior_activity,
       priorActivityDetails: r.prior_activity_details,
+      experience: r.experience,
       comments: r.comments,
       interviewAt: r.interview_at,
       interviewLocation: r.interview_location,
@@ -94,6 +97,7 @@ export async function getMyApplications(): Promise<MyApplication[]> {
 
 export interface ApplicationAnswers {
   statement: string
+  experience: string
   hasPriorActivity: boolean
   priorActivityDetails: string
   comments: string
@@ -103,6 +107,7 @@ export async function applyToTrack(trackId: string, a: ApplicationAnswers): Prom
   const { error } = await db().rpc('apply_to_track', {
     _track: trackId,
     _statement: a.statement,
+    _experience: a.experience,
     _has_prior_activity: a.hasPriorActivity,
     _prior_activity_details: a.hasPriorActivity ? a.priorActivityDetails : 'N/A',
     _comments: a.comments || null,
@@ -124,6 +129,7 @@ function mapReview(r: Record<string, unknown>): ReviewApplication {
     statement: r.statement as string,
     hasPriorActivity: (r.has_prior_activity as boolean | null) ?? null,
     priorActivityDetails: (r.prior_activity_details as string | null) ?? null,
+    experience: (r.experience as string | null) ?? null,
     comments: (r.comments as string | null) ?? null,
     academicYear: (r.academic_year as string | null) ?? null,
     status: r.status as ApplicationStatus,

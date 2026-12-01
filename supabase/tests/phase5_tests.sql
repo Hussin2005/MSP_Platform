@@ -111,8 +111,8 @@ select tests.count_is('drop also notified the student', $q$select 1 from public.
 
 -- ---------- outbox: application received ----------
 select tests.as_user('c0000000-0000-0000-0000-000000000001');
-select tests.works('student applies to track X', $q$insert into tests.kv values ('app1', public.apply_to_track('e0000000-0000-0000-0000-000000000001','I love cloud', false))$q$);
-select tests.works('student applies to the instructor-less track', $q$insert into tests.kv values ('app2', public.apply_to_track('e0000000-0000-0000-0000-000000000002','me too', false))$q$);
+select tests.works('student applies to track X', $q$insert into tests.kv values ('app1', public.apply_to_track('e0000000-0000-0000-0000-000000000001','I love cloud','exp',false))$q$);
+select tests.works('student applies to the instructor-less track', $q$insert into tests.kv values ('app2', public.apply_to_track('e0000000-0000-0000-0000-000000000002','me too','exp',false))$q$);
 select tests.as_owner();
 select tests.count_is('both instructors of track X got a queued email', $q$select 1 from public.notification_outbox where application_id=tests.app('app1') and kind='application_received' and status='pending'$q$, 2);
 select tests.ok('instructor emails go to their addresses with a sign-in link', (select bool_and(to_email in ('inst1@t.test','inst2@t.test') and body like '%localhost:5173/instructor/applications/%') from public.notification_outbox where application_id=tests.app('app1')));

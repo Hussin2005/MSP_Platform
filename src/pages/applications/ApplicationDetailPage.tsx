@@ -80,8 +80,13 @@ export function ApplicationDetailPage({ backTo }: { backTo: string }) {
             </dl>
             <h3 className="mt-4 text-xs text-fg-muted">Statement</h3>
             <p className="mt-1 whitespace-pre-wrap text-sm text-fg">{a.statement}</p>
-            <h3 className="mt-5 text-sm font-semibold text-fg">Experience</h3>
-            <h3 className="mt-2 text-xs text-fg-muted">Joined a student activity before?</h3>
+            <h3 className="mt-4 text-xs text-fg-muted">Experience</h3>
+            {a.experience ? (
+              <p className="mt-1 whitespace-pre-wrap text-sm text-fg">{a.experience}</p>
+            ) : (
+              <p className="mt-1 text-sm text-fg-muted">Not collected (applied before this question was added)</p>
+            )}
+            <h3 className="mt-4 text-xs text-fg-muted">Joined a student activity before?</h3>
             {a.hasPriorActivity === null ? (
               <p className="mt-1 text-sm text-fg-muted">Not collected (applied before these questions were added)</p>
             ) : (

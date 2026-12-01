@@ -59,11 +59,12 @@ export function StudentCatalogPage() {
   const [details, setDetails] = useState<CatalogTrack | null>(null)
   const [busy, setBusy] = useState(false)
   const [statement, setStatement] = useState('')
+  const [experience, setExperience] = useState('')
   const [hasPrior, setHasPrior] = useState<'yes' | 'no' | ''>('')
   const [priorDetails, setPriorDetails] = useState('')
   const [comments, setComments] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
-  const [formErrorField, setFormErrorField] = useState<'statement' | 'experience' | 'details'>('statement')
+  const [formErrorField, setFormErrorField] = useState<'statement' | 'experience' | 'prior' | 'details'>('statement')
   const { data, loading, error, reload } = useAsyncData(async () => {
     const [catalog, applications, enrolled] = await Promise.all([getCatalog(), getMyApplications(), getMyEnrolledTrackIds()])
     // the newest application per track that is still open (pending or interview scheduled)
@@ -76,16 +77,20 @@ export function StudentCatalogPage() {
     const text = statement.trim()
     if (!text) { setFormErrorField('statement'); setFormError('Tell the instructors why you want to join this track.'); return }
     if (text.length > 1000) { setFormErrorField('statement'); setFormError('Keep it under 1000 characters.'); return }
-    if (!hasPrior) { setFormErrorField('experience'); setFormError('Tell us whether you have joined a student activity before.'); return }
+    const exp = experience.trim()
+    if (!exp) { setFormErrorField('experience'); setFormError('Tell us about your experience.'); return }
+    if (exp.length > 1000) { setFormErrorField('experience'); setFormError('Keep it under 1000 characters.'); return }
+    if (!hasPrior) { setFormErrorField('prior'); setFormError('Tell us whether you have joined a student activity before.'); return }
     const details = priorDetails.trim()
     if (hasPrior === 'yes' && !details) { setFormErrorField('details'); setFormError('Tell us a bit about your previous student activity.'); return }
     setFormError(null)
     setBusy(true)
     try {
-      await applyToTrack(target.id, { statement: text, hasPriorActivity: hasPrior === 'yes', priorActivityDetails: details, comments: comments.trim() })
+      await applyToTrack(target.id, { statement: text, experience: exp, hasPriorActivity: hasPrior === 'yes', priorActivityDetails: details, comments: comments.trim() })
       toast({ title: 'Application sent', description: `The instructors of ${target.title} will review it.`, tone: 'success' })
       setTarget(null)
       setStatement('')
+      setExperience('')
       setHasPrior('')
       setPriorDetails('')
       setComments('')
@@ -177,8 +182,10 @@ export function StudentCatalogPage() {
           <FormField label="Why do you want to join?" required error={formErrorField === 'statement' ? formError ?? undefined : undefined} hint={`${statement.trim().length}/1000`}>
             <Textarea value={statement} maxLength={1000} rows={5} onChange={(e) => setStatement(e.target.value)} data-autofocus />
           </FormField>
-          <h3 className="text-sm font-semibold text-fg">Experience <span className="text-danger" aria-hidden="true">*</span></h3>
-          <FormField label="Have you ever joined a Student Activity before?" required error={formErrorField === 'experience' ? formError ?? undefined : undefined}>
+          <FormField label="Experience" required error={formErrorField === 'experience' ? formError ?? undefined : undefined} hint={`${experience.trim().length}/1000`}>
+            <Textarea value={experience} maxLength={1000} rows={4} onChange={(e) => setExperience(e.target.value)} />
+          </FormField>
+          <FormField label="Have you ever joined a Student Activity before?" required error={formErrorField === 'prior' ? formError ?? undefined : undefined}>
             <Select
               value={hasPrior}
               placeholder="Choose"

@@ -29,7 +29,7 @@ for (const t of ['tracks', 'profiles', 'user_roles', 'notifications', 'point_tra
   const r = await anon.from(t).insert({}); if (!r.error) anonWrites.push(t)
 }
 check('anonymous visitor cannot insert into sensitive tables', anonWrites.length === 0, anonWrites.join(','))
-for (const [fn, args] of [['apply_to_track', { _track: T1, _statement: 'x', _has_prior_activity: false }], ['admin_overview', {}], ['catalog_tracks', {}], ['leaderboard', { _track: T1, _limit: 5, _offset: 0 }], ['my_context', {}], ['record_attendance', { _session: SES1, _records: [] }], ['award_points', { _student: ST1, _track: T1, _points: 5, _reason: 'x' }], ['set_user_role', { _user: ST1, _role: 'admin' }], ['bootstrap_first_admin', { _email: 'e2e-student@msp-e2e.test' }], ['admin_email_deliveries', { _status: null, _limit: 5, _offset: 0 }], ['claim_outbox_batch', { _limit: 5 }], ['resolve_outbox_email', { _id: T1, _ok: true, _error: null }]]) {
+for (const [fn, args] of [['apply_to_track', { _track: T1, _statement: 'x', _experience: 'e2e', _has_prior_activity: false }], ['admin_overview', {}], ['catalog_tracks', {}], ['leaderboard', { _track: T1, _limit: 5, _offset: 0 }], ['my_context', {}], ['record_attendance', { _session: SES1, _records: [] }], ['award_points', { _student: ST1, _track: T1, _points: 5, _reason: 'x' }], ['set_user_role', { _user: ST1, _role: 'admin' }], ['bootstrap_first_admin', { _email: 'e2e-student@msp-e2e.test' }], ['admin_email_deliveries', { _status: null, _limit: 5, _offset: 0 }], ['claim_outbox_batch', { _limit: 5 }], ['resolve_outbox_email', { _id: T1, _ok: true, _error: null }]]) {
   const r = await anon.rpc(fn, args); check(`anonymous cannot call ${fn}`, !!r.error, JSON.stringify(r.data))
 }
 const stor = await anon.storage.from('track-materials').list(T1)
@@ -44,7 +44,7 @@ const DR = draft.data?.id
 check('student cannot see a draft track in the table', rows(await s1.from('tracks').select('id').eq('id', DR)).length === 0)
 check('student cannot see a draft track in the catalog', !rows(await s1.rpc('catalog_tracks')).some((t) => t.id === DR))
 check('instructor not assigned cannot see a draft track', rows(await ins.from('tracks').select('id').eq('id', DR)).length === 0)
-check('student cannot apply to a draft track', !!(await s4.rpc('apply_to_track', { _track: DR, _statement: 'let me in', _has_prior_activity: false })).error)
+check('student cannot apply to a draft track', !!(await s4.rpc('apply_to_track', { _track: DR, _statement: 'let me in', _experience: 'e2e', _has_prior_activity: false })).error)
 check('admin sees the draft track', rows(await admin.from('tracks').select('id').eq('id', DR)).length === 1)
 
 // content of T1 for a student who is not enrolled (S4) and for an applicant who is pending
@@ -64,7 +64,7 @@ const isolation = async (c, who) => {
 }
 await isolation(s4, 'not enrolled')
 await s4.rpc('complete_profile', { _full_name: 'E2E New Student', _phone: '+20 100 000 0004', _university: 'E2E University', _department: 'CS', _academic_year: 'Year 2' })
-const app = await s4.rpc('apply_to_track', { _track: T1, _statement: 'I would like to join the web track.', _has_prior_activity: false })
+const app = await s4.rpc('apply_to_track', { _track: T1, _statement: 'I would like to join the web track.', _experience: 'e2e', _has_prior_activity: false })
 check('student applies to a published track', !app.error, app.error?.message)
 const APP = app.data
 await isolation(s4, 'pending applicant')
@@ -83,7 +83,7 @@ check('other-track instructor cannot schedule an interview', !!(await ins2.rpc('
 check('student cannot read notes of their own application', rows(await s4.from('application_notes').select('id').eq('application_id', APP)).length === 0)
 
 // ================= 3. Duplicates and conflicting decisions (concurrent) =================
-const dup = await Promise.all(Array.from({ length: 6 }, () => s4.rpc('apply_to_track', { _track: T1, _statement: 'again and again', _has_prior_activity: false })))
+const dup = await Promise.all(Array.from({ length: 6 }, () => s4.rpc('apply_to_track', { _track: T1, _statement: 'again and again', _experience: 'e2e', _has_prior_activity: false })))
 check('six parallel duplicate applications are all rejected', dup.every((r) => !!r.error), JSON.stringify(dup.map((r) => r.data)))
 check('still exactly one active application', rows(await admin.from('track_applications').select('id').eq('student_id', ST4).eq('track_id', T1).in('status', ['pending', 'interview_scheduled'])).length === 1)
 const dec = await Promise.all([ins.rpc('decide_application', { _application: APP, _accept: true, _note: 'welcome' }), ins.rpc('decide_application', { _application: APP, _accept: false, _note: 'no' }), admin.rpc('decide_application', { _application: APP, _accept: true }), ins.rpc('decide_application', { _application: APP, _accept: true })])
@@ -94,7 +94,7 @@ check('decision outcome is consistent with the enrollment', (final === 'accepted
 check('a decided application cannot be flipped later', !!(await ins.rpc('decide_application', { _application: APP, _accept: final !== 'accepted' })).error)
 const enr2 = await Promise.all(Array.from({ length: 4 }, () => admin.rpc('enroll_student', { _track: T1, _student: ST2 })))
 check('parallel admin enrolments never duplicate the enrolment row', rows(await admin.from('track_enrollments').select('id').eq('student_id', ST2).eq('track_id', T1)).length === 1, JSON.stringify(enr2.map((r) => r.error?.message)))
-check('enrolled student cannot apply to the same track again', !!(await s2.rpc('apply_to_track', { _track: T1, _statement: 'dup', _has_prior_activity: false })).error)
+check('enrolled student cannot apply to the same track again', !!(await s2.rpc('apply_to_track', { _track: T1, _statement: 'dup', _experience: 'e2e', _has_prior_activity: false })).error)
 if (final === 'accepted') {
   check('accepted student now sees the T1 sessions', rows(await s4.from('track_sessions').select('id').eq('track_id', T1)).length >= 1)
   check('accepted student still cannot see T2 sessions', rows(await s4.from('track_sessions').select('id').eq('track_id', T2)).length === 0)
@@ -241,7 +241,7 @@ const rf = await mk().auth.refreshSession({ refresh_token: rt }); check('refresh
 const afterOut = await fetch(`${url}/auth/v1/user`, { headers: { apikey: key, Authorization: `Bearer ${tok}` } }); check('the access token of a live session still works until it expires (expected, short-lived)', afterOut.status === 200 || afterOut.status >= 400)
 const dea = await admin.rpc('set_user_active', { _user: ST4, _active: false }); check('admin deactivates a user', !dea.error, dea.error?.message)
 check('deactivated user cannot sign in', !!(await mk().auth.signInWithPassword({ email: 'e2e-newstudent@msp-e2e.test', password: PW })).error)
-check('deactivated user cannot use an existing session on the API', !!(await s4.rpc('apply_to_track', { _track: T2, _statement: 'x', _has_prior_activity: false })).error || !!(await s4.from('notifications').insert({ user_id: ST4, type: 'x', title: 'x' })).error)
+check('deactivated user cannot use an existing session on the API', !!(await s4.rpc('apply_to_track', { _track: T2, _statement: 'x', _experience: 'e2e', _has_prior_activity: false })).error || !!(await s4.from('notifications').insert({ user_id: ST4, type: 'x', title: 'x' })).error)
 check('admin reactivates the user', !(await admin.rpc('set_user_active', { _user: ST4, _active: true })).error)
 check('admin cannot deactivate or demote the last admin by mistake', !!(await admin.rpc('revoke_role', { _user: ADM, _role: 'admin' })).error)
 const pw = await mk().auth.signUp({ email: 'x', password: '1' }); check('weak sign-ups are refused by the server', !!pw.error)

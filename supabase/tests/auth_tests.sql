@@ -110,16 +110,16 @@ select tests.count_is('another student cannot see stu2 profile', $q$select * fro
 
 -- enrollment: request never grants access
 select tests.fails('cannot request enrollment on behalf of someone else', $q$insert into public.track_applications(track_id, student_id, statement) values ('e0000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000002', 'x')$q$);
-select tests.fails('cannot request an unpublished track', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000003','my statement', false)$q$);
-select tests.fails('incomplete profile cannot request enrollment', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000001','my statement', false)$q$);
+select tests.fails('cannot request an unpublished track', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000003','my statement','exp',false)$q$);
+select tests.fails('incomplete profile cannot request enrollment', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000001','my statement','exp',false)$q$);
 select tests.works('stu3 completes profile', $q$select public.complete_profile('Stu Three','+20 122 222 2222','Ain Shams')$q$);
 select tests.fails('cannot insert an already approved request', $q$insert into public.track_applications(track_id, student_id, status, statement) values ('e0000000-0000-0000-0000-000000000002', auth.uid(), 'accepted', 'x')$q$);
-select tests.works('student requests enrollment in a published track', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000001','my statement', false)$q$);
-select tests.fails('duplicate pending request rejected', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000001','my statement', false)$q$);
+select tests.works('student requests enrollment in a published track', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000001','my statement','exp',false)$q$);
+select tests.fails('duplicate pending request rejected', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000001','my statement','exp',false)$q$);
 select tests.as_owner();
 update public.profiles set is_active = false where id = 'c0000000-0000-0000-0000-000000000002';
 select tests.as_user('c0000000-0000-0000-0000-000000000002');
-select tests.fails('deactivated student cannot request enrollment', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000001','my statement', false)$q$);
+select tests.fails('deactivated student cannot request enrollment', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000001','my statement','exp',false)$q$);
 select tests.as_owner();
 update public.profiles set is_active = true where id = 'c0000000-0000-0000-0000-000000000002';
 select tests.as_user('c0000000-0000-0000-0000-000000000003');

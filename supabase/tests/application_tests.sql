@@ -94,25 +94,25 @@ select tests.ok('no Courses concept reintroduced', to_regclass('public.courses')
 select tests.ok('one-active-application unique index exists', exists (select 1 from pg_indexes where indexname='track_applications_active_key'));
 select tests.as_anon();
 select tests.fails('anon cannot read applications', 'select * from public.track_applications');
-select tests.fails('anon cannot apply', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000001','hi', false)$q$);
+select tests.fails('anon cannot apply', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000001','hi','exp',false)$q$);
 select tests.as_owner();
 
 -- ---------- applying ----------
 select tests.as_user('c0000000-0000-0000-0000-000000000003');   -- profile NOT completed
-select tests.fails('incomplete profile cannot apply', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000001','I want to join', false)$q$);
+select tests.fails('incomplete profile cannot apply', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000001','I want to join','exp',false)$q$);
 select tests.as_owner();
 select tests.as_user('c0000000-0000-0000-0000-000000000001');
-select tests.fails('empty statement rejected', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000001','   ', false)$q$);
-select tests.fails('statement over 1000 chars rejected', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000001', repeat('x',1001), false)$q$);
-select tests.fails('experience answer is required', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000001','hi', null)$q$);
-select tests.fails('yes without details rejected', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000001','hi', true, '  ')$q$);
-select tests.fails('comments over 1000 chars rejected', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000001','hi', false, null, repeat('x',1001))$q$);
-select tests.fails('cannot apply to a draft track', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000003','hi', false)$q$);
-select tests.fails('cannot apply to a track that does not exist', $q$select public.apply_to_track('e0000000-0000-0000-0000-0000000000ff','hi', false)$q$);
+select tests.fails('empty statement rejected', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000001','   ','exp',false)$q$);
+select tests.fails('statement over 1000 chars rejected', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000001',repeat('x',1001),'exp',false)$q$);
+select tests.fails('experience answer is required', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000001','hi','exp',null)$q$);
+select tests.fails('yes without details rejected', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000001','hi','exp',true, '  ')$q$);
+select tests.fails('comments over 1000 chars rejected', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000001','hi','exp',false, null, repeat('x',1001))$q$);
+select tests.fails('cannot apply to a draft track', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000003','hi','exp',false)$q$);
+select tests.fails('cannot apply to a track that does not exist', $q$select public.apply_to_track('e0000000-0000-0000-0000-0000000000ff','hi','exp',false)$q$);
 select tests.fails('direct INSERT into track_applications is denied', $q$insert into public.track_applications(track_id,student_id,statement) values ('e0000000-0000-0000-0000-000000000001', auth.uid(), 'x')$q$);
-select tests.works('student applies to track X', $q$insert into tests.kv values ('app1', public.apply_to_track('e0000000-0000-0000-0000-000000000001','I love cloud', false))$q$);
-select tests.fails('duplicate active application rejected', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000001','again', false)$q$);
-select tests.works('student can apply to a second track independently', $q$insert into tests.kv values ('app1y', public.apply_to_track('e0000000-0000-0000-0000-000000000002','and also Y', false))$q$);
+select tests.works('student applies to track X', $q$insert into tests.kv values ('app1', public.apply_to_track('e0000000-0000-0000-0000-000000000001','I love cloud','exp',false))$q$);
+select tests.fails('duplicate active application rejected', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000001','again','exp',false)$q$);
+select tests.works('student can apply to a second track independently', $q$insert into tests.kv values ('app1y', public.apply_to_track('e0000000-0000-0000-0000-000000000002','and also Y','exp',false))$q$);
 select tests.count_is('student sees own 2 applications', 'select 1 from public.track_applications', 2);
 select tests.count_is('pending application gives NO access to track X sessions', 'select 1 from public.track_sessions', 0);
 select tests.fails('student cannot update own application status', $q$update public.track_applications set status='accepted' where student_id = auth.uid()$q$);
@@ -133,7 +133,7 @@ select tests.count_is('instructor 2 (same track) got one too', $q$select 1 from 
 select tests.count_is('instructor of track Y got only the Y application', $q$select 1 from public.notifications where user_id='b0000000-0000-0000-0000-000000000003'$q$, 1);
 select tests.count_is('admin not notified when the track has instructors', $q$select 1 from public.notifications where user_id='a0000000-0000-0000-0000-000000000001'$q$, 0);
 select tests.as_user('c0000000-0000-0000-0000-000000000002');
-select tests.works('student 2 applies to the track with no instructor', $q$insert into tests.kv values ('appw', public.apply_to_track('e0000000-0000-0000-0000-000000000004','join please', false))$q$);
+select tests.works('student 2 applies to the track with no instructor', $q$insert into tests.kv values ('appw', public.apply_to_track('e0000000-0000-0000-0000-000000000004','join please','exp',false))$q$);
 select tests.as_owner();
 select tests.count_is('admin notified when the track has no instructor', $q$select 1 from public.notifications where user_id='a0000000-0000-0000-0000-000000000001' and type='application_received'$q$, 1);
 select tests.count_is('notification links point to the application', $q$select 1 from public.notifications where user_id='b0000000-0000-0000-0000-000000000001' and link = '/instructor/applications/' || tests.app('app1')$q$, 1);
@@ -189,7 +189,7 @@ select tests.fails('decided application cannot be changed even by the owner', $q
 select tests.fails('decided application cannot be edited (statement)', $q$update public.track_applications set statement='changed' where id = tests.app('app1')$q$);
 select tests.as_user('c0000000-0000-0000-0000-000000000001');
 select tests.count_is('student immediately sees the accepted track session', 'select 1 from public.track_sessions', 1);
-select tests.fails('accepted student cannot apply again', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000001','again', false)$q$);
+select tests.fails('accepted student cannot apply again', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000001','again','exp',false)$q$);
 select tests.count_is('student still has no access to track Y content (pending there)', $q$select 1 from public.track_sessions where track_id='e0000000-0000-0000-0000-000000000002'$q$, 0);
 select tests.as_owner();
 select tests.ok('history has 4 events (applied, interview, reschedule, accepted)', (select count(*) = 4 from public.application_events where application_id = tests.app('app1')));
@@ -204,8 +204,8 @@ select tests.count_is('rejection creates no enrollment', $q$select 1 from public
 select tests.as_user('c0000000-0000-0000-0000-000000000001');
 select tests.count_is('rejected student gets no access to Y', $q$select 1 from public.track_sessions where track_id='e0000000-0000-0000-0000-000000000002'$q$, 0);
 select tests.ok('student sees the rejection note', (select decision_note = 'Not this time' and status = 'rejected' from public.track_applications where id = tests.app('app1y')));
-select tests.works('rejected student can apply again (new application)', $q$insert into tests.kv values ('app1y2', public.apply_to_track('e0000000-0000-0000-0000-000000000002','second try', false))$q$);
-select tests.fails('and not twice', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000002','third', false)$q$);
+select tests.works('rejected student can apply again (new application)', $q$insert into tests.kv values ('app1y2', public.apply_to_track('e0000000-0000-0000-0000-000000000002','second try','exp',false))$q$);
+select tests.fails('and not twice', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000002','third','exp',false)$q$);
 select tests.as_owner();
 select tests.count_is('old rejected application kept as history', $q$select 1 from public.track_applications where student_id='c0000000-0000-0000-0000-000000000001' and track_id='e0000000-0000-0000-0000-000000000002'$q$, 2);
 
@@ -218,7 +218,7 @@ select tests.ok('admin acceptance created the enrollment', exists (select 1 from
 
 -- ---------- create or activate: a dropped enrollment is re-activated, never duplicated ----------
 select tests.as_user('c0000000-0000-0000-0000-000000000004');
-select tests.works('student with a dropped enrollment applies', $q$insert into tests.kv values ('app4', public.apply_to_track('e0000000-0000-0000-0000-000000000001','back again', false))$q$);
+select tests.works('student with a dropped enrollment applies', $q$insert into tests.kv values ('app4', public.apply_to_track('e0000000-0000-0000-0000-000000000001','back again','exp',false))$q$);
 select tests.as_owner();
 select tests.as_user('b0000000-0000-0000-0000-000000000001');
 select tests.works('instructor accepts', $q$select public.decide_application(tests.app('app4'), true)$q$);
