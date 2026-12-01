@@ -63,6 +63,7 @@ export function StudentCatalogPage() {
   const [priorDetails, setPriorDetails] = useState('')
   const [comments, setComments] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
+  const [formErrorField, setFormErrorField] = useState<'statement' | 'experience' | 'details'>('statement')
   const { data, loading, error, reload } = useAsyncData(async () => {
     const [catalog, applications, enrolled] = await Promise.all([getCatalog(), getMyApplications(), getMyEnrolledTrackIds()])
     // the newest application per track that is still open (pending or interview scheduled)
@@ -73,11 +74,11 @@ export function StudentCatalogPage() {
   async function submit() {
     if (!target) return
     const text = statement.trim()
-    if (!text) return setFormError('Tell the instructors why you want to join this track.')
-    if (text.length > 1000) return setFormError('Keep it under 1000 characters.')
-    if (!hasPrior) return setFormError('Tell us whether you have joined a student activity before.')
+    if (!text) { setFormErrorField('statement'); setFormError('Tell the instructors why you want to join this track.'); return }
+    if (text.length > 1000) { setFormErrorField('statement'); setFormError('Keep it under 1000 characters.'); return }
+    if (!hasPrior) { setFormErrorField('experience'); setFormError('Tell us whether you have joined a student activity before.'); return }
     const details = priorDetails.trim()
-    if (hasPrior === 'yes' && !details) return setFormError('Tell us a bit about your previous student activity.')
+    if (hasPrior === 'yes' && !details) { setFormErrorField('details'); setFormError('Tell us a bit about your previous student activity.'); return }
     setFormError(null)
     setBusy(true)
     try {
@@ -90,6 +91,7 @@ export function StudentCatalogPage() {
       setComments('')
       await reload()
     } catch (e) {
+      setFormErrorField('statement')
       setFormError(e instanceof Error ? e.message : 'Could not send the application')
     } finally {
       setBusy(false)
@@ -172,11 +174,11 @@ export function StudentCatalogPage() {
         }
       >
         <div className="space-y-4">
-          <FormField label="Why do you want to join?" required error={formError ?? undefined} hint={`${statement.trim().length}/1000`}>
+          <FormField label="Why do you want to join?" required error={formErrorField === 'statement' ? formError ?? undefined : undefined} hint={`${statement.trim().length}/1000`}>
             <Textarea value={statement} maxLength={1000} rows={5} onChange={(e) => setStatement(e.target.value)} data-autofocus />
           </FormField>
-          <h3 className="text-sm font-semibold text-fg">Experience</h3>
-          <FormField label="Have you ever joined a Student Activity before?" required>
+          <h3 className="text-sm font-semibold text-fg">Experience <span className="text-danger" aria-hidden="true">*</span></h3>
+          <FormField label="Have you ever joined a Student Activity before?" required error={formErrorField === 'experience' ? formError ?? undefined : undefined}>
             <Select
               value={hasPrior}
               placeholder="Choose"
@@ -185,7 +187,7 @@ export function StudentCatalogPage() {
             />
           </FormField>
           {hasPrior === 'yes' && (
-            <FormField label="If yes, please tell us a bit about it" required hint={`${priorDetails.trim().length}/1000`}>
+            <FormField label="If yes, please tell us a bit about it" required error={formErrorField === 'details' ? formError ?? undefined : undefined} hint={`${priorDetails.trim().length}/1000`}>
               <Textarea value={priorDetails} maxLength={1000} rows={3} onChange={(e) => setPriorDetails(e.target.value)} />
             </FormField>
           )}
