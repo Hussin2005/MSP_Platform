@@ -57,7 +57,7 @@ export function TrackAnalyticsPage() {
       {d && (
         <div className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <StatCard label="Applicants" value={d.applicants.total} hint={`${d.applicants.pending + d.applicants.interview_scheduled} open`} testId="ta-applicants" />
+            <StatCard label="Applicants" value={d.applicants.total} hint={`${d.applicants.pending + d.applicants.interview_scheduled + d.applicants.waiting} open`} testId="ta-applicants" />
             <StatCard label="Accepted students" value={d.enrollments.accepted_students} hint="Active or completed" testId="ta-accepted" />
             <StatCard label="Active students" value={d.enrollments.active} testId="ta-active" />
             <StatCard label="Sessions" value={d.sessions.count} hint={`${d.sessions.held} already held`} testId="ta-sessions" />
@@ -69,7 +69,7 @@ export function TrackAnalyticsPage() {
           <div className="grid gap-4 lg:grid-cols-2">
             <SectionCard title="Applications" description="Status of every application to this track.">
               <BarList caption="Applications by status" items={[
-                { label: 'Pending', value: d.applicants.pending, tone: 'bg-warning' }, { label: 'Interview', value: d.applicants.interview_scheduled },
+                { label: 'Pending', value: d.applicants.pending, tone: 'bg-warning' }, { label: 'Interview', value: d.applicants.interview_scheduled }, { label: 'Waiting', value: d.applicants.waiting },
                 { label: 'Accepted', value: d.applicants.accepted, tone: 'bg-success' }, { label: 'Rejected', value: d.applicants.rejected, tone: 'bg-danger' }]} />
             </SectionCard>
             <SectionCard title="Applications, last 30 days">

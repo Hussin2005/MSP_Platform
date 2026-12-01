@@ -4,7 +4,7 @@ import { useAsyncData } from '@/hooks/useAsyncData'
 import { formatDate } from '@/utils/format'
 import { getMyApplications, STATUS_LABEL, type ApplicationStatus } from '@/services/applications'
 
-export const statusTone: Record<ApplicationStatus, BadgeTone> = { pending: 'warning', interview_scheduled: 'brand', accepted: 'success', rejected: 'danger' }
+export const statusTone: Record<ApplicationStatus, BadgeTone> = { pending: 'warning', interview_scheduled: 'brand', waiting: 'neutral', accepted: 'success', rejected: 'danger' }
 
 export function StudentApplicationsPage() {
   const { data, loading, error } = useAsyncData(getMyApplications, [])

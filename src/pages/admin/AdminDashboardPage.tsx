@@ -44,7 +44,7 @@ export function AdminDashboardPage() {
         <StatCard label="Active tracks" value={d?.active_tracks} to="/admin/tracks" hint={d ? `${d.total_tracks} in total` : undefined} testId="ov-active-tracks" />
         <StatCard label="Active enrollments" value={d?.active_enrollments} hint={d ? `${d.enrolled_students} students` : undefined} testId="ov-enrollments" />
         <StatCard label="Applications" value={d?.applications.total} to="/admin/applications" testId="ov-applications" />
-        <StatCard label="Pending applications" value={d ? d.applications.pending + d.applications.interview_scheduled : undefined} hint="Pending or interview scheduled" to="/admin/applications" testId="ov-pending" />
+        <StatCard label="Pending applications" value={d ? d.applications.pending + d.applications.interview_scheduled + d.applications.waiting : undefined} hint="Pending, interview or waiting scheduled" to="/admin/applications" testId="ov-pending" />
         <StatCard label="Accepted" value={d?.applications.accepted} testId="ov-accepted" />
         <StatCard label="Rejected" value={d?.applications.rejected} testId="ov-rejected" />
         <StatCard label="Attendance rate" value={d ? pct(d.attendance.rate) : undefined} hint={d ? `${d.attendance.marked} marked` : undefined} testId="ov-attendance" />

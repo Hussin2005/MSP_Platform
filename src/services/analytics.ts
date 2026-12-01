@@ -1,7 +1,7 @@
 import { toCsv } from '@/utils/csv'
 import { db, dbError } from './db'
 
-export interface AppCounts { total: number; pending: number; interview_scheduled: number; accepted: number; rejected: number }
+export interface AppCounts { total: number; pending: number; interview_scheduled: number; waiting: number; accepted: number; rejected: number }
 export interface AttendanceCounts { marked: number; present: number; late: number; absent: number; excused: number; rate: number | null }
 
 export interface AdminOverview {

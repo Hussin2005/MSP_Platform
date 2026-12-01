@@ -87,7 +87,7 @@ insert into public.track_enrollments(track_id,student_id,status) values ('e00000
 
 -- ---------- schema ----------
 select tests.ok('RLS enabled on every public table', (select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r' and not c.relrowsecurity) = 0);
-select tests.ok('application_status has exactly the 4 statuses', (select array_agg(e.enumlabel::text order by e.enumsortorder) from pg_enum e join pg_type t on t.oid=e.enumtypid where t.typname='application_status') = array['pending','interview_scheduled','accepted','rejected']);
+select tests.ok('application_status has exactly the 5 statuses', (select array_agg(e.enumlabel::text order by e.enumsortorder) from pg_enum e join pg_type t on t.oid=e.enumtypid where t.typname='application_status') = array['pending','interview_scheduled','waiting','accepted','rejected']);
 select tests.ok('old enrollment_requests table and request_status type are gone', to_regclass('public.enrollment_requests') is null and not exists (select 1 from pg_type where typname='request_status' and typnamespace='public'::regnamespace));
 select tests.ok('old decide_enrollment_request / cancel_enrollment_request are gone', not exists (select 1 from pg_proc where proname in ('decide_enrollment_request','cancel_enrollment_request')));
 select tests.ok('no Courses concept reintroduced', to_regclass('public.courses') is null);

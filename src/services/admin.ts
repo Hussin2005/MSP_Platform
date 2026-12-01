@@ -150,7 +150,7 @@ export async function adminStats(): Promise<{ users: number; pendingInvites: num
   const [users, invites, requests] = await Promise.all([
     c.rpc('admin_list_users', { _limit: 1, _offset: 0 }),
     c.from('instructor_invites').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
-    c.from('track_applications').select('id', { count: 'exact', head: true }).in('status', ['pending', 'interview_scheduled']),
+    c.from('track_applications').select('id', { count: 'exact', head: true }).in('status', ['pending', 'interview_scheduled', 'waiting']),
   ])
   if (users.error) throw dbError(users.error)
   if (invites.error) throw dbError(invites.error)

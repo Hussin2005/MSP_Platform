@@ -6,7 +6,7 @@ import { Badge, Button, Card, CardBody, CardHeader, Dialog, EmptyState, FormFiel
 import { useToast } from '@/features/toast/ToastProvider'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import {
-  addNote, decideApplication, getApplication, listEvents, listNotes, scheduleInterview, STATUS_LABEL, type ApplicationStatus,
+  addNote, decideApplication, setApplicationWaiting, getApplication, listEvents, listNotes, scheduleInterview, STATUS_LABEL, type ApplicationStatus,
 } from '@/services/applications'
 import { statusTone } from '../student/StudentApplicationsPage'
 
@@ -49,7 +49,7 @@ export function ApplicationDetailPage({ backTo }: { backTo: string }) {
   }
 
   const a = app.data
-  const open = a !== null && (a.status === 'pending' || a.status === 'interview_scheduled')
+  const open = a !== null && (a.status === 'pending' || a.status === 'interview_scheduled' || a.status === 'waiting')
 
   if (app.loading && !a) return <Skeleton className="h-48 w-full" />
   if (app.error) return <p role="alert" className="rounded-md bg-danger-soft px-3 py-2.5 text-sm text-danger">{app.error}</p>
@@ -118,9 +118,11 @@ export function ApplicationDetailPage({ backTo }: { backTo: string }) {
                 <Button variant="secondary" disabled={busy || !when} onClick={() => void run(() => scheduleInterview(a.id, new Date(when), where), 'Interview scheduled')}>
                   {a.status === 'interview_scheduled' ? 'Reschedule interview' : 'Schedule interview'}
                 </Button>
-                <div className="flex gap-2 border-t border-border pt-4">
+                {a.status === 'waiting' && <p className="text-sm text-fg-muted">Waiting: no decision yet. The student has not been told. Accept, reject or schedule an interview when you are ready.</p>}
+                <div className="flex flex-wrap gap-2 border-t border-border pt-4">
                   <Button disabled={busy} onClick={() => { setDecisionNote(''); setDecision({ accept: true }) }}>Accept</Button>
                   <Button variant="danger" disabled={busy} onClick={() => { setDecisionNote(''); setDecision({ accept: false }) }}>Reject</Button>
+                  {a.status !== 'waiting' && <Button variant="secondary" disabled={busy} onClick={() => void run(() => setApplicationWaiting(a.id, ''), 'Moved to waiting')}>Mark as waiting</Button>}
                 </div>
               </div>
             )}

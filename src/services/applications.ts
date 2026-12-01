@@ -1,10 +1,11 @@
 import { db, dbError } from './db'
 
-export type ApplicationStatus = 'pending' | 'interview_scheduled' | 'accepted' | 'rejected'
+export type ApplicationStatus = 'pending' | 'interview_scheduled' | 'waiting' | 'accepted' | 'rejected'
 
 export const STATUS_LABEL: Record<ApplicationStatus, string> = {
   pending: 'Pending',
   interview_scheduled: 'Interview scheduled',
+  waiting: 'Waiting',
   accepted: 'Accepted',
   rejected: 'Rejected',
 }
@@ -182,8 +183,13 @@ export async function decideApplication(applicationId: string, accept: boolean, 
   if (error) throw dbError(error)
 }
 
+export async function setApplicationWaiting(applicationId: string, note: string): Promise<void> {
+  const { error } = await db().rpc('set_application_waiting', { _application: applicationId, _note: note || null })
+  if (error) throw dbError(error)
+}
+
 export async function pendingApplicationCount(): Promise<number> {
-  const { count, error } = await db().from('track_applications').select('id', { count: 'exact', head: true }).in('status', ['pending', 'interview_scheduled'])
+  const { count, error } = await db().from('track_applications').select('id', { count: 'exact', head: true }).in('status', ['pending', 'interview_scheduled', 'waiting'])
   if (error) throw dbError(error)
   return count ?? 0
 }

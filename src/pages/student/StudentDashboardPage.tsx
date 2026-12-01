@@ -10,7 +10,7 @@ export function StudentDashboardPage() {
   const { context } = useAuth()
   const { data, loading, error } = useAsyncData(async () => {
     const [applications, enrolled] = await Promise.all([getMyApplications(), getMyEnrolledTrackIds()])
-    return { pending: applications.filter((a) => a.status === 'pending' || a.status === 'interview_scheduled').length, enrolled: enrolled.length }
+    return { pending: applications.filter((a) => a.status === 'pending' || a.status === 'interview_scheduled' || a.status === 'waiting').length, enrolled: enrolled.length }
   }, [])
   return (
     <>

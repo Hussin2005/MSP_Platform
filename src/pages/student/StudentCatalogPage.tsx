@@ -67,8 +67,8 @@ export function StudentCatalogPage() {
   const [formErrorField, setFormErrorField] = useState<'statement' | 'experience' | 'prior' | 'details'>('statement')
   const { data, loading, error, reload } = useAsyncData(async () => {
     const [catalog, applications, enrolled] = await Promise.all([getCatalog(), getMyApplications(), getMyEnrolledTrackIds()])
-    // the newest application per track that is still open (pending or interview scheduled)
-    const open = new Map(applications.filter((a) => a.status === 'pending' || a.status === 'interview_scheduled').map((a) => [a.trackId, a.status]))
+    // the newest application per track that is still open (pending, interview scheduled or waiting)
+    const open = new Map(applications.filter((a) => a.status === 'pending' || a.status === 'interview_scheduled' || a.status === 'waiting').map((a) => [a.trackId, a.status]))
     return { catalog, open, enrolled: new Set(enrolled) }
   }, [])
 
