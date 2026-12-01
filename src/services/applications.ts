@@ -16,6 +16,9 @@ export interface MyApplication {
   trackTitle: string
   status: ApplicationStatus
   statement: string
+  hasPriorActivity: boolean | null
+  priorActivityDetails: string | null
+  comments: string | null
   interviewAt: string | null
   interviewLocation: string | null
   decisionNote: string | null
@@ -35,6 +38,9 @@ export interface ReviewApplication {
   university: string | null
   department: string | null
   statement: string
+  hasPriorActivity: boolean | null
+  priorActivityDetails: string | null
+  comments: string | null
   status: ApplicationStatus
   interviewAt: string | null
   interviewLocation: string | null
@@ -62,7 +68,7 @@ export interface ApplicationEvent {
 export async function getMyApplications(): Promise<MyApplication[]> {
   const { data, error } = await db()
     .from('track_applications')
-    .select('id, track_id, status, statement, interview_at, interview_location, decision_note, decided_at, created_at, tracks(title)')
+    .select('id, track_id, status, statement, has_prior_activity, prior_activity_details, comments, interview_at, interview_location, decision_note, decided_at, created_at, tracks(title)')
     .order('created_at', { ascending: false })
   if (error) throw dbError(error)
   return (data ?? []).map((r) => {
@@ -73,6 +79,9 @@ export async function getMyApplications(): Promise<MyApplication[]> {
       trackTitle: (Array.isArray(t) ? t[0]?.title : t?.title) ?? 'Track',
       status: r.status as ApplicationStatus,
       statement: r.statement,
+      hasPriorActivity: r.has_prior_activity,
+      priorActivityDetails: r.prior_activity_details,
+      comments: r.comments,
       interviewAt: r.interview_at,
       interviewLocation: r.interview_location,
       decisionNote: r.decision_note,
@@ -82,8 +91,21 @@ export async function getMyApplications(): Promise<MyApplication[]> {
   })
 }
 
-export async function applyToTrack(trackId: string, statement: string): Promise<void> {
-  const { error } = await db().rpc('apply_to_track', { _track: trackId, _statement: statement })
+export interface ApplicationAnswers {
+  statement: string
+  hasPriorActivity: boolean
+  priorActivityDetails: string
+  comments: string
+}
+
+export async function applyToTrack(trackId: string, a: ApplicationAnswers): Promise<void> {
+  const { error } = await db().rpc('apply_to_track', {
+    _track: trackId,
+    _statement: a.statement,
+    _has_prior_activity: a.hasPriorActivity,
+    _prior_activity_details: a.hasPriorActivity ? a.priorActivityDetails : 'N/A',
+    _comments: a.comments || null,
+  })
   if (error) throw dbError(error)
 }
 
@@ -99,6 +121,9 @@ function mapReview(r: Record<string, unknown>): ReviewApplication {
     university: (r.university as string | null) ?? null,
     department: (r.department as string | null) ?? null,
     statement: r.statement as string,
+    hasPriorActivity: (r.has_prior_activity as boolean | null) ?? null,
+    priorActivityDetails: (r.prior_activity_details as string | null) ?? null,
+    comments: (r.comments as string | null) ?? null,
     status: r.status as ApplicationStatus,
     interviewAt: (r.interview_at as string | null) ?? null,
     interviewLocation: (r.interview_location as string | null) ?? null,

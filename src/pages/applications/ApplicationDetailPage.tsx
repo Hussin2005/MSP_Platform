@@ -79,6 +79,18 @@ export function ApplicationDetailPage({ backTo }: { backTo: string }) {
             </dl>
             <h3 className="mt-4 text-xs text-fg-muted">Statement</h3>
             <p className="mt-1 whitespace-pre-wrap text-sm text-fg">{a.statement}</p>
+            <h3 className="mt-4 text-xs text-fg-muted">Joined a student activity before?</h3>
+            {a.hasPriorActivity === null ? (
+              <p className="mt-1 text-sm text-fg-muted">Not collected (applied before these questions were added)</p>
+            ) : (
+              <>
+                <p className="mt-1 text-sm text-fg">{a.hasPriorActivity ? 'Yes' : 'No'}</p>
+                <h3 className="mt-4 text-xs text-fg-muted">About it</h3>
+                <p className="mt-1 whitespace-pre-wrap text-sm text-fg">{a.priorActivityDetails || 'N/A'}</p>
+                <h3 className="mt-4 text-xs text-fg-muted">Comments / questions</h3>
+                <p className="mt-1 whitespace-pre-wrap text-sm text-fg">{a.comments || 'None'}</p>
+              </>
+            )}
           </CardBody>
         </Card>
         <Card>

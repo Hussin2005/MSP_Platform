@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { BookIcon, UserIcon } from '@/components/icons'
 import { PageHeader } from '@/components/PageHeader'
-import { Badge, Button, Card, CardBody, CardHeader, Dialog, EmptyState, FormField, Skeleton, Tabs, Textarea } from '@/components/ui'
+import { Badge, Button, Card, CardBody, CardHeader, Dialog, EmptyState, FormField, Select, Skeleton, Tabs, Textarea } from '@/components/ui'
 import { useToast } from '@/features/toast/ToastProvider'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import { applyToTrack, getMyApplications, STATUS_LABEL } from '@/services/applications'
@@ -59,6 +59,9 @@ export function StudentCatalogPage() {
   const [details, setDetails] = useState<CatalogTrack | null>(null)
   const [busy, setBusy] = useState(false)
   const [statement, setStatement] = useState('')
+  const [hasPrior, setHasPrior] = useState<'yes' | 'no' | ''>('')
+  const [priorDetails, setPriorDetails] = useState('')
+  const [comments, setComments] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
   const { data, loading, error, reload } = useAsyncData(async () => {
     const [catalog, applications, enrolled] = await Promise.all([getCatalog(), getMyApplications(), getMyEnrolledTrackIds()])
@@ -72,13 +75,19 @@ export function StudentCatalogPage() {
     const text = statement.trim()
     if (!text) return setFormError('Tell the instructors why you want to join this track.')
     if (text.length > 1000) return setFormError('Keep it under 1000 characters.')
+    if (!hasPrior) return setFormError('Tell us whether you have joined a student activity before.')
+    const details = priorDetails.trim()
+    if (hasPrior === 'yes' && !details) return setFormError('Tell us a bit about your previous student activity.')
     setFormError(null)
     setBusy(true)
     try {
-      await applyToTrack(target.id, text)
+      await applyToTrack(target.id, { statement: text, hasPriorActivity: hasPrior === 'yes', priorActivityDetails: details, comments: comments.trim() })
       toast({ title: 'Application sent', description: `The instructors of ${target.title} will review it.`, tone: 'success' })
       setTarget(null)
       setStatement('')
+      setHasPrior('')
+      setPriorDetails('')
+      setComments('')
       await reload()
     } catch (e) {
       setFormError(e instanceof Error ? e.message : 'Could not send the application')
@@ -162,9 +171,33 @@ export function StudentCatalogPage() {
           </>
         }
       >
-        <FormField label="Why do you want to join?" required error={formError ?? undefined} hint={`${statement.trim().length}/1000`}>
-          <Textarea value={statement} maxLength={1000} rows={5} onChange={(e) => setStatement(e.target.value)} data-autofocus />
-        </FormField>
+        <div className="space-y-4">
+          <FormField label="Why do you want to join?" required error={formError ?? undefined} hint={`${statement.trim().length}/1000`}>
+            <Textarea value={statement} maxLength={1000} rows={5} onChange={(e) => setStatement(e.target.value)} data-autofocus />
+          </FormField>
+          <h3 className="text-sm font-semibold text-fg">Experience</h3>
+          <FormField label="Have you ever joined a Student Activity before?" required>
+            <Select
+              value={hasPrior}
+              placeholder="Choose"
+              options={[{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }]}
+              onChange={(e) => setHasPrior(e.target.value as 'yes' | 'no')}
+            />
+          </FormField>
+          {hasPrior === 'yes' && (
+            <FormField label="If yes, please tell us a bit about it" required hint={`${priorDetails.trim().length}/1000`}>
+              <Textarea value={priorDetails} maxLength={1000} rows={3} onChange={(e) => setPriorDetails(e.target.value)} />
+            </FormField>
+          )}
+          {hasPrior === 'no' && (
+            <FormField label="If yes, please tell us a bit about it" hint="Your answer was No, so this is saved as N/A.">
+              <Textarea value="N/A" rows={1} disabled readOnly />
+            </FormField>
+          )}
+          <FormField label="Any Comments/Question?" hint={`${comments.trim().length}/1000`}>
+            <Textarea value={comments} maxLength={1000} rows={3} onChange={(e) => setComments(e.target.value)} />
+          </FormField>
+        </div>
       </Dialog>
     </>
   )

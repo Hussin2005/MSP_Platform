@@ -148,11 +148,11 @@ select tests.fails('cannot submit as another student', $q$insert into public.sub
 select tests.works('student can replace own ungraded submission', $q$select public.submit_assignment('20000000-0000-0000-0000-000000000001', 'edited')$q$);
 select tests.fails('student cannot edit a submission row directly', $q$update public.submissions set body='direct' where student_id=auth.uid()$q$);
 -- enrollment request rules
-select tests.fails('cannot request a draft track', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000003','my statement')$q$);
-select tests.fails('cannot request a track already enrolled in', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000001','my statement')$q$);
+select tests.fails('cannot request a draft track', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000003','my statement', false)$q$);
+select tests.fails('cannot request a track already enrolled in', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000001','my statement', false)$q$);
 select tests.fails('cannot create an already-approved request', $q$insert into public.track_applications(track_id, student_id, status, statement) values ('e0000000-0000-0000-0000-000000000002', auth.uid(), 'accepted', 'x')$q$);
-select tests.works('can request enrollment in a published track', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000002','my statement')$q$);
-select tests.fails('duplicate pending request rejected', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000002','my statement')$q$);
+select tests.works('can request enrollment in a published track', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000002','my statement', false)$q$);
+select tests.fails('duplicate pending request rejected', $q$select public.apply_to_track('e0000000-0000-0000-0000-000000000002','my statement', false)$q$);
 select tests.fails('student cannot approve own request', $q$select public.decide_application((select id from public.track_applications limit 1), true, null)$q$);
 select tests.as_owner();
 
@@ -329,7 +329,7 @@ select tests.count_is('student2 sees only the published materials of track A (un
 select tests.count_is('student2 does not see archived sessions', $q$select 1 from public.track_sessions where track_id='e0000000-0000-0000-0000-000000000001'$q$, 19);
 select tests.fails('student cannot see another track leaderboard', $q$select * from public.leaderboard('e0000000-0000-0000-0000-000000000002')$q$);
 select tests.fails('student cannot read statistics', $q$select * from public.get_track_stats()$q$);
-select tests.fails('student cannot request an archived track', $q$select public.apply_to_track('e0000000-0000-0000-0000-0000000000a1','my statement')$q$);
+select tests.fails('student cannot request an archived track', $q$select public.apply_to_track('e0000000-0000-0000-0000-0000000000a1','my statement', false)$q$);
 select tests.count_is('archived track is hidden from the catalog', $q$select 1 from public.tracks where id='e0000000-0000-0000-0000-0000000000a1'$q$, 0);
 select tests.as_owner();
 select tests.as_user('c0000000-0000-0000-0000-000000000003');
