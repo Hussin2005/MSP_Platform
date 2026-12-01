@@ -13,6 +13,12 @@ export function ApplicationsListPage({ basePath }: { basePath: '/instructor/appl
   const [status, setStatus] = useState<ApplicationStatus | ''>('')
   const { data, loading, error } = useAsyncData(() => listApplications(status || undefined), [status])
   const legacy = useAsyncData(() => listLegacyApplications(), [])
+  const [q, setQ] = useState('')
+  const needle = q.trim().toLowerCase()
+  const digits = needle.replace(/\D/g, '')
+  const legacyRows = (legacy.data ?? []).filter(
+    (l) => !needle || l.fullName.toLowerCase().includes(needle) || (digits.length > 0 && (l.phone ?? '').replace(/\D/g, '').includes(digits)),
+  )
   return (
     <>
       <PageHeader
@@ -50,9 +56,18 @@ export function ApplicationsListPage({ basePath }: { basePath: '/instructor/appl
           <div className="border-b border-border px-4 py-3">
             <h2 className="text-sm font-semibold text-fg">Imported applicants, not signed up yet ({legacy.data?.length})</h2>
             <p className="mt-1 text-xs text-fg-muted">They applied through the old Google Form. Their application moves into the list above as soon as they sign up with the same phone number.</p>
+            <input
+              type="search"
+              aria-label="Search imported applicants"
+              placeholder="Search by name or phone"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              className="mt-3 w-full max-w-sm rounded-md border border-border bg-surface px-3 py-2 text-sm text-fg"
+            />
           </div>
+          {legacyRows.length === 0 && <p className="px-4 py-6 text-sm text-fg-muted">No imported applicants match your search.</p>}
           <ul className="divide-y divide-border">
-            {(legacy.data ?? []).map((l) => (
+            {legacyRows.map((l) => (
               <li key={l.id} className="px-4 py-3">
                 <details>
                   <summary className="cursor-pointer text-sm text-fg">
