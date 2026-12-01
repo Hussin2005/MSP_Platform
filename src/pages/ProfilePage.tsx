@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { PageHeader } from '@/components/PageHeader'
-import { Badge, Button, Card, CardBody, CardHeader, FormField, Input, Skeleton } from '@/components/ui'
+import { Badge, Button, Card, CardBody, CardHeader, FormField, Input, Select, Skeleton } from '@/components/ui'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { roleHome } from '@/features/auth/types'
 import { useToast } from '@/features/toast/ToastProvider'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import { useFormState } from '@/hooks/useFormState'
-import { getMyProfile, saveProfile, type Profile } from '@/services/profile'
+import { ACADEMIC_YEARS, getMyProfile, saveProfile, type Profile } from '@/services/profile'
 import { maxLength, minLength, phone, required, username as usernameRule } from '@/utils/validators'
 
 function ProfileForm({ profile, onboarding }: { profile: Profile; onboarding: boolean }) {
@@ -18,13 +18,14 @@ function ProfileForm({ profile, onboarding }: { profile: Profile; onboarding: bo
   // Accounts from before usernames existed are sent here until they choose one.
   const needsUsername = !context?.username
   const form = useFormState(
-    { fullName: profile.fullName, username: profile.username, phone: profile.phone, university: profile.university, department: profile.department },
+    { fullName: profile.fullName, username: profile.username, phone: profile.phone, university: profile.university, department: profile.department, academicYear: profile.academicYear },
     {
       fullName: [required('Enter your full name'), minLength(2), maxLength(200)],
       username: [required('Choose a username'), usernameRule()],
       phone: [required('Enter your phone number'), phone()],
       university: [required('Enter your university'), maxLength(200)],
       department: [maxLength(200)],
+      academicYear: [required('Select your academic year')],
     },
   )
 
@@ -62,6 +63,13 @@ function ProfileForm({ profile, onboarding }: { profile: Profile; onboarding: bo
         </FormField>
         <FormField label="University" error={form.errors.university} required>
           <Input autoComplete="organization" {...form.field('university')} />
+        </FormField>
+        <FormField label="Academic year" error={form.errors.academicYear} required>
+          <Select
+            placeholder="Select your year"
+            options={ACADEMIC_YEARS.map((y) => ({ value: y, label: y }))}
+            {...form.field('academicYear')}
+          />
         </FormField>
         <FormField label="Department or major" error={form.errors.department}>
           <Input {...form.field('department')} />

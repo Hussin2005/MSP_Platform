@@ -93,7 +93,7 @@ check('notifications filter by category', !r.error && r.data.length === attBefor
 await admin.rpc('unassign_instructor', { _track: T2, _instructor: INS2 })
 r = await admin.rpc('assign_instructor', { _track: T1, _instructor: INS2 })
 check('second instructor assigned to the track', !r.error, r.error?.message)
-await s4.rpc('complete_profile', { _full_name: 'E2E New Student', _phone: '+20 100 000 0004', _university: 'E2E University', _department: 'CS' })
+await s4.rpc('complete_profile', { _full_name: 'E2E New Student', _phone: '+20 100 000 0004', _university: 'E2E University', _department: 'CS', _academic_year: 'Year 2' })
 r = await s4.rpc('apply_to_track', { _track: T1, _statement: 'Phase 9 email test' })
 check('student applies', !r.error && typeof r.data === 'string', r.error?.message)
 const APP = r.data

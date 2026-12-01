@@ -76,6 +76,7 @@ export function ApplicationDetailPage({ backTo }: { backTo: string }) {
               </div>
               <Row label="University" value={a.university} />
               <Row label="Department" value={a.department} />
+              <Row label="Academic year" value={a.academicYear ?? 'Not provided'} />
             </dl>
             <h3 className="mt-4 text-xs text-fg-muted">Statement</h3>
             <p className="mt-1 whitespace-pre-wrap text-sm text-fg">{a.statement}</p>

@@ -41,6 +41,7 @@ export interface ReviewApplication {
   hasPriorActivity: boolean | null
   priorActivityDetails: string | null
   comments: string | null
+  academicYear: string | null
   status: ApplicationStatus
   interviewAt: string | null
   interviewLocation: string | null
@@ -124,6 +125,7 @@ function mapReview(r: Record<string, unknown>): ReviewApplication {
     hasPriorActivity: (r.has_prior_activity as boolean | null) ?? null,
     priorActivityDetails: (r.prior_activity_details as string | null) ?? null,
     comments: (r.comments as string | null) ?? null,
+    academicYear: (r.academic_year as string | null) ?? null,
     status: r.status as ApplicationStatus,
     interviewAt: (r.interview_at as string | null) ?? null,
     interviewLocation: (r.interview_location as string | null) ?? null,

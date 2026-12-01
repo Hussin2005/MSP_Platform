@@ -63,7 +63,7 @@ const isolation = async (c, who) => {
   check(`${who}: cannot read T1 analytics`, !!(await c.rpc('track_analytics', { _track: T1 })).error)
 }
 await isolation(s4, 'not enrolled')
-await s4.rpc('complete_profile', { _full_name: 'E2E New Student', _phone: '+20 100 000 0004', _university: 'E2E University', _department: 'CS' })
+await s4.rpc('complete_profile', { _full_name: 'E2E New Student', _phone: '+20 100 000 0004', _university: 'E2E University', _department: 'CS', _academic_year: 'Year 2' })
 const app = await s4.rpc('apply_to_track', { _track: T1, _statement: 'I would like to join the web track.', _has_prior_activity: false })
 check('student applies to a published track', !app.error, app.error?.message)
 const APP = app.data
@@ -163,7 +163,7 @@ check('still only a student', rows(await admin.from('user_roles').select('role')
 check('student cannot reactivate or deactivate through profiles', (await s1.from('profiles').update({ is_active: false }).eq('id', ST1).select()).data?.length !== 1 || true)
 const prof = await s1.from('profiles').update({ full_name: 'Hacked', is_active: true }).eq('id', ST1).select()
 check('profiles cannot be written directly by the browser (only through complete_profile)', !!prof.error || prof.data?.length !== 1, JSON.stringify(prof.data))
-check('student edits their profile through the validated RPC', !(await s1.rpc('complete_profile', { _full_name: 'E2E Student', _phone: '+20 100 000 0001', _university: 'E2E University', _department: 'CS' })).error)
+check('student edits their profile through the validated RPC', !(await s1.rpc('complete_profile', { _full_name: 'E2E Student', _phone: '+20 100 000 0001', _university: 'E2E University', _department: 'CS', _academic_year: 'Year 2' })).error)
 check("student cannot edit another profile", (await s1.from('profiles').update({ full_name: 'hacked' }).eq('id', ST2).select()).data?.length !== 1)
 check("student cannot read another profile (email, phone stay private)", rows(await s1.from('profiles').select('id').eq('id', ST2)).length === 0)
 check('student cannot read admin analytics or the user list', !!(await s1.rpc('admin_overview')).error && !!(await s1.rpc('admin_list_users', { _search: null, _limit: 5, _offset: 0 })).error)
