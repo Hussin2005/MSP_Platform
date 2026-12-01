@@ -9,6 +9,12 @@ import { getNavGroups } from '@/features/navigation/navConfig'
 import { ThemeProvider } from '@/features/theme/ThemeProvider'
 import { ToastProvider } from '@/features/toast/ToastProvider'
 
+// The availability check goes through the app's own database client, not the injected auth fake.
+vi.mock('@/services/profile', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/services/profile')>()
+  return { ...actual, isUsernameAvailable: vi.fn(async (u: string) => u !== 'taken_name') }
+})
+
 type Listener = (event: string, session: unknown) => void
 
 /** A tiny in-memory stand-in for the Supabase client. Only what the auth layer calls. */
@@ -54,7 +60,7 @@ function fakeClient(opts: { session?: { user: { id: string; email: string } } | 
   return { client: client as unknown as SupabaseClient, raw: client, emit: (e: string, s: unknown) => listener(e, s), setSession: (s: typeof session) => (session = s) }
 }
 
-const ctx = (role: string, extra: Record<string, unknown> = {}) => ({ user_id: 'u1', full_name: 'Test User', is_active: true, profile_completed: true, roles: [role], role, ...extra })
+const ctx = (role: string, extra: Record<string, unknown> = {}) => ({ user_id: 'u1', full_name: 'Test User', username: 'test_user', is_active: true, profile_completed: true, roles: [role], role, ...extra })
 
 function renderAt(path: string, client: SupabaseClient) {
   const router = createMemoryRouter(routes, { initialEntries: [path] })
@@ -115,6 +121,15 @@ describe('protected routes', () => {
     const f = fakeClient({ session: signedIn, context: ctx('student', { profile_completed: false }) })
     const router = renderAt('/student/catalog', f.client)
     await waitFor(() => expect(router.state.location.pathname).toBe('/complete-profile'))
+  })
+
+  it('sends anyone without a username to their profile until they choose one', async () => {
+    const f = fakeClient({ session: signedIn, context: ctx('instructor', { username: null }) })
+    const router = renderAt('/instructor', f.client)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/profile'))
+    const g = fakeClient({ session: signedIn, context: ctx('student', { username: null, profile_completed: false }) })
+    const router2 = renderAt('/student/catalog', g.client)
+    await waitFor(() => expect(router2.state.location.pathname).toBe('/complete-profile'))
   })
 
   it('lets signed-in users skip the login page', async () => {
@@ -228,6 +243,19 @@ describe('registration', () => {
     expect(f.raw.auth.signUp).not.toHaveBeenCalled()
   })
 
+  it('refuses a username that is already taken and does not create the account', async () => {
+    const f = fakeClient()
+    renderAt('/register', f.client)
+    await userEvent.type(await screen.findByLabelText(/Full name/), 'Sara Ali')
+    await userEvent.type(screen.getByLabelText(/^Username/), 'taken_name')
+    await userEvent.type(screen.getByLabelText(/^Email/), 'sara@x.co')
+    await userEvent.type(screen.getByLabelText(/^Password/), 'Good-pass1')
+    await userEvent.type(screen.getByLabelText(/Confirm password/), 'Good-pass1')
+    await userEvent.click(screen.getByRole('button', { name: 'Create account' }))
+    expect(await screen.findByText(/username is already taken/i)).toBeInTheDocument()
+    expect(f.raw.auth.signUp).not.toHaveBeenCalled()
+  })
+
   it('says instructor registration when the invitation link is opened', async () => {
     const f = fakeClient()
     renderAt('/register?invite=instructor', f.client)
@@ -242,17 +270,19 @@ describe('registration', () => {
     expect(await screen.findByRole('heading', { name: 'Create your student account' })).toBeInTheDocument()
   })
 
-  it('sends only name, email and password (never a role) and asks to confirm the email', async () => {
+  it('sends only name, username, email and password (never a role) and asks to confirm the email', async () => {
     const f = fakeClient()
     renderAt('/register', f.client)
     await userEvent.type(await screen.findByLabelText(/Full name/), 'Sara Ali')
+    await userEvent.type(screen.getByLabelText(/^Username/), 'Sara_Ali')
     await userEvent.type(screen.getByLabelText(/^Email/), 'sara@x.co')
     await userEvent.type(screen.getByLabelText(/^Password/), 'Good-pass1')
     await userEvent.type(screen.getByLabelText(/Confirm password/), 'Good-pass1')
     await userEvent.click(screen.getByRole('button', { name: 'Create account' }))
     await screen.findByRole('heading', { name: 'Check your email' })
     const arg = (f.raw.auth.signUp.mock.calls as unknown as unknown[][])[0][0] as { options: { data: Record<string, unknown> } }
-    expect(Object.keys(arg.options.data)).toEqual(['full_name'])
+    expect(Object.keys(arg.options.data)).toEqual(['full_name', 'username'])
+    expect(arg.options.data.username).toBe('sara_ali')
   })
 })
 

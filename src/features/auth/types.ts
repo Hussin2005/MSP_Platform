@@ -4,6 +4,10 @@ export type Role = 'admin' | 'instructor' | 'student'
 export interface UserContext {
   userId: string
   fullName: string
+  /** Unique handle shown across the platform. Null until the user picks one (they are sent to their profile). */
+  username: string | null
+  /** What the UI shows for this person: the username, or the full name until a username is set. */
+  displayName: string
   isActive: boolean
   profileCompleted: boolean
   roles: Role[]
@@ -33,7 +37,7 @@ export interface AuthContextValue {
   notice: AuthNotice
   clearNotice: () => void
   signIn: (email: string, password: string) => Promise<AuthResult>
-  signUp: (input: { email: string; password: string; fullName: string }) => Promise<AuthResult>
+  signUp: (input: { email: string; password: string; fullName: string; username: string }) => Promise<AuthResult>
   signOut: () => Promise<void>
   requestPasswordReset: (email: string) => Promise<AuthResult>
   /** Send the confirmation link again. The answer never reveals whether the address has an account. */

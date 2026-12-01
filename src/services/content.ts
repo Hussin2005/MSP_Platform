@@ -41,14 +41,14 @@ const mapSession = (r: Row): Session => ({
 })
 
 const mapMaterial = (r: Row): Material => {
-  const p = r.uploader as { full_name: string | null } | { full_name: string | null }[] | null
+  const p = r.uploader as { username: string | null; full_name: string | null } | { username: string | null; full_name: string | null }[] | null
   const uploader = Array.isArray(p) ? p[0] : p
   return {
     id: r.id as string, trackId: r.track_id as string, sessionId: (r.session_id as string | null) ?? null,
     title: r.title as string, description: (r.description as string) ?? '', type: r.material_type as MaterialType,
     url: (r.url as string | null) ?? null, storagePath: (r.storage_path as string | null) ?? null,
     fileName: (r.file_name as string | null) ?? null, sizeBytes: (r.size_bytes as number | null) ?? null,
-    isPublished: r.is_published as boolean, createdAt: r.created_at as string, uploaderName: uploader?.full_name ?? null,
+    isPublished: r.is_published as boolean, createdAt: r.created_at as string, uploaderName: uploader?.username || uploader?.full_name || null,
   }
 }
 
@@ -97,7 +97,7 @@ export async function deleteSession(id: string, materials: 'refuse' | 'delete' |
 }
 
 // ---- materials ---------------------------------------------------------------------------------------------
-const MATERIAL_SELECT = '*, uploader:profiles!learning_materials_created_by_fkey(full_name)'
+const MATERIAL_SELECT = '*, uploader:profiles!learning_materials_created_by_fkey(username, full_name)'
 
 export async function listMaterials(trackId: string): Promise<Material[]> {
   const { data, error } = await db().from('learning_materials').select(MATERIAL_SELECT).eq('track_id', trackId).order('position').order('created_at')

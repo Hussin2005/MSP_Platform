@@ -163,17 +163,17 @@ export interface Submission {
 
 export async function listSubmissions(assignmentId: string): Promise<Submission[]> {
   const { data, error } = await db().from('submissions')
-    .select('*, student:profiles!submissions_student_id_fkey(full_name), submission_files(id, file_name, storage_path, size_bytes, version), grades(score), submission_feedback(id, body, created_at)')
+    .select('*, student:profiles!submissions_student_id_fkey(username, full_name), submission_files(id, file_name, storage_path, size_bytes, version), grades(score), submission_feedback(id, body, created_at)')
     .eq('assignment_id', assignmentId).order('submitted_at', { ascending: false })
   if (error) throw dbError(error)
   return (data ?? []).map((r: Row) => {
-    const st = r.student as { full_name: string } | { full_name: string }[] | null
+    const st = r.student as { username: string | null; full_name: string } | { username: string | null; full_name: string }[] | null
     const student = Array.isArray(st) ? st[0] : st
     const g = r.grades as { score: number } | { score: number }[] | null
     const grade = Array.isArray(g) ? g[0] : g
     const version = r.version as number
     return {
-      id: r.id as string, assignmentId: r.assignment_id as string, studentId: r.student_id as string, studentName: student?.full_name || 'Student',
+      id: r.id as string, assignmentId: r.assignment_id as string, studentId: r.student_id as string, studentName: student?.username || student?.full_name || 'Student',
       body: (r.body as string) ?? '', linkUrl: (r.link_url as string | null) ?? null, version, isLate: r.is_late as boolean,
       submittedAt: r.submitted_at as string, evaluationStatus: r.evaluation_status as EvaluationStatus, evaluatedAt: (r.evaluated_at as string | null) ?? null,
       score: grade ? Number(grade.score) : null,

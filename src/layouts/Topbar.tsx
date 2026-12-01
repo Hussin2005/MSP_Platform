@@ -17,7 +17,7 @@ interface TopbarProps {
 export function Topbar({ onOpenMobileNav, onToggleSidebar, sidebarCollapsed }: TopbarProps) {
   const navigate = useNavigate()
   const { context, email, signOut } = useAuth()
-  const name = context?.fullName || email || 'Account'
+  const name = context?.displayName || email || 'Account'
   const location = useLocation()
   const [unread, setUnread] = useState(0)
   const signedIn = !!context
@@ -68,7 +68,7 @@ export function Topbar({ onOpenMobileNav, onToggleSidebar, sidebarCollapsed }: T
           )}
           header={
             <div>
-              <p className="max-w-[14rem] truncate text-sm font-semibold text-fg">{context?.fullName || 'Your account'}</p>
+              <p className="max-w-[14rem] truncate text-sm font-semibold text-fg">{context?.displayName || 'Your account'}</p>
               <p className="max-w-[14rem] truncate text-xs text-fg-muted">{email}</p>
               {context?.role && <p className="mt-1 text-xs font-medium capitalize text-brand-soft-fg">{context.role}</p>}
             </div>

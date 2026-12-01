@@ -16,11 +16,17 @@ function FullPageSpinner() {
  * UX guard only. The database enforces every permission with RLS and secure functions; these
  * guards just send people to the right screen. A tampered frontend still cannot read or write data.
  */
+const USERNAME_EXEMPT = ['/profile', '/complete-profile']
+
 export function RequireAuth() {
   const { status, context } = useAuth()
   const location = useLocation()
   if (status === 'loading' || (status === 'signed-in' && !context)) return <FullPageSpinner />
   if (status === 'signed-out') return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  // Everyone needs a username. Accounts from before usernames existed are sent to their profile until they choose one.
+  if (context && !context.username && !USERNAME_EXEMPT.includes(location.pathname)) {
+    return <Navigate to={context.role === 'student' && !context.profileCompleted ? '/complete-profile' : '/profile'} replace />
+  }
   return <Outlet />
 }
 

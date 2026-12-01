@@ -5,7 +5,8 @@ import { Button, Card, CardBody, FormField, Input, PasswordInput } from '@/compo
 import { NotConfiguredBanner } from '@/features/auth/AuthNoticeBanner'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { useFormState } from '@/hooks/useFormState'
-import { email, matches, maxLength, minLength, required, strongPassword } from '@/utils/validators'
+import { isUsernameAvailable } from '@/services/profile'
+import { email, matches, maxLength, minLength, required, strongPassword, username as usernameRule } from '@/utils/validators'
 
 export function RegisterPage() {
   const { signUp } = useAuth()
@@ -17,9 +18,10 @@ export function RegisterPage() {
   const [formError, setFormError] = useState<string | null>(null)
   const [sentTo, setSentTo] = useState<string | null>(null)
   const form = useFormState(
-    { fullName: '', email: '', password: '', confirm: '' },
+    { fullName: '', username: '', email: '', password: '', confirm: '' },
     (v) => ({
       fullName: [required('Enter your full name'), minLength(2), maxLength(200)],
+      username: [required('Choose a username'), usernameRule()],
       email: [required('Enter your email'), email()],
       password: [required('Choose a password'), strongPassword()],
       confirm: [required('Repeat your password'), matches(v.password)],
@@ -28,7 +30,17 @@ export function RegisterPage() {
 
   const onSubmit = form.handleSubmit(async (v) => {
     setFormError(null)
-    const res = await signUp({ email: v.email, password: v.password, fullName: v.fullName })
+    const handle = v.username.trim().toLowerCase()
+    try {
+      if (!(await isUsernameAvailable(handle))) {
+        setFormError('That username is already taken. Choose another one.')
+        return
+      }
+    } catch {
+      setFormError('Could not check the username right now. Please try again.')
+      return
+    }
+    const res = await signUp({ email: v.email, password: v.password, fullName: v.fullName, username: handle })
     if (res.error) setFormError(res.error)
     else setSentTo(v.email.trim())
   })
@@ -83,6 +95,9 @@ export function RegisterPage() {
         <form onSubmit={onSubmit} noValidate className="space-y-4">
           <FormField label="Full name" error={form.errors.fullName} required>
             <Input autoComplete="name" leadingIcon={<UserIcon width={16} height={16} />} {...form.field('fullName')} />
+          </FormField>
+          <FormField label="Username" hint="Shown to everyone on the platform. 3 to 30 letters, numbers, dots or underscores. Must be unique." error={form.errors.username} required>
+            <Input autoComplete="username" autoCapitalize="none" spellCheck={false} {...form.field('username')} />
           </FormField>
           <FormField label="Email" error={form.errors.email} required>
             <Input type="email" autoComplete="email" inputMode="email" leadingIcon={<MailIcon width={16} height={16} />} {...form.field('email')} />

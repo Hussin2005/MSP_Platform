@@ -117,11 +117,12 @@ export function trackImageUrl(path: string | null): string {
 }
 
 export async function listTrackInstructors(trackId: string): Promise<TrackInstructor[]> {
-  const { data, error } = await db().from('track_instructors').select('instructor_id, profiles(full_name)').eq('track_id', trackId)
+  const { data, error } = await db().from('track_instructors').select('instructor_id, profiles(username, full_name)').eq('track_id', trackId)
   if (error) throw dbError(error)
   return (data ?? []).map((r) => {
-    const p = r.profiles as unknown as { full_name: string } | { full_name: string }[] | null
-    const name = Array.isArray(p) ? p[0]?.full_name : p?.full_name
+    const p = r.profiles as unknown as { username: string | null; full_name: string } | { username: string | null; full_name: string }[] | null
+    const pr = Array.isArray(p) ? p[0] : p
+    const name = pr?.username || pr?.full_name
     return { instructorId: r.instructor_id, name: name || 'Instructor' }
   })
 }
@@ -137,7 +138,7 @@ export async function listAssignableInstructors(): Promise<{ id: string; name: s
   const used = new Set((taken.data ?? []).map((r) => r.instructor_id))
   return ((users.data ?? []) as Record<string, unknown>[])
     .filter((u) => u.role === 'instructor' && u.is_active && !used.has(u.id as string))
-    .map((u) => ({ id: u.id as string, name: ((u.full_name as string) || (u.email as string)) }))
+    .map((u) => ({ id: u.id as string, name: ((u.username as string) || (u.full_name as string) || (u.email as string)) }))
 }
 
 export async function assignInstructor(trackId: string, instructorId: string): Promise<void> {
@@ -179,7 +180,7 @@ export async function listEnrollableStudents(trackId: string): Promise<{ id: str
   )
   return ((users.data ?? []) as Record<string, unknown>[])
     .filter((u) => u.role === 'student' && u.is_active && u.profile_completed && !taken.has(u.id as string))
-    .map((u) => ({ id: u.id as string, name: ((u.full_name as string) || (u.email as string)) }))
+    .map((u) => ({ id: u.id as string, name: ((u.username as string) || (u.full_name as string) || (u.email as string)) }))
 }
 
 export async function enrollStudent(trackId: string, studentId: string): Promise<void> {

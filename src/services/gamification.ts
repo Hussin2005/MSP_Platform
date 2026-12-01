@@ -178,7 +178,7 @@ export async function setPointRuleActive(id: string, active: boolean): Promise<v
   if (error) throw dbError(error)
 }
 
-const TX_SELECT = 'id, student_id, points, source_type, reason, track_id, created_at, student:profiles!point_transactions_student_id_fkey(full_name), track:tracks(title), rule:point_rules(name), awarded:profiles!point_transactions_awarded_by_fkey(full_name)'
+const TX_SELECT = 'id, student_id, points, source_type, reason, track_id, created_at, student:profiles!point_transactions_student_id_fkey(username, full_name), track:tracks(title), rule:point_rules(name), awarded:profiles!point_transactions_awarded_by_fkey(username, full_name)'
 
 export async function listPointTransactions(options: { trackId?: string | null; studentId?: string | null; limit?: number } = {}): Promise<PointTransaction[]> {
   let q = db().from('point_transactions').select(TX_SELECT).order('created_at', { ascending: false }).limit(options.limit ?? 50)
@@ -192,10 +192,10 @@ export async function listPointTransactions(options: { trackId?: string | null; 
     const rule = one(r.rule as Row | Row[] | null)
     const awarded = one(r.awarded as Row | Row[] | null)
     return {
-      id: r.id as string, studentId: r.student_id as string, studentName: student ? ((student.full_name as string) ?? null) : null,
+      id: r.id as string, studentId: r.student_id as string, studentName: student ? (((student.username as string) || (student.full_name as string)) ?? null) : null,
       points: n(r.points), sourceType: r.source_type as string, reason: s(r.reason), trackId: s(r.track_id),
       trackTitle: track ? ((track.title as string) ?? null) : null, ruleName: rule ? ((rule.name as string) ?? null) : null,
-      awardedByName: awarded ? ((awarded.full_name as string) ?? null) : null, createdAt: r.created_at as string,
+      awardedByName: awarded ? (((awarded.username as string) || (awarded.full_name as string)) ?? null) : null, createdAt: r.created_at as string,
     }
   })
 }
@@ -286,7 +286,7 @@ export async function revokeBadge(awardId: string, reason: string): Promise<void
   if (error) throw dbError(error)
 }
 
-const AWARD_SELECT = 'id, student_id, badge_id, awarded_at, note, student:profiles!student_badges_student_id_fkey(full_name), badge:badges(name, icon), awarded:profiles!student_badges_awarded_by_fkey(full_name)'
+const AWARD_SELECT = 'id, student_id, badge_id, awarded_at, note, student:profiles!student_badges_student_id_fkey(username, full_name), badge:badges(name, icon), awarded:profiles!student_badges_awarded_by_fkey(username, full_name)'
 
 export async function listBadgeAwards(options: { studentId?: string; badgeId?: string; limit?: number } = {}): Promise<BadgeAward[]> {
   let q = db().from('student_badges').select(AWARD_SELECT).order('awarded_at', { ascending: false }).limit(options.limit ?? 50)
@@ -299,9 +299,9 @@ export async function listBadgeAwards(options: { studentId?: string; badgeId?: s
     const badge = one(r.badge as Row | Row[] | null)
     const awarded = one(r.awarded as Row | Row[] | null)
     return {
-      id: r.id as string, studentId: r.student_id as string, studentName: student ? ((student.full_name as string) ?? null) : null,
+      id: r.id as string, studentId: r.student_id as string, studentName: student ? (((student.username as string) || (student.full_name as string)) ?? null) : null,
       badgeId: r.badge_id as string, badgeName: badge ? ((badge.name as string) ?? '') : '', icon: badge ? s(badge.icon) : null,
-      awardedAt: r.awarded_at as string, awardedByName: awarded ? ((awarded.full_name as string) ?? null) : null, note: s(r.note),
+      awardedAt: r.awarded_at as string, awardedByName: awarded ? (((awarded.username as string) || (awarded.full_name as string)) ?? null) : null, note: s(r.note),
     }
   })
 }
@@ -340,5 +340,5 @@ export async function searchStudents(search: string, limit = 20): Promise<{ id: 
   if (error) throw dbError(error)
   return ((data ?? []) as Row[])
     .filter((r) => r.role === 'student')
-    .map((r) => ({ id: r.id as string, name: (r.full_name as string) || (r.email as string) || 'Student', email: (r.email as string) ?? '' }))
+    .map((r) => ({ id: r.id as string, name: (r.username as string) || (r.full_name as string) || (r.email as string) || 'Student', email: (r.email as string) ?? '' }))
 }

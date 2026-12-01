@@ -15,7 +15,7 @@ export function StudentDashboardPage() {
   return (
     <>
       <PageHeader
-        title={`Welcome${context?.fullName ? `, ${context.fullName}` : ''}`}
+        title={`Welcome${context?.displayName ? `, ${context.displayName}` : ''}`}
         description="Student dashboard."
         actions={
           <Link to="/student/catalog">

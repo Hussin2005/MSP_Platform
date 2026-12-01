@@ -34,6 +34,11 @@ export const matches =
   (other: string, message = 'Passwords do not match'): Validator =>
   (v) => (v === other ? undefined : message)
 
+/** Lowercase letters, digits, "." and "_", 3 to 30 characters. Case is ignored (stored lowercase). */
+export const username =
+  (message = 'Use 3 to 30 letters, numbers, dots or underscores'): Validator =>
+  (v) => (/^[a-z0-9._]{3,30}$/.test(v.trim().toLowerCase()) ? undefined : message)
+
 export const phone =
   (message = 'Enter a valid phone number, e.g. +20 100 000 0000'): Validator =>
   (v) => (v === '' || /^[+0-9 ()-]{7,20}$/.test(v) ? undefined : message)

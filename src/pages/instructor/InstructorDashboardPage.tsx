@@ -13,7 +13,7 @@ export function InstructorDashboardPage() {
   const open = useAsyncData(pendingApplicationCount, [])
   return (
     <>
-      <PageHeader title={`Welcome${context?.fullName ? `, ${context.fullName}` : ''}`} description="Instructor dashboard." />
+      <PageHeader title={`Welcome${context?.displayName ? `, ${context.displayName}` : ''}`} description="Instructor dashboard." />
       <Card>
         <CardHeader title="Your track" description="The track an administrator assigned to you. An instructor teaches one track." />
         <CardBody>

@@ -9,11 +9,11 @@ vi.mock('@/features/auth/AuthProvider', () => ({ useAuth: () => ({ context: view
 vi.mock('@/features/toast/ToastProvider', () => ({ useToast: () => ({ toast: vi.fn() }) }))
 
 const ownerRow: AdminUser = {
-  id: 'owner-1', email: 'owner@msp.test', fullName: 'Platform Owner', role: 'admin', isActive: true, isOwner: true,
+  id: 'owner-1', email: 'owner@msp.test', fullName: 'Platform Owner', username: 'owner', role: 'admin', isActive: true, isOwner: true,
   emailConfirmed: true, profileCompleted: true, createdAt: '2026-11-01T00:00:00Z', lastSignInAt: '2026-11-28T00:00:00Z',
 }
 const studentRow: AdminUser = {
-  id: 'student-1', email: 'student@msp.test', fullName: 'A Student', role: 'student', isActive: true, isOwner: false,
+  id: 'student-1', email: 'student@msp.test', fullName: 'A Student', username: 'astudent', role: 'student', isActive: true, isOwner: false,
   emailConfirmed: true, profileCompleted: true, createdAt: '2026-11-02T00:00:00Z', lastSignInAt: null,
 }
 

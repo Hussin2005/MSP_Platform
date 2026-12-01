@@ -8,17 +8,20 @@ import { useToast } from '@/features/toast/ToastProvider'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import { useFormState } from '@/hooks/useFormState'
 import { getMyProfile, saveProfile, type Profile } from '@/services/profile'
-import { maxLength, minLength, phone, required } from '@/utils/validators'
+import { maxLength, minLength, phone, required, username as usernameRule } from '@/utils/validators'
 
 function ProfileForm({ profile, onboarding }: { profile: Profile; onboarding: boolean }) {
   const { refreshContext, context } = useAuth()
   const { toast } = useToast()
   const navigate = useNavigate()
   const [formError, setFormError] = useState<string | null>(null)
+  // Accounts from before usernames existed are sent here until they choose one.
+  const needsUsername = !context?.username
   const form = useFormState(
-    { fullName: profile.fullName, phone: profile.phone, university: profile.university, department: profile.department },
+    { fullName: profile.fullName, username: profile.username, phone: profile.phone, university: profile.university, department: profile.department },
     {
       fullName: [required('Enter your full name'), minLength(2), maxLength(200)],
+      username: [required('Choose a username'), usernameRule()],
       phone: [required('Enter your phone number'), phone()],
       university: [required('Enter your university'), maxLength(200)],
       department: [maxLength(200)],
@@ -28,10 +31,10 @@ function ProfileForm({ profile, onboarding }: { profile: Profile; onboarding: bo
   const onSubmit = form.handleSubmit(async (v) => {
     setFormError(null)
     try {
-      await saveProfile(v)
+      await saveProfile({ ...v, username: v.username.trim().toLowerCase() })
       await refreshContext()
       toast({ title: 'Profile saved', tone: 'success' })
-      if (onboarding && context?.role) navigate(roleHome[context.role], { replace: true })
+      if ((onboarding || needsUsername) && context?.role) navigate(roleHome[context.role], { replace: true })
     } catch (e) {
       setFormError(e instanceof Error ? e.message : 'Could not save your profile')
     }
@@ -44,7 +47,13 @@ function ProfileForm({ profile, onboarding }: { profile: Profile; onboarding: bo
           {formError}
         </p>
       )}
+      {needsUsername && !onboarding && (
+        <p role="status" className="rounded-md bg-warning-soft px-3 py-2.5 text-sm text-fg">Choose a username to continue. It is what other people see on the platform.</p>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
+        <FormField label="Username" hint="Unique. 3 to 30 letters, numbers, dots or underscores." error={form.errors.username} required>
+          <Input autoComplete="username" autoCapitalize="none" spellCheck={false} {...form.field('username')} />
+        </FormField>
         <FormField label="Full name" error={form.errors.fullName} required>
           <Input autoComplete="name" {...form.field('fullName')} />
         </FormField>

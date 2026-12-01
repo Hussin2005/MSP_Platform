@@ -23,6 +23,8 @@ export function parseContext(raw: unknown): UserContext | null {
   return {
     userId: r.user_id,
     fullName: typeof r.full_name === 'string' ? r.full_name : '',
+    username: typeof r.username === 'string' && r.username ? r.username : null,
+    displayName: (typeof r.username === 'string' && r.username) || (typeof r.full_name === 'string' ? r.full_name : ''),
     isActive: r.is_active === true,
     profileCompleted: r.profile_completed === true,
     roles,
@@ -141,13 +143,13 @@ export function AuthProvider({ children, client: injected }: AuthProviderProps) 
         setNotice(null)
         return {}
       },
-      async signUp({ email, password, fullName }): Promise<AuthResult> {
+      async signUp({ email, password, fullName, username }): Promise<AuthResult> {
         if (!client) return { error: 'The app is not connected to the backend yet.' }
-        // Only the display name is sent. Roles are assigned by the database (always "student").
+        // Only the names are sent. Roles are assigned by the database (always "student").
         const { data, error } = await client.auth.signUp({
           email: email.trim(),
           password,
-          options: { data: { full_name: fullName.trim() }, emailRedirectTo: `${window.location.origin}/login` },
+          options: { data: { full_name: fullName.trim(), username: username.trim().toLowerCase() }, emailRedirectTo: `${window.location.origin}/login` },
         })
         if (error) return { error: friendlyAuthError(error) }
         return { needsConfirmation: !data.session }

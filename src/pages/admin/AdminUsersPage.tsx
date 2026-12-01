@@ -129,8 +129,8 @@ function UsersTab() {
               header: 'User',
               cell: (u) => (
                 <div className="min-w-0">
-                  <p className="truncate font-medium text-fg">{u.fullName || 'No name'}</p>
-                  <p className="truncate text-xs text-fg-muted">{u.email}</p>
+                  <p className="truncate font-medium text-fg">{u.username ? `@${u.username}` : <span className="text-warning">No username yet</span>}</p>
+                  <p className="truncate text-xs text-fg-muted">{u.fullName || 'No name'} · {u.email}</p>
                 </div>
               ),
             },

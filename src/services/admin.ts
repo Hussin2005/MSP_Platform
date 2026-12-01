@@ -5,6 +5,7 @@ export interface AdminUser {
   id: string
   email: string
   fullName: string
+  username: string | null
   role: Role | null
   isActive: boolean
   /** The platform owner account. Comes from the database; nobody else can deactivate it or change its role. */
@@ -80,6 +81,7 @@ export async function listUsers(search: string, filters: UserFilters, page: numb
       id: r.id as string,
       email: r.email as string,
       fullName: (r.full_name as string) ?? '',
+      username: (r.username as string | null) ?? null,
       role: (r.role as Role | null) ?? null,
       isActive: r.is_active as boolean,
       isOwner: r.is_owner === true,
