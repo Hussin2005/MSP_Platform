@@ -42,6 +42,7 @@ import { AdminAttendancePage } from '@/pages/admin/AdminAttendancePage'
 import { AdminPointsPage } from '@/pages/admin/AdminPointsPage'
 import { AdminBadgesPage } from '@/pages/admin/AdminBadgesPage'
 import { AdminEmailsPage } from '@/pages/admin/AdminEmailsPage'
+import { AdminApplicationAnalyticsPage } from '@/pages/admin/AdminApplicationAnalyticsPage'
 import { InstructorAnalyticsPage } from '@/pages/instructor/InstructorAnalyticsPage'
 import { TrackAnalyticsPage } from '@/pages/analytics/TrackAnalyticsPage'
 import { ReportsPage } from '@/pages/ReportsPage'
@@ -102,6 +103,7 @@ export const routes: RouteObject[] = [
               { path: 'admin/points', element: <AdminPointsPage />, handle: { crumb: 'Points' } },
               { path: 'admin/badges', element: <AdminBadgesPage />, handle: { crumb: 'Badges' } },
               { path: 'admin/assignments/:assignmentId', element: <AssignmentSubmissionsPage backTo={(t) => `/admin/tracks/${t}/assignments`} />, handle: { crumb: 'Submissions' } },
+              { path: 'admin/applications/analytics', element: <AdminApplicationAnalyticsPage />, handle: { crumb: 'Application analytics' } },
               { path: 'admin/applications', element: <ApplicationsListPage basePath="/admin/applications" />, handle: { crumb: 'Applications' } },
               { path: 'admin/applications/:id', element: <ApplicationDetailPage backTo="/admin/applications" />, handle: { crumb: 'Application' } },
               { path: 'design-system', element: <DesignSystemPage />, handle: { crumb: 'Design system' } },

@@ -195,3 +195,50 @@ export async function retryEmail(id: string): Promise<void> {
   const { error } = await db().rpc('admin_retry_email', { _id: id })
   if (error) throw dbError(error)
 }
+
+export interface ApplicationBreakdownRow {
+  trackId: string
+  title: string
+  category: string | null
+  trackStatus: string
+  pending: number
+  interviewScheduled: number
+  waiting: number
+  accepted: number
+  rejected: number
+  total: number
+  importedUnclaimed: number
+}
+
+export async function getApplicationBreakdown(): Promise<ApplicationBreakdownRow[]> {
+  const { data, error } = await db().rpc('admin_application_breakdown')
+  if (error) throw dbError(error)
+  return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
+    trackId: r.track_id as string, title: r.title as string, category: (r.category as string | null) ?? null, trackStatus: r.track_status as string,
+    pending: Number(r.pending), interviewScheduled: Number(r.interview_scheduled), waiting: Number(r.waiting),
+    accepted: Number(r.accepted), rejected: Number(r.rejected), total: Number(r.total), importedUnclaimed: Number(r.imported_unclaimed),
+  }))
+}
+
+export interface BreakdownTotals { total: number; pending: number; interviewScheduled: number; waiting: number; accepted: number; rejected: number; importedUnclaimed: number }
+
+export const emptyTotals = (): BreakdownTotals => ({ total: 0, pending: 0, interviewScheduled: 0, waiting: 0, accepted: 0, rejected: 0, importedUnclaimed: 0 })
+
+export function sumBreakdown(rows: ApplicationBreakdownRow[]): BreakdownTotals {
+  return rows.reduce((a, r) => ({
+    total: a.total + r.total, pending: a.pending + r.pending, interviewScheduled: a.interviewScheduled + r.interviewScheduled, waiting: a.waiting + r.waiting,
+    accepted: a.accepted + r.accepted, rejected: a.rejected + r.rejected, importedUnclaimed: a.importedUnclaimed + r.importedUnclaimed,
+  }), emptyTotals())
+}
+
+/** Committee (category) groups in display order; tracks without a category go last as "No committee". */
+export function groupByCommittee(rows: ApplicationBreakdownRow[]): { committee: string; rows: ApplicationBreakdownRow[]; totals: BreakdownTotals }[] {
+  const map = new Map<string, ApplicationBreakdownRow[]>()
+  for (const r of rows) {
+    const k = r.category ?? 'No committee'
+    map.set(k, [...(map.get(k) ?? []), r])
+  }
+  return [...map.entries()]
+    .sort(([a], [b]) => (a === 'No committee' ? 1 : b === 'No committee' ? -1 : a.localeCompare(b)))
+    .map(([committee, rs]) => ({ committee, rows: rs, totals: sumBreakdown(rs) }))
+}

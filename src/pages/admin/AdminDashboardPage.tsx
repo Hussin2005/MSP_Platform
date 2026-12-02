@@ -72,7 +72,8 @@ export function AdminDashboardPage() {
       </div>
       <div className="mt-4 space-y-4">
         <SectionCard title="Tracks" description="Open a track for its own overview."
-          action={<Button size="sm" variant="secondary" disabled={!tracks.data?.length} onClick={() => downloadCsv('tracks-summary.csv', trackSummariesCsv(tracks.data ?? []))}>Export CSV</Button>}>
+          action={<>
+            <Link className="me-3 text-sm text-brand hover:underline" to="/admin/applications/analytics">Application analytics</Link><Button size="sm" variant="secondary" disabled={!tracks.data?.length} onClick={() => downloadCsv('tracks-summary.csv', trackSummariesCsv(tracks.data ?? []))}>Export CSV</Button></>}>
           <TrackSummaryTable rows={tracks.data ?? []} linkBase="/analytics/tracks" loading={tracks.loading && !tracks.data} />
         </SectionCard>
         <SectionCard title="Recent activity" description="Who changed what, newest first." action={<Link className="text-sm text-brand hover:underline" to="/reports">Reports</Link>}>
