@@ -1,7 +1,8 @@
 import { BookIcon } from '@/components/icons'
 import { PageHeader } from '@/components/PageHeader'
 import { Card, EmptyState, Skeleton } from '@/components/ui'
-import { TrackWorkspace } from '@/features/tracks/TrackWorkspace'
+import { TrackContentManager } from '@/features/content/TrackContentManager'
+import { TrackDetailsEditor } from '@/features/tracks/TrackDetailsEditor'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import { getMyTeachingTrack } from '@/services/learning'
 
@@ -21,7 +22,10 @@ export function InstructorTrackPage() {
   return (
     <>
       <PageHeader title={data.title} description="Manage your track details, sessions and learning materials." />
-      <TrackWorkspace trackId={data.id} trackTitle={data.title} />
+      <div className="space-y-4">
+        <TrackDetailsEditor trackId={data.id} />
+        <TrackContentManager trackId={data.id} trackTitle={data.title} />
+      </div>
     </>
   )
 }
