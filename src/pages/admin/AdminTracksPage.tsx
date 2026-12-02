@@ -105,7 +105,7 @@ export function AdminTracksPage() {
           emptyTitle="No tracks yet"
           emptyDescription="Create the first track."
           columns={[
-            { key: 'title', header: 'Track', cell: (t) => <span className="font-medium text-fg">{t.title}</span> },
+            { key: 'title', header: 'Track', cell: (t) => <Link to={`/admin/tracks/${t.trackId}`} className="font-medium text-fg hover:text-brand hover:underline">{t.title}</Link> },
             { key: 'cat', header: 'Category', cell: (t) => (t.category ? <Badge tone="brand">{t.category}</Badge> : <span className="text-fg-muted">-</span>) },
             { key: 'status', header: 'Status', cell: (t) => <Badge tone={statusTone[t.status]} className="capitalize">{t.status}</Badge> },
             { key: 'ins', header: 'Instructors', cell: (t) => t.instructors },
