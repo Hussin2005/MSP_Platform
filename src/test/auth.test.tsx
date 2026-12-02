@@ -286,6 +286,12 @@ describe('registration', () => {
   })
 })
 
+function stubConfirm(f: ReturnType<typeof fakeClient>, result: boolean) {
+  const rpc = f.raw.rpc as unknown as { getMockImplementation: () => (n: string, a?: unknown) => unknown; mockImplementation: (fn: (n: string, a?: unknown) => unknown) => void }
+  const base = rpc.getMockImplementation()
+  rpc.mockImplementation(async (name, args) => (name === 'confirm_invited_signup' ? { data: result, error: null } : base(name, args)))
+}
+
 describe('instructor invitation registration', () => {
   async function fill() {
     await userEvent.type(await screen.findByLabelText(/Full name/), 'Sara Ali')
@@ -298,8 +304,7 @@ describe('instructor invitation registration', () => {
 
   it('confirms the email with the invitation token and signs in, with no second confirmation step', async () => {
     const f = fakeClient()
-    const base = f.raw.rpc.getMockImplementation()!
-    f.raw.rpc.mockImplementation(async (name: string, args?: unknown) => (name === 'confirm_invited_signup' ? { data: true, error: null } : (base as (n: string, a?: unknown) => unknown)(name, args)))
+    stubConfirm(f, true)
     renderAt('/register?invite=instructor&token=' + 'a'.repeat(64), f.client)
     await fill()
     await waitFor(() => expect(f.raw.auth.signInWithPassword).toHaveBeenCalled())
@@ -309,8 +314,7 @@ describe('instructor invitation registration', () => {
 
   it('falls back to the normal confirmation email when the token is not accepted', async () => {
     const f = fakeClient()
-    const base = f.raw.rpc.getMockImplementation()!
-    f.raw.rpc.mockImplementation(async (name: string, args?: unknown) => (name === 'confirm_invited_signup' ? { data: false, error: null } : (base as (n: string, a?: unknown) => unknown)(name, args)))
+    stubConfirm(f, false)
     renderAt('/register?invite=instructor&token=' + 'b'.repeat(64), f.client)
     await fill()
     await screen.findByRole('heading', { name: 'Check your email' })
