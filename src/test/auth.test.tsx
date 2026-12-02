@@ -286,6 +286,45 @@ describe('registration', () => {
   })
 })
 
+describe('instructor invitation registration', () => {
+  async function fill() {
+    await userEvent.type(await screen.findByLabelText(/Full name/), 'Sara Ali')
+    await userEvent.type(screen.getByLabelText(/^Username/), 'Sara_Ali')
+    await userEvent.type(screen.getByLabelText(/^Email/), 'sara@x.co')
+    await userEvent.type(screen.getByLabelText(/^Password/), 'Correct-pass1')
+    await userEvent.type(screen.getByLabelText(/Confirm password/), 'Correct-pass1')
+    await userEvent.click(screen.getByRole('button', { name: 'Create account' }))
+  }
+
+  it('confirms the email with the invitation token and signs in, with no second confirmation step', async () => {
+    const f = fakeClient()
+    const base = f.raw.rpc.getMockImplementation()!
+    f.raw.rpc.mockImplementation(async (name: string, args?: unknown) => (name === 'confirm_invited_signup' ? { data: true, error: null } : (base as (n: string, a?: unknown) => unknown)(name, args)))
+    renderAt('/register?invite=instructor&token=' + 'a'.repeat(64), f.client)
+    await fill()
+    await waitFor(() => expect(f.raw.auth.signInWithPassword).toHaveBeenCalled())
+    expect(f.raw.rpc).toHaveBeenCalledWith('confirm_invited_signup', { _email: 'sara@x.co', _token: 'a'.repeat(64) })
+    expect(screen.queryByRole('heading', { name: 'Check your email' })).not.toBeInTheDocument()
+  })
+
+  it('falls back to the normal confirmation email when the token is not accepted', async () => {
+    const f = fakeClient()
+    const base = f.raw.rpc.getMockImplementation()!
+    f.raw.rpc.mockImplementation(async (name: string, args?: unknown) => (name === 'confirm_invited_signup' ? { data: false, error: null } : (base as (n: string, a?: unknown) => unknown)(name, args)))
+    renderAt('/register?invite=instructor&token=' + 'b'.repeat(64), f.client)
+    await fill()
+    await screen.findByRole('heading', { name: 'Check your email' })
+  })
+
+  it('never calls the confirm function on plain student registration', async () => {
+    const f = fakeClient()
+    renderAt('/register', f.client)
+    await fill()
+    await screen.findByRole('heading', { name: 'Check your email' })
+    expect(f.raw.rpc).not.toHaveBeenCalledWith('confirm_invited_signup', expect.anything())
+  })
+})
+
 describe('password reset', () => {
   it('gives the same answer for any email', async () => {
     const f = fakeClient()

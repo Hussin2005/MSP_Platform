@@ -15,6 +15,7 @@ export function RegisterPage() {
   // who was invited, so the link reveals nothing if it is forwarded. The role itself is still
   // granted by the database when the invited email confirms; this only changes the wording.
   const invitedAsInstructor = searchParams.get('invite') === 'instructor'
+  const inviteToken = invitedAsInstructor ? searchParams.get('token') ?? undefined : undefined
   const [formError, setFormError] = useState<string | null>(null)
   const [sentTo, setSentTo] = useState<string | null>(null)
   const form = useFormState(
@@ -40,8 +41,9 @@ export function RegisterPage() {
       setFormError('Could not check the username right now. Please try again.')
       return
     }
-    const res = await signUp({ email: v.email, password: v.password, fullName: v.fullName, username: handle })
+    const res = await signUp({ email: v.email, password: v.password, fullName: v.fullName, username: handle, inviteToken })
     if (res.error) setFormError(res.error)
+    else if (res.needsConfirmation === false) return // signed in: the router moves on to the profile step
     else setSentTo(v.email.trim())
   })
 
@@ -82,7 +84,7 @@ export function RegisterPage() {
           </h1>
           <p className="mt-1 text-sm text-fg-muted">
             {invitedAsInstructor
-              ? 'You were invited as an instructor. Register with the email address the invitation was sent to, then confirm the email the platform sends you. Instructor access is granted automatically.'
+              ? 'You were invited as an instructor. Register with the email address the invitation was sent to, then sign in. Instructor access is granted automatically.'
               : 'Instructors are invited by an administrator and use the same page with their invited email.'}
           </p>
         </div>

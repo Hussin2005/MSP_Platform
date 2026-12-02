@@ -143,7 +143,7 @@ export function AuthProvider({ children, client: injected }: AuthProviderProps) 
         setNotice(null)
         return {}
       },
-      async signUp({ email, password, fullName, username }): Promise<AuthResult> {
+      async signUp({ email, password, fullName, username, inviteToken }): Promise<AuthResult> {
         if (!client) return { error: 'The app is not connected to the backend yet.' }
         // Only the names are sent. Roles are assigned by the database (always "student").
         const { data, error } = await client.auth.signUp({
@@ -152,7 +152,17 @@ export function AuthProvider({ children, client: injected }: AuthProviderProps) 
           options: { data: { full_name: fullName.trim(), username: username.trim().toLowerCase() }, emailRedirectTo: `${window.location.origin}/login` },
         })
         if (error) return { error: friendlyAuthError(error) }
-        return { needsConfirmation: !data.session }
+        if (data.session) return { needsConfirmation: false }
+        // Registered from a personal instructor invitation: the emailed link already proved the address,
+        // so confirm it now (the database checks the secret token) and sign in without a second email.
+        if (inviteToken) {
+          const { data: ok } = await client.rpc('confirm_invited_signup', { _email: email.trim(), _token: inviteToken })
+          if (ok === true) {
+            const signedIn = await client.auth.signInWithPassword({ email: email.trim(), password })
+            if (!signedIn.error) return { needsConfirmation: false }
+          }
+        }
+        return { needsConfirmation: true }
       },
       async signOut() {
         intentionalSignOut.current = true
