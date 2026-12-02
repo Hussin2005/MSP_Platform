@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { PageHeader } from '@/components/PageHeader'
 import { ContactPhone } from '@/components/ContactPhone'
 import { Badge, Card, DataTable, Select } from '@/components/ui'
+import { ApplicationAnalyticsPanel } from '@/features/analytics/ApplicationAnalyticsPanel'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import { listApplications, listLegacyApplications, STATUS_LABEL, type ApplicationStatus } from '@/services/applications'
 import { formatDate } from '@/utils/format'
@@ -33,6 +34,7 @@ export function ApplicationsListPage({ basePath }: { basePath: '/instructor/appl
           />
         }
       />
+      {basePath === '/admin/applications' && <ApplicationAnalyticsPanel />}
       {error && <p role="alert" className="mb-4 rounded-md bg-danger-soft px-3 py-2.5 text-sm text-danger">{error}</p>}
       <Card>
         <DataTable

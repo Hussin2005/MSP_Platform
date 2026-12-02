@@ -1,6 +1,6 @@
-import { PageHeader } from '@/components/PageHeader'
 import { Button, DataTable, Skeleton, type Column } from '@/components/ui'
-import { BarList, SectionCard, StatCard } from '@/features/analytics/widgets'
+import { CollapsibleSection } from './CollapsibleSection'
+import { BarList, SectionCard, StatCard } from './widgets'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import { getApplicationBreakdown, groupByCommittee, sumBreakdown, type ApplicationBreakdownRow, type BreakdownTotals } from '@/services/analytics'
 import { downloadCsv, toCsv } from '@/utils/csv'
@@ -25,7 +25,7 @@ export function buildRows(rows: ApplicationBreakdownRow[]): Row[] {
   ])
 }
 
-export function AdminApplicationAnalyticsPage() {
+export function ApplicationAnalyticsPanel() {
   const q = useAsyncData(getApplicationBreakdown, [])
   const rows = q.data
   const totals = rows ? sumBreakdown(rows) : undefined
@@ -38,8 +38,7 @@ export function AdminApplicationAnalyticsPage() {
   ))
 
   return (
-    <>
-      <PageHeader title="Application analytics" description="Applicants per committee and track, by status." />
+    <CollapsibleSection title="Application analytics" description="Applicants per committee and track, by status." testId="application-analytics">
       {q.error && <p role="alert" className="mb-4 rounded-md bg-danger-soft px-3 py-2.5 text-sm text-danger">{q.error}</p>}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Applications" value={totals?.total} testId="aa-total" hint={totals ? `${totals.importedUnclaimed} imported applicants not signed up yet (counted separately)` : undefined} />
@@ -65,6 +64,6 @@ export function AdminApplicationAnalyticsPage() {
           <DataTable columns={columns} rows={table} rowKey={(r) => r.key} caption="Applications by committee and track" loading={q.loading && !q.data} emptyTitle="No tracks yet" />
         </SectionCard>
       </div>
-    </>
+    </CollapsibleSection>
   )
 }

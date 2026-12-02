@@ -25,8 +25,8 @@ describe('application analytics', () => {
     expect(g[1].totals.total).toBe(5)
   })
   it('renders totals', async () => {
-    const { AdminApplicationAnalyticsPage } = await import('@/pages/admin/AdminApplicationAnalyticsPage')
-    render(<MemoryRouter><AdminApplicationAnalyticsPage /></MemoryRouter>)
+    const { ApplicationAnalyticsPanel } = await import('@/features/analytics/ApplicationAnalyticsPanel')
+    render(<MemoryRouter><ApplicationAnalyticsPanel /></MemoryRouter>)
     expect(await screen.findByTestId('aa-total')).toHaveTextContent('6')
     expect(await screen.findByText('PR')).toBeInTheDocument()
   })

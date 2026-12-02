@@ -4,6 +4,7 @@ import { PageHeader } from '@/components/PageHeader'
 import {
   Badge, Button, Card, CardBody, CardHeader, ConfirmDialog, DataTable, DeleteAccountDialog, FormField, Input, Pagination, Select, Tabs, TableToolbar, type BadgeTone,
 } from '@/components/ui'
+import { UserAnalyticsPanel } from '@/features/analytics/UserAnalyticsPanel'
 import { useAuth } from '@/features/auth/AuthProvider'
 import type { Role } from '@/features/auth/types'
 import { useToast } from '@/features/toast/ToastProvider'
@@ -319,6 +320,7 @@ export function AdminUsersPage() {
   return (
     <>
       <PageHeader title="Users" description="View accounts, manage roles and activate or deactivate access. Filter by role, or pick a track to see only its instructors and students. The platform owner account is protected: no other admin can deactivate it or change its role." />
+      <UserAnalyticsPanel />
       <Tabs
         items={[
           { id: 'users', label: 'Users', content: <UsersTab /> },

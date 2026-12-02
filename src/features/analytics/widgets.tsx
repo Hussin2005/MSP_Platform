@@ -34,20 +34,20 @@ export function BarList({ items, caption }: { items: { label: string; value: num
 }
 
 /** Daily application counts as small bars. Plain markup, no chart library. */
-export function TrendBars({ points }: { points: TrendPoint[] }) {
+export function TrendBars({ points, unit = 'applications' }: { points: TrendPoint[]; unit?: string }) {
   const max = Math.max(1, ...points.map((p) => p.applied))
   const total = points.reduce((a, p) => a + p.applied, 0)
   return (
     <div>
-      <div className="flex h-28 items-end gap-0.5" role="img" aria-label={`Applications per day, ${total} in the last ${points.length} days`}>
+      <div className="flex h-28 items-end gap-0.5" role="img" aria-label={`${unit} per day, ${total} in the last ${points.length} days`}>
         {points.map((p) => (
-          <span key={p.day} title={`${p.day}: ${p.applied} applied, ${p.accepted} accepted, ${p.rejected} rejected`}
+          <span key={p.day} title={unit === 'applications' ? `${p.day}: ${p.applied} applied, ${p.accepted} accepted, ${p.rejected} rejected` : `${p.day}: ${p.applied} ${unit}`}
             className="flex-1 rounded-t bg-brand/80" style={{ height: `${Math.max(p.applied ? 6 : 2, (p.applied / max) * 100)}%`, opacity: p.applied ? 1 : 0.25 }} />
         ))}
       </div>
       <div className="mt-2 flex justify-between text-xs text-fg-subtle">
         <span>{points[0]?.day}</span>
-        <span data-testid="trend-total">{total} applications</span>
+        <span data-testid="trend-total">{total} {unit}</span>
         <span>{points[points.length - 1]?.day}</span>
       </div>
     </div>

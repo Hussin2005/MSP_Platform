@@ -242,3 +242,22 @@ export function groupByCommittee(rows: ApplicationBreakdownRow[]): { committee: 
     .sort(([a], [b]) => (a === 'No committee' ? 1 : b === 'No committee' ? -1 : a.localeCompare(b)))
     .map(([committee, rs]) => ({ committee, rows: rs, totals: sumBreakdown(rs) }))
 }
+
+export interface UserAnalytics {
+  total: number; active: number; inactive: number; emailConfirmed: number; profileCompleted: number
+  byRole: { student: number; instructor: number; admin: number }
+  signups: { day: string; signups: number }[]
+  perTrack: { trackId: string; title: string; category: string | null; students: number; instructors: number }[]
+}
+
+export async function getUserAnalytics(days = 30): Promise<UserAnalytics> {
+  const { data, error } = await db().rpc('admin_user_analytics', { _days: days })
+  if (error) throw dbError(error)
+  const r = data as Record<string, any>
+  return {
+    total: Number(r.total), active: Number(r.active), inactive: Number(r.inactive), emailConfirmed: Number(r.email_confirmed), profileCompleted: Number(r.profile_completed),
+    byRole: { student: Number(r.by_role.student), instructor: Number(r.by_role.instructor), admin: Number(r.by_role.admin) },
+    signups: ((r.signups ?? []) as Record<string, unknown>[]).map((s) => ({ day: s.day as string, signups: Number(s.signups) })),
+    perTrack: ((r.per_track ?? []) as Record<string, unknown>[]).map((t) => ({ trackId: t.track_id as string, title: t.title as string, category: (t.category as string | null) ?? null, students: Number(t.students), instructors: Number(t.instructors) })),
+  }
+}
