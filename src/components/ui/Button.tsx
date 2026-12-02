@@ -47,7 +47,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       {...rest}
     >
       {loading ? <Spinner /> : leadingIcon}
-      {children}
+      {/* Text lives in its own span so browser page translation cannot swap a bare text node React still tracks. */}
+      <span>{children}</span>
       {!loading && trailingIcon}
     </button>
   )

@@ -25,6 +25,7 @@ export function ConfirmEmailActionPage() {
   const next = params.get('next')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [done, setDone] = useState(false)
 
   const target = next && next.startsWith('/') && !next.startsWith('//') ? next : type === 'recovery' ? '/reset-password' : '/login'
   const title = type === 'recovery' ? 'Reset your password' : 'Confirm your email'
@@ -62,7 +63,29 @@ export function ConfirmEmailActionPage() {
       setBusy(false)
       return
     }
-    navigate(target, { replace: true })
+    if (type === 'recovery') {
+      navigate(target, { replace: true })
+      return
+    }
+    // Stay on this page: verifying signs the person in, and a redirect through the sign-in guards swaps whole layouts mid-render.
+    setBusy(false)
+    setDone(true)
+  }
+
+  if (done) {
+    return (
+      <Card>
+        <CardBody className="space-y-5 p-6 sm:p-8">
+          <div>
+            <h1 className="text-2xl font-semibold text-fg">Email confirmed</h1>
+            <p className="mt-1 text-sm text-fg-muted">Your email address is confirmed. Continue to finish setting up your account.</p>
+          </div>
+          <a href={target === '/login' ? '/' : target} className="inline-flex h-10 w-full items-center justify-center rounded-md border border-transparent bg-brand px-4 text-sm font-medium text-brand-fg hover:bg-brand-hover">
+            Continue
+          </a>
+        </CardBody>
+      </Card>
+    )
   }
 
   return (
