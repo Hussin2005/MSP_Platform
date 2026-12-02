@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { SearchIcon } from '@/components/icons'
 import { PageHeader } from '@/components/PageHeader'
 import {
@@ -130,7 +131,7 @@ function UsersTab() {
               header: 'User',
               cell: (u) => (
                 <div className="min-w-0">
-                  <p className="truncate font-medium text-fg">{u.username ? `@${u.username}` : <span className="text-warning">No username yet</span>}</p>
+                  <Link to={`/admin/users/${u.id}`} className="block truncate font-medium text-fg hover:text-brand hover:underline">{u.username ? `@${u.username}` : <span className="text-warning">No username yet</span>}</Link>
                   <p className="truncate text-xs text-fg-muted">{u.fullName || 'No name'} · {u.email}</p>
                 </div>
               ),
@@ -178,6 +179,7 @@ function UsersTab() {
                 }
                 return (
                   <div className="flex justify-end gap-2">
+                    <Link to={`/admin/users/${u.id}`} className="inline-flex h-8 items-center rounded-md px-2 text-sm text-brand hover:underline">View</Link>
                     <Button size="sm" variant={u.isActive ? 'ghost' : 'secondary'} onClick={() => setToggle(u)}>
                       {u.isActive ? 'Deactivate' : 'Activate'}
                     </Button>

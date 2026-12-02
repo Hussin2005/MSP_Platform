@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router-dom'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { userFilterSummary } from '@/services/admin'
@@ -51,12 +52,12 @@ describe('admin users filters', () => {
   })
 
   it('starts with no filter', async () => {
-    render(<AdminUsersPage />)
+    render(<MemoryRouter><AdminUsersPage /></MemoryRouter>)
     await waitFor(() => expect(mocks.listUsers).toHaveBeenCalledWith('', { role: null, trackId: null }, 1, 10))
   })
 
   it('asks for one role only', async () => {
-    render(<AdminUsersPage />)
+    render(<MemoryRouter><AdminUsersPage /></MemoryRouter>)
     await waitFor(() => expect(mocks.listUsers).toHaveBeenCalled())
     fireEvent.change(screen.getByLabelText('Filter by role'), { target: { value: 'instructor' } })
     await waitFor(() => expect(mocks.listUsers).toHaveBeenLastCalledWith('', { role: 'instructor', trackId: null }, 1, 10))
@@ -64,7 +65,7 @@ describe('admin users filters', () => {
   })
 
   it('asks for the instructors and students of one track', async () => {
-    render(<AdminUsersPage />)
+    render(<MemoryRouter><AdminUsersPage /></MemoryRouter>)
     await waitFor(() => expect(screen.getByLabelText('Filter by track')).not.toBeDisabled())
     fireEvent.change(screen.getByLabelText('Filter by track'), { target: { value: 't2' } })
     await waitFor(() => expect(mocks.listUsers).toHaveBeenLastCalledWith('', { role: null, trackId: 't2' }, 1, 10))
@@ -72,7 +73,7 @@ describe('admin users filters', () => {
   })
 
   it('combines both filters and clears them again', async () => {
-    render(<AdminUsersPage />)
+    render(<MemoryRouter><AdminUsersPage /></MemoryRouter>)
     await waitFor(() => expect(screen.getByLabelText('Filter by track')).not.toBeDisabled())
     fireEvent.change(screen.getByLabelText('Filter by role'), { target: { value: 'student' } })
     fireEvent.change(screen.getByLabelText('Filter by track'), { target: { value: 't1' } })
@@ -85,7 +86,7 @@ describe('admin users filters', () => {
   })
 
   it('keeps the search text when a filter changes', async () => {
-    render(<AdminUsersPage />)
+    render(<MemoryRouter><AdminUsersPage /></MemoryRouter>)
     await waitFor(() => expect(mocks.listUsers).toHaveBeenCalled())
     fireEvent.change(screen.getByLabelText('Search users'), { target: { value: 'sara' } })
     fireEvent.submit(screen.getByRole('search'))

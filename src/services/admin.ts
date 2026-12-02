@@ -1,4 +1,5 @@
 import type { Role } from '@/features/auth/types'
+import type { ApplicationStatus } from './applications'
 import { db, dbError } from './db'
 
 export interface AdminUser {
@@ -157,4 +158,83 @@ export async function adminStats(): Promise<{ users: number; pendingInvites: num
   if (requests.error) throw dbError(requests.error)
   const rows = (users.data ?? []) as { total: number }[]
   return { users: rows.length ? Number(rows[0].total) : 0, pendingInvites: invites.count ?? 0, openApplications: requests.count ?? 0 }
+}
+
+export interface UserApplication {
+  id: string
+  trackId: string
+  trackTitle: string
+  status: ApplicationStatus
+  statement: string
+  experience: string | null
+  hasPriorActivity: boolean | null
+  priorActivityDetails: string | null
+  comments: string | null
+  interviewAt: string | null
+  interviewLocation: string | null
+  decisionNote: string | null
+  decidedAt: string | null
+  createdAt: string
+}
+
+export interface UserTrackLink {
+  trackId: string
+  trackTitle: string
+  status: string
+  at: string
+}
+
+export interface AdminUserDetail {
+  id: string
+  email: string
+  fullName: string
+  username: string | null
+  phone: string | null
+  university: string | null
+  department: string | null
+  academicYear: string | null
+  isActive: boolean
+  isOwner: boolean
+  emailConfirmed: boolean
+  profileCompletedAt: string | null
+  createdAt: string
+  lastSignInAt: string | null
+  roles: Role[]
+  applications: UserApplication[]
+  enrollments: UserTrackLink[]
+  instructorTracks: UserTrackLink[]
+}
+
+/** One user's profile, applications, enrollments and instructor tracks. Admin only (checked in the database). */
+export async function getUserDetail(userId: string): Promise<AdminUserDetail | null> {
+  const { data, error } = await db().rpc('admin_get_user', { _user: userId })
+  if (error) throw dbError(error)
+  if (!data) return null
+  const r = data as Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
+  const s = (v: unknown) => (v as string | null) ?? null
+  return {
+    id: r.id,
+    email: r.email,
+    fullName: r.full_name ?? '',
+    username: s(r.username),
+    phone: s(r.phone),
+    university: s(r.university),
+    department: s(r.department),
+    academicYear: s(r.academic_year),
+    isActive: r.is_active === true,
+    isOwner: r.is_owner === true,
+    emailConfirmed: r.email_confirmed === true,
+    profileCompletedAt: s(r.profile_completed_at),
+    createdAt: r.created_at,
+    lastSignInAt: s(r.last_sign_in_at),
+    roles: (r.roles ?? []) as Role[],
+    applications: ((r.applications ?? []) as Record<string, any>[]).map((a) => ({ // eslint-disable-line @typescript-eslint/no-explicit-any
+      id: a.id, trackId: a.track_id, trackTitle: a.track_title, status: a.status as ApplicationStatus, statement: a.statement ?? '',
+      experience: s(a.experience), hasPriorActivity: a.has_prior_activity ?? null, priorActivityDetails: s(a.prior_activity_details),
+      comments: s(a.comments), interviewAt: s(a.interview_at), interviewLocation: s(a.interview_location),
+      decisionNote: s(a.decision_note), decidedAt: s(a.decided_at), createdAt: a.created_at,
+    })),
+    enrollments: ((r.enrollments ?? []) as Record<string, any>[]).map((e) => ({ trackId: e.track_id, trackTitle: e.track_title, status: e.status, at: e.enrolled_at })), // eslint-disable-line @typescript-eslint/no-explicit-any
+    instructorTracks: ((r.instructor_tracks ?? []) as Record<string, any>[]).map((e) => ({ trackId: e.track_id, trackTitle: e.track_title, status: e.status, at: e.assigned_at })), // eslint-disable-line @typescript-eslint/no-explicit-any
+  }
 }

@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router-dom'
 import { render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { accountControls, type AdminUser } from '@/services/admin'
@@ -66,7 +67,7 @@ describe('admin users table', () => {
   })
 
   it('marks the owner row and hides its deactivate and role controls from another admin', async () => {
-    render(<AdminUsersPage />)
+    render(<MemoryRouter><AdminUsersPage /></MemoryRouter>)
     expect(await screen.findByText('Platform owner')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByLabelText('Role for owner@msp.test')).toBeDisabled())
     expect(screen.getByText('Protected')).toBeInTheDocument()
@@ -78,7 +79,7 @@ describe('admin users table', () => {
 
   it('shows the owner their own row as "You" and keeps Delete for the other account', async () => {
     viewer = { userId: 'owner-1', isOwner: true }
-    render(<AdminUsersPage />)
+    render(<MemoryRouter><AdminUsersPage /></MemoryRouter>)
     expect(await screen.findByText('You')).toBeInTheDocument()
     expect(screen.getByLabelText('Role for owner@msp.test')).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument()

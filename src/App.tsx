@@ -15,6 +15,7 @@ import { StudentAssignmentPage } from '@/pages/student/StudentAssignmentPage'
 import { AdminTrackContentPage } from '@/pages/admin/AdminTrackContentPage'
 import { AdminTracksPage } from '@/pages/admin/AdminTracksPage'
 import { AdminUsersPage } from '@/pages/admin/AdminUsersPage'
+import { AdminUserDetailPage } from '@/pages/admin/AdminUserDetailPage'
 import { ConfirmEmailActionPage } from '@/pages/auth/ConfirmEmailActionPage'
 import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage'
 import { LoginPage } from '@/pages/auth/LoginPage'
@@ -95,6 +96,7 @@ export const routes: RouteObject[] = [
               { path: 'admin/emails', element: <AdminEmailsPage />, handle: { crumb: 'Email delivery' } },
               { path: 'admin', element: <AdminDashboardPage />, handle: { crumb: 'Admin' } },
               { path: 'admin/users', element: <AdminUsersPage />, handle: { crumb: 'Users' } },
+              { path: 'admin/users/:userId', element: <AdminUserDetailPage />, handle: { crumb: 'User' } },
               { path: 'admin/tracks', element: <AdminTracksPage />, handle: { crumb: 'Tracks' } },
               { path: 'admin/tracks/:trackId/content', element: <AdminTrackContentPage />, handle: { crumb: 'Track content' } },
               { path: 'admin/tracks/:trackId/assignments', element: <AdminTrackAssignmentsPage />, handle: { crumb: 'Assignments' } },
