@@ -1,4 +1,5 @@
 import { createBrowserRouter, RouterProvider, type RouteObject } from 'react-router-dom'
+import { RouteError } from '@/components/RouteError'
 import { AuthProvider } from '@/features/auth/AuthProvider'
 import { PublicOnly, RequireAuth, RequireCompletedProfile, RequireRole, RootRedirect } from '@/features/auth/guards'
 import { AppLayout } from '@/layouts/AppLayout'
@@ -146,7 +147,7 @@ export const routes: RouteObject[] = [
   },
 ]
 
-const router = createBrowserRouter(routes)
+const router = createBrowserRouter(routes.map((r) => ({ ...r, errorElement: <RouteError /> })))
 
 export default function App() {
   return (
