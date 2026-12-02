@@ -117,7 +117,7 @@ export function trackImageUrl(path: string | null): string {
 }
 
 export async function listTrackInstructors(trackId: string): Promise<TrackInstructor[]> {
-  const { data, error } = await db().from('track_instructors').select('instructor_id, profiles(username, full_name)').eq('track_id', trackId)
+  const { data, error } = await db().from('track_instructors').select('instructor_id, profiles!track_instructors_instructor_id_fkey(username, full_name)').eq('track_id', trackId)
   if (error) throw dbError(error)
   return (data ?? []).map((r) => {
     const p = r.profiles as unknown as { username: string | null; full_name: string } | { username: string | null; full_name: string }[] | null
