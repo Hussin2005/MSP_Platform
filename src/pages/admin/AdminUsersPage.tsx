@@ -5,7 +5,6 @@ import { PageHeader } from '@/components/PageHeader'
 import {
   Badge, Button, Card, CardBody, CardHeader, ConfirmDialog, DataTable, DeleteAccountDialog, FormField, Input, Pagination, Select, Tabs, TableToolbar, type BadgeTone,
 } from '@/components/ui'
-import { UserAnalyticsPanel } from '@/features/analytics/UserAnalyticsPanel'
 import { useAuth } from '@/features/auth/AuthProvider'
 import type { Role } from '@/features/auth/types'
 import { useToast } from '@/features/toast/ToastProvider'
@@ -328,7 +327,6 @@ export function AdminUsersPage() {
           { id: 'invites', label: 'Instructor invitations', content: <InvitesTab /> },
         ]}
       />
-      <UserAnalyticsPanel />
     </>
   )
 }

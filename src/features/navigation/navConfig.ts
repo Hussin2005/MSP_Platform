@@ -20,7 +20,7 @@ export function getNavGroups(role: Role | null): NavGroup[] {
     case 'admin':
       return [
         { items: [{ label: 'Dashboard', to: '/admin', icon: HomeIcon, end: true }] },
-        { label: 'Administration', items: [{ label: 'Tracks', to: '/admin/tracks', icon: BookIcon }, { label: 'Applications', to: '/admin/applications', icon: ClipboardIcon, end: true }, { label: 'Users', to: '/admin/users', icon: UsersIcon }, { label: 'Email delivery', to: '/admin/emails', icon: BellIcon }, { label: 'Reports', to: '/reports', icon: ClipboardIcon }] },
+        { label: 'Administration', items: [{ label: 'Tracks', to: '/admin/tracks', icon: BookIcon }, { label: 'Applications', to: '/admin/applications', icon: ClipboardIcon, end: true }, { label: 'Users', to: '/admin/users', icon: UsersIcon }, { label: 'Analytics', to: '/admin/analytics', icon: HomeIcon }, { label: 'Email delivery', to: '/admin/emails', icon: BellIcon }, { label: 'Reports', to: '/reports', icon: ClipboardIcon }] },
         { label: 'Engagement', items: [{ label: 'Attendance', to: '/admin/attendance', icon: CalendarCheckIcon }, { label: 'Points', to: '/admin/points', icon: TrophyIcon }, { label: 'Badges', to: '/admin/badges', icon: TrophyIcon }, { label: 'Leaderboard', to: '/leaderboard', icon: TrophyIcon }] },
         account,
         { label: 'Developer', items: [{ label: 'Design system', to: '/design-system', icon: PaletteIcon }] },

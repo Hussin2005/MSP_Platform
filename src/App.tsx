@@ -45,6 +45,7 @@ import { AdminPointsPage } from '@/pages/admin/AdminPointsPage'
 import { AdminBadgesPage } from '@/pages/admin/AdminBadgesPage'
 import { AdminEmailsPage } from '@/pages/admin/AdminEmailsPage'
 import { InstructorAnalyticsPage } from '@/pages/instructor/InstructorAnalyticsPage'
+import { AdminAnalyticsPage } from '@/pages/admin/AdminAnalyticsPage'
 import { TrackAnalyticsPage } from '@/pages/analytics/TrackAnalyticsPage'
 import { ReportsPage } from '@/pages/ReportsPage'
 import { LeaderboardPage } from '@/pages/LeaderboardPage'
@@ -94,6 +95,7 @@ export const routes: RouteObject[] = [
           {
             element: <RequireRole roles={['admin']} />,
             children: [
+              { path: 'admin/analytics', element: <AdminAnalyticsPage />, handle: { crumb: 'Analytics' } },
               { path: 'admin/emails', element: <AdminEmailsPage />, handle: { crumb: 'Email delivery' } },
               { path: 'admin', element: <AdminDashboardPage />, handle: { crumb: 'Admin' } },
               { path: 'admin/users', element: <AdminUsersPage />, handle: { crumb: 'Users' } },
