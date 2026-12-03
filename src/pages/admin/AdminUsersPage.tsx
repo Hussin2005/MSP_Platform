@@ -322,13 +322,13 @@ export function AdminUsersPage() {
   return (
     <>
       <PageHeader title="Users" description="View accounts, manage roles and activate or deactivate access. Filter by role, or pick a track to see only its instructors and students. The platform owner account is protected: no other admin can deactivate it or change its role." />
-      <UserAnalyticsPanel />
       <Tabs
         items={[
           { id: 'users', label: 'Users', content: <UsersTab /> },
           { id: 'invites', label: 'Instructor invitations', content: <InvitesTab /> },
         ]}
       />
+      <UserAnalyticsPanel />
     </>
   )
 }

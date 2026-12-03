@@ -45,7 +45,6 @@ export function ApplicationsListPage({ basePath }: { basePath: '/instructor/appl
           />
         }
       />
-      {basePath === '/admin/applications' && <ApplicationAnalyticsPanel />}
       {error && <p role="alert" className="mb-4 rounded-md bg-danger-soft px-3 py-2.5 text-sm text-danger">{error}</p>}
       <Card>
         <div className="border-b border-border px-4 py-3">
@@ -120,6 +119,7 @@ export function ApplicationsListPage({ basePath }: { basePath: '/instructor/appl
           </ul>
         </Card>
       )}
+      {basePath === '/admin/applications' && <ApplicationAnalyticsPanel />}
     </>
   )
 }
