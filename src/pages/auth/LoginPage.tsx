@@ -8,7 +8,9 @@ import { useFormState } from '@/hooks/useFormState'
 import { email, required } from '@/utils/validators'
 
 export function LoginPage() {
-  const { signIn } = useAuth()
+  const { signIn, signInWithPasskey } = useAuth()
+  const [passkeyBusy, setPasskeyBusy] = useState(false)
+  const passkeysSupported = typeof window !== 'undefined' && 'PublicKeyCredential' in window
   const navigate = useNavigate()
   const location = useLocation()
   const [formError, setFormError] = useState<string | null>(null)
@@ -27,6 +29,20 @@ export function LoginPage() {
     const from = (location.state as { from?: string } | null)?.from
     navigate(from && from !== '/login' ? from : '/', { replace: true })
   })
+
+  const onPasskey = async () => {
+    setFormError(null)
+    setUnconfirmed(false)
+    setPasskeyBusy(true)
+    const res = await signInWithPasskey()
+    setPasskeyBusy(false)
+    if (res.error) {
+      setFormError(res.error)
+      return
+    }
+    const from = (location.state as { from?: string } | null)?.from
+    navigate(from && from !== '/login' ? from : '/', { replace: true })
+  }
 
   return (
     <Card>
@@ -51,7 +67,7 @@ export function LoginPage() {
         )}
         <form onSubmit={onSubmit} noValidate className="space-y-4">
           <FormField label="Email" error={form.errors.email} required>
-            <Input type="email" autoComplete="email" inputMode="email" leadingIcon={<MailIcon width={16} height={16} />} {...form.field('email')} />
+            <Input type="email" autoComplete="username" inputMode="email" leadingIcon={<MailIcon width={16} height={16} />} {...form.field('email')} />
           </FormField>
           <FormField label="Password" error={form.errors.password} required>
             <PasswordInput autoComplete="current-password" leadingIcon={<LockIcon width={16} height={16} />} {...form.field('password')} />
@@ -65,6 +81,11 @@ export function LoginPage() {
             Sign in
           </Button>
         </form>
+        {passkeysSupported && (
+          <Button type="button" variant="secondary" fullWidth loading={passkeyBusy} onClick={() => void onPasskey()}>
+            Sign in with a passkey
+          </Button>
+        )}
         <p className="text-center text-sm text-fg-muted">
           New student?{' '}
           <Link to="/register" className="font-medium text-brand hover:underline">

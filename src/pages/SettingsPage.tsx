@@ -1,9 +1,12 @@
 import { PageHeader } from '@/components/PageHeader'
 import { MonitorIcon, MoonIcon, SunIcon } from '@/components/icons'
-import { Card, CardBody, CardHeader } from '@/components/ui'
+import { Button, Card, CardBody, CardHeader } from '@/components/ui'
+import { friendlyPasskeyError } from '@/features/auth/AuthProvider'
+import { useToast } from '@/features/toast/ToastProvider'
+import { addPasskey, listPasskeys, passkeysSupported, removePasskey } from '@/services/passkeys'
 import { cn } from '@/lib/cn'
 import { useTheme, type ThemeSetting } from '@/features/theme/ThemeProvider'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import { listPreferences, setPreference } from '@/services/notifications'
 
@@ -12,6 +15,63 @@ const options: { id: ThemeSetting; label: string; icon: ReactNode; hint: string 
   { id: 'dark', label: 'Dark', icon: <MoonIcon />, hint: 'Low-glare surfaces' },
   { id: 'system', label: 'System', icon: <MonitorIcon />, hint: 'Follow your device' },
 ]
+
+function PasskeysCard() {
+  const { toast } = useToast()
+  const list = useAsyncData(listPasskeys, [])
+  const [busy, setBusy] = useState(false)
+  const supported = passkeysSupported()
+  const add = async () => {
+    setBusy(true)
+    try {
+      await addPasskey()
+      toast({ title: 'Passkey added', tone: 'success' })
+      await list.reload()
+    } catch (e) {
+      toast({ title: 'Could not add a passkey', description: friendlyPasskeyError(e as { message?: string; code?: string; name?: string }), tone: 'error' })
+    } finally {
+      setBusy(false)
+    }
+  }
+  const remove = async (id: string) => {
+    try {
+      await removePasskey(id)
+      toast({ title: 'Passkey removed', tone: 'success' })
+    } catch {
+      toast({ title: 'Could not remove the passkey', tone: 'error' })
+    }
+    await list.reload()
+  }
+  return (
+    <Card className="mt-4 max-w-2xl" data-testid="passkeys-card">
+      <CardHeader title="Passkeys" description="Sign in with your fingerprint, face or device PIN instead of typing your password. Your password keeps working." />
+      <CardBody>
+        {!supported && <p className="text-sm text-fg-muted">This browser does not support passkeys.</p>}
+        {list.error && <p role="alert" className="mb-3 text-sm text-danger">Passkeys are not available right now.</p>}
+        {(list.data ?? []).length > 0 && (
+          <ul className="mb-4 divide-y divide-border">
+            {(list.data ?? []).map((p) => (
+              <li key={p.id} className="flex items-center justify-between gap-4 py-3">
+                <div>
+                  <p className="text-sm font-medium text-fg">{p.name}</p>
+                  <p className="text-xs text-fg-muted">Added {new Date(p.createdAt).toLocaleDateString()}</p>
+                </div>
+                <Button type="button" variant="secondary" size="sm" onClick={() => void remove(p.id)}>
+                  Remove
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {supported && (
+          <Button type="button" loading={busy} onClick={() => void add()}>
+            Add a passkey
+          </Button>
+        )}
+      </CardBody>
+    </Card>
+  )
+}
 
 export function SettingsPage() {
   const { theme, setTheme } = useTheme()
@@ -46,6 +106,7 @@ export function SettingsPage() {
           </div>
         </CardBody>
       </Card>
+      <PasskeysCard />
       <Card className="mt-4 max-w-2xl">
         <CardHeader title="Notifications" description="Choose which in-app notifications you receive. Application and security notifications are always on." />
         <CardBody>

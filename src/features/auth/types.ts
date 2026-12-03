@@ -37,6 +37,8 @@ export interface AuthContextValue {
   notice: AuthNotice
   clearNotice: () => void
   signIn: (email: string, password: string) => Promise<AuthResult>
+  /** Sign in with a passkey (fingerprint, face or device PIN). No email or password needed. */
+  signInWithPasskey: () => Promise<AuthResult>
   signUp: (input: { email: string; password: string; fullName: string; username: string; inviteToken?: string }) => Promise<AuthResult>
   signOut: () => Promise<void>
   requestPasswordReset: (email: string) => Promise<AuthResult>

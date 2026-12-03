@@ -12,7 +12,7 @@ export function getSupabase(): SupabaseClient | null {
   if (!isSupabaseConfigured) return null
   if (!client) {
     client = createClient(env.supabaseUrl, env.supabaseAnonKey, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' },
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce', experimental: { passkey: true } },
     })
   }
   return client

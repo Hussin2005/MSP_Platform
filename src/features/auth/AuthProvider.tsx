@@ -49,6 +49,20 @@ export function friendlyAuthError(error: { message?: string; code?: string; stat
   return 'Something went wrong. Please try again.'
 }
 
+/** Friendly messages for passkey ceremonies. Cancelling the browser prompt is not an error worth shouting about. */
+export function friendlyPasskeyError(error: { message?: string; code?: string; name?: string } | null | undefined): string {
+  const code = error?.code ?? ''
+  const msg = (error?.message ?? '').toLowerCase()
+  const name = error?.name ?? ''
+  if (name === 'NotAllowedError' || msg.includes('cancel') || msg.includes('not allowed') || msg.includes('timed out')) return 'Passkey sign-in was cancelled. Try again, or use your password.'
+  if (code === 'passkey_disabled') return 'Passkeys are not enabled yet. Use your password.'
+  if (msg.includes('not supported') || msg.includes('webauthn')) return 'This browser or device does not support passkeys. Use your password.'
+  if (code === 'email_not_confirmed') return 'Please confirm your email address first. Check your inbox for the confirmation link.'
+  if (code === 'user_banned' || msg.includes('banned')) return 'This account has been deactivated. Contact an administrator.'
+  if (error?.code === 'over_request_rate_limit') return 'Too many attempts. Please wait a few minutes and try again.'
+  return 'We could not sign you in with a passkey. Try again, or use your password.'
+}
+
 interface AuthProviderProps {
   children: ReactNode
   /** Injectable for tests. Defaults to the real Supabase client. */
@@ -140,6 +154,13 @@ export function AuthProvider({ children, client: injected }: AuthProviderProps) 
           const unconfirmed = error.code === 'email_not_confirmed' || (error.message ?? '').toLowerCase().includes('email not confirmed')
           return { error: friendlyAuthError(error), needsConfirmation: unconfirmed }
         }
+        setNotice(null)
+        return {}
+      },
+      async signInWithPasskey(): Promise<AuthResult> {
+        if (!client) return { error: 'The app is not connected to the backend yet.' }
+        const { error } = await client.auth.signInWithPasskey()
+        if (error) return { error: friendlyPasskeyError(error) }
         setNotice(null)
         return {}
       },
