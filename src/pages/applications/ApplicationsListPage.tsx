@@ -15,6 +15,17 @@ export function ApplicationsListPage({ basePath }: { basePath: '/instructor/appl
   const { data, loading, error } = useAsyncData(() => listApplications(status || undefined), [status])
   const legacy = useAsyncData(() => listLegacyApplications(), [])
   const [q, setQ] = useState('')
+  const [appQ, setAppQ] = useState('')
+  const appNeedle = appQ.trim().toLowerCase().replace(/^@/, '')
+  const appDigits = appNeedle.replace(/\D/g, '')
+  // studentName is the @username (falls back to full name for accounts without one).
+  const appRows = (data ?? []).filter(
+    (r) =>
+      !appNeedle ||
+      r.studentName.toLowerCase().includes(appNeedle) ||
+      r.studentEmail.toLowerCase().includes(appNeedle) ||
+      (appDigits.length > 0 && (r.studentPhone ?? '').replace(/\D/g, '').includes(appDigits)),
+  )
   const needle = q.trim().toLowerCase()
   const digits = needle.replace(/\D/g, '')
   const legacyRows = (legacy.data ?? []).filter(
@@ -37,13 +48,26 @@ export function ApplicationsListPage({ basePath }: { basePath: '/instructor/appl
       {basePath === '/admin/applications' && <ApplicationAnalyticsPanel />}
       {error && <p role="alert" className="mb-4 rounded-md bg-danger-soft px-3 py-2.5 text-sm text-danger">{error}</p>}
       <Card>
+        <div className="border-b border-border px-4 py-3">
+          <h2 className="text-sm font-semibold text-fg">
+            Applications ({appNeedle ? `${appRows.length} of ${(data ?? []).length}` : (data ?? []).length})
+          </h2>
+          <input
+            type="search"
+            aria-label="Search applications"
+            placeholder="Search by username or phone number"
+            value={appQ}
+            onChange={(e) => setAppQ(e.target.value)}
+            className="mt-3 w-full max-w-sm rounded-md border border-border bg-surface px-3 py-2 text-sm text-fg"
+          />
+        </div>
         <DataTable
           caption="Applications"
           loading={loading}
-          rows={data ?? []}
+          rows={appRows}
           rowKey={(r) => r.id}
-          emptyTitle="No applications"
-          emptyDescription="Applications to your tracks appear here."
+          emptyTitle={appNeedle ? 'No matching applications' : 'No applications'}
+          emptyDescription={appNeedle ? 'Try a different username or phone number.' : 'Applications to your tracks appear here.'}
           columns={[
             { key: 'stu', header: 'Student', cell: (r) => <Link className="font-medium text-brand hover:underline" to={`${basePath}/${r.id}`}>{r.studentName}</Link> },
             { key: 'phone', header: 'Phone', cell: (r) => <ContactPhone phone={r.studentPhone} /> },
@@ -56,7 +80,7 @@ export function ApplicationsListPage({ basePath }: { basePath: '/instructor/appl
       {(legacy.data ?? []).length > 0 && (
         <Card className="mt-6">
           <div className="border-b border-border px-4 py-3">
-            <h2 className="text-sm font-semibold text-fg">Imported applicants, not signed up yet ({legacy.data?.length})</h2>
+            <h2 className="text-sm font-semibold text-fg">Imported applicants, not signed up yet ({needle ? `${legacyRows.length} of ${legacy.data?.length}` : legacy.data?.length})</h2>
             <p className="mt-1 text-xs text-fg-muted">They applied through the old Google Form. Their application moves into the list above as soon as they sign up with the same phone number.</p>
             <input
               type="search"
