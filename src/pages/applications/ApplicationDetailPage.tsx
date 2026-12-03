@@ -6,7 +6,7 @@ import { Badge, Button, Card, CardBody, CardHeader, Dialog, EmptyState, FormFiel
 import { useToast } from '@/features/toast/ToastProvider'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import {
-  addNote, decideApplication, setApplicationWaiting, getApplication, listEvents, listNotes, scheduleInterview, STATUS_LABEL, type ApplicationStatus,
+  addNote, decideApplication, setApplicationWaiting, setApplicationPending, getApplication, listEvents, listNotes, scheduleInterview, STATUS_LABEL, type ApplicationStatus,
 } from '@/services/applications'
 import { statusTone } from '../student/StudentApplicationsPage'
 
@@ -122,6 +122,7 @@ export function ApplicationDetailPage({ backTo }: { backTo: string }) {
                 <div className="flex flex-wrap gap-2 border-t border-border pt-4">
                   <Button disabled={busy} onClick={() => { setDecisionNote(''); setDecision({ accept: true }) }}>Accept</Button>
                   <Button variant="danger" disabled={busy} onClick={() => { setDecisionNote(''); setDecision({ accept: false }) }}>Reject</Button>
+                  {a.status !== 'pending' && <Button variant="secondary" disabled={busy} onClick={() => void run(() => setApplicationPending(a.id), 'Moved back to pending')}>Back to pending</Button>}
                   {a.status !== 'waiting' && <Button variant="secondary" disabled={busy} onClick={() => void run(() => setApplicationWaiting(a.id, ''), 'Moved to waiting')}>Mark as waiting</Button>}
                 </div>
               </div>

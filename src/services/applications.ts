@@ -188,6 +188,11 @@ export async function setApplicationWaiting(applicationId: string, note: string)
   if (error) throw dbError(error)
 }
 
+export async function setApplicationPending(applicationId: string): Promise<void> {
+  const { error } = await db().rpc('set_application_pending', { _application: applicationId })
+  if (error) throw dbError(error)
+}
+
 export async function pendingApplicationCount(): Promise<number> {
   const { count, error } = await db().from('track_applications').select('id', { count: 'exact', head: true }).in('status', ['pending', 'interview_scheduled', 'waiting'])
   if (error) throw dbError(error)
