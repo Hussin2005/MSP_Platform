@@ -3,7 +3,7 @@ import { useAsyncData } from '@/hooks/useAsyncData'
 import { getUserAnalytics, type UserAnalytics } from '@/services/analytics'
 import { downloadCsv, toCsv } from '@/utils/csv'
 import { CollapsibleSection } from './CollapsibleSection'
-import { BarList, SectionCard, StatCard, TrendBars } from './widgets'
+import { SectionCard, StatCard, TrendBars } from './widgets'
 
 type TrackRow = UserAnalytics['perTrack'][number]
 
@@ -33,10 +33,7 @@ export function UserAnalyticsPanel() {
         <StatCard label="Profile completed" value={d ? pctOf(d.profileCompleted, d.total) : undefined} testId="ua-profile" hint={d ? `${d.profileCompleted} of ${d.total} accounts` : undefined} />
         <StatCard label="New in last 30 days" value={signupTotal} testId="ua-new" />
       </div>
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <SectionCard title="Users by role" description="A person with two roles counts in both.">
-          {d ? <BarList caption="Users by role" items={[{ label: 'Students', value: d.byRole.student }, { label: 'Instructors', value: d.byRole.instructor, tone: 'bg-warning' }, { label: 'Admins', value: d.byRole.admin, tone: 'bg-success' }]} /> : <Skeleton className="h-28" />}
-        </SectionCard>
+      <div className="mt-4">
         <SectionCard title="Sign-ups, last 30 days" description="New accounts per day (Cairo time).">
           {d ? <TrendBars points={d.signups.map((s) => ({ day: s.day, applied: s.signups, accepted: 0, rejected: 0 }))} unit="sign-ups" /> : <Skeleton className="h-28" />}
         </SectionCard>
