@@ -6,7 +6,7 @@ import { Badge, Card, DataTable, Select } from '@/components/ui'
 import { ApplicationAnalyticsPanel } from '@/features/analytics/ApplicationAnalyticsPanel'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import { listApplications, listLegacyApplications, STATUS_LABEL, type ApplicationStatus } from '@/services/applications'
-import { formatDate } from '@/utils/format'
+import { formatDate, formatDateTime } from '@/utils/format'
 import { statusTone } from '../student/StudentApplicationsPage'
 
 /** Shared by instructors (their track only) and admins (all tracks). The database decides what each role can see. */
@@ -73,6 +73,11 @@ export function ApplicationsListPage({ basePath }: { basePath: '/instructor/appl
             { key: 'phone', header: 'Phone', cell: (r) => <ContactPhone phone={r.studentPhone} /> },
             { key: 'trk', header: 'Track', cell: (r) => r.trackTitle },
             { key: 'status', header: 'Status', cell: (r) => <Badge tone={statusTone[r.status]}>{STATUS_LABEL[r.status]}</Badge> },
+            {
+              key: 'interview',
+              header: 'Interview',
+              cell: (r) => (r.status === 'interview_scheduled' && r.interviewAt ? formatDateTime(r.interviewAt) : <span className="text-fg-muted">-</span>),
+            },
             { key: 'date', header: 'Applied', cell: (r) => formatDate(r.createdAt) },
           ]}
         />
