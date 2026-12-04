@@ -178,7 +178,6 @@ function UsersTab() {
                 }
                 return (
                   <div className="flex justify-end gap-2">
-                    <Link to={`/admin/users/${u.id}`} className="inline-flex h-8 items-center rounded-md px-2 text-sm text-brand hover:underline">View</Link>
                     <Button size="sm" variant={u.isActive ? 'ghost' : 'secondary'} onClick={() => setToggle(u)}>
                       {u.isActive ? 'Deactivate' : 'Activate'}
                     </Button>
