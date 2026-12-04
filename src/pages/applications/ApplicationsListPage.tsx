@@ -2,11 +2,13 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PageHeader } from '@/components/PageHeader'
 import { ContactPhone } from '@/components/ContactPhone'
-import { Badge, Card, DataTable, Select } from '@/components/ui'
+import { Badge, Card, DataTable, Pagination, Select, Tabs } from '@/components/ui'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import { listApplications, listLegacyApplications, STATUS_LABEL, type ApplicationStatus } from '@/services/applications'
 import { formatDate, formatDateTime } from '@/utils/format'
 import { statusTone } from '../student/StudentApplicationsPage'
+
+const PAGE_SIZE = 10
 
 /** Shared by instructors (their track only) and admins (all tracks). The database decides what each role can see. */
 export function ApplicationsListPage({ basePath }: { basePath: '/instructor/applications' | '/admin/applications' }) {
@@ -15,6 +17,8 @@ export function ApplicationsListPage({ basePath }: { basePath: '/instructor/appl
   const legacy = useAsyncData(() => listLegacyApplications(), [])
   const [q, setQ] = useState('')
   const [appQ, setAppQ] = useState('')
+  const [appPage, setAppPage] = useState(1)
+  const [legacyPage, setLegacyPage] = useState(1)
   const appNeedle = appQ.trim().toLowerCase().replace(/^@/, '')
   const appDigits = appNeedle.replace(/\D/g, '')
   // studentName is the @username (falls back to full name for accounts without one).
@@ -30,6 +34,9 @@ export function ApplicationsListPage({ basePath }: { basePath: '/instructor/appl
   const legacyRows = (legacy.data ?? []).filter(
     (l) => !needle || l.fullName.toLowerCase().includes(needle) || (digits.length > 0 && (l.phone ?? '').replace(/\D/g, '').includes(digits)),
   )
+  const appPageRows = appRows.slice((appPage - 1) * PAGE_SIZE, appPage * PAGE_SIZE)
+  const legacyPageRows = legacyRows.slice((legacyPage - 1) * PAGE_SIZE, legacyPage * PAGE_SIZE)
+  const legacyTotal = (legacy.data ?? []).length
   return (
     <>
       <PageHeader
@@ -39,12 +46,18 @@ export function ApplicationsListPage({ basePath }: { basePath: '/instructor/appl
           <Select
             aria-label="Filter by status"
             value={status}
-            onChange={(e) => setStatus(e.target.value as ApplicationStatus | '')}
+            onChange={(e) => {
+              setAppPage(1)
+              setStatus(e.target.value as ApplicationStatus | '')
+            }}
             options={[{ value: '', label: 'All statuses' }, ...(Object.keys(STATUS_LABEL) as ApplicationStatus[]).map((s) => ({ value: s, label: STATUS_LABEL[s] }))]}
           />
         }
       />
       {error && <p role="alert" className="mb-4 rounded-md bg-danger-soft px-3 py-2.5 text-sm text-danger">{error}</p>}
+      <Tabs
+        items={[
+          { id: 'applications', label: `Applications (${(data ?? []).length})`, content: (
       <Card>
         <div className="border-b border-border px-4 py-3">
           <h2 className="text-sm font-semibold text-fg">
@@ -55,14 +68,17 @@ export function ApplicationsListPage({ basePath }: { basePath: '/instructor/appl
             aria-label="Search applications"
             placeholder="Search by username or phone number"
             value={appQ}
-            onChange={(e) => setAppQ(e.target.value)}
+            onChange={(e) => {
+              setAppPage(1)
+              setAppQ(e.target.value)
+            }}
             className="mt-3 w-full max-w-sm rounded-md border border-border bg-surface px-3 py-2 text-sm text-fg"
           />
         </div>
         <DataTable
           caption="Applications"
           loading={loading}
-          rows={appRows}
+          rows={appPageRows}
           rowKey={(r) => r.id}
           emptyTitle={appNeedle ? 'No matching applications' : 'No applications'}
           emptyDescription={appNeedle ? 'Try a different username or phone number.' : 'Applications to your tracks appear here.'}
@@ -79,9 +95,11 @@ export function ApplicationsListPage({ basePath }: { basePath: '/instructor/appl
             { key: 'date', header: 'Applied', cell: (r) => formatDate(r.createdAt) },
           ]}
         />
+        <Pagination page={appPage} pageSize={PAGE_SIZE} total={appRows.length} onPageChange={setAppPage} className="border-t border-border px-4 py-3" />
       </Card>
-      {(legacy.data ?? []).length > 0 && (
-        <Card className="mt-6">
+          ) },
+          ...(legacyTotal > 0 ? [{ id: 'imported', label: `Imported, not signed up (${legacyTotal})`, content: (
+      <Card>
           <div className="border-b border-border px-4 py-3">
             <h2 className="text-sm font-semibold text-fg">Imported applicants, not signed up yet ({needle ? `${legacyRows.length} of ${legacy.data?.length}` : legacy.data?.length})</h2>
             <p className="mt-1 text-xs text-fg-muted">They applied through the old Google Form. Their application moves into the list above as soon as they sign up with the same phone number.</p>
@@ -90,13 +108,16 @@ export function ApplicationsListPage({ basePath }: { basePath: '/instructor/appl
               aria-label="Search imported applicants"
               placeholder="Search by name or phone"
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              onChange={(e) => {
+                setLegacyPage(1)
+                setQ(e.target.value)
+              }}
               className="mt-3 w-full max-w-sm rounded-md border border-border bg-surface px-3 py-2 text-sm text-fg"
             />
           </div>
           {legacyRows.length === 0 && <p className="px-4 py-6 text-sm text-fg-muted">No imported applicants match your search.</p>}
           <ul className="divide-y divide-border">
-            {legacyRows.map((l) => (
+            {legacyPageRows.map((l) => (
               <li key={l.id} className="px-4 py-3">
                 <details>
                   <summary className="cursor-pointer text-sm text-fg">
@@ -116,8 +137,11 @@ export function ApplicationsListPage({ basePath }: { basePath: '/instructor/appl
               </li>
             ))}
           </ul>
+          <Pagination page={legacyPage} pageSize={PAGE_SIZE} total={legacyRows.length} onPageChange={setLegacyPage} className="border-t border-border px-4 py-3" />
         </Card>
-      )}
+          ) }] : []),
+        ]}
+      />
     </>
   )
 }
