@@ -20,7 +20,7 @@ interface Draft {
  * Attendance of one track: pick a session, mark the enrolled students, save, and read the track totals.
  * Who may read and write is enforced by the database, never here.
  */
-export function AttendanceManager({ trackId, studentLink }: { trackId: string; studentLink?: (studentId: string) => string }) {
+export function AttendanceManager({ trackId, studentLink, requireSessionPick }: { trackId: string; studentLink?: (studentId: string) => string; requireSessionPick?: boolean }) {
   const { toast } = useToast()
   const sessions = useAsyncData(() => listSessions(trackId), [trackId])
   const overview = useAsyncData(() => getTrackAttendanceOverview(trackId), [trackId])
@@ -31,7 +31,8 @@ export function AttendanceManager({ trackId, studentLink }: { trackId: string; s
   const [saving, setSaving] = useState(false)
 
   const activeSessions = useMemo(() => (sessions.data ?? []).filter((s) => s.status === 'active'), [sessions.data])
-  const selected = sessionId || activeSessions[0]?.id || ''
+  // requireSessionPick: no implicit session — students stay hidden until one is chosen.
+  const selected = requireSessionPick ? sessionId : sessionId || activeSessions[0]?.id || ''
   const roster = useAsyncData(() => (selected ? getAttendanceRoster(selected) : Promise.resolve([] as RosterRow[])), [selected])
 
   useEffect(() => {
@@ -124,7 +125,7 @@ export function AttendanceManager({ trackId, studentLink }: { trackId: string; s
           <CardHeader title="Record attendance" description="One record per student and session. Saving again updates the same record." />
           <CardBody className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
-              <Select aria-label="Session" value={selected} options={sessionOptions} onChange={(e) => setSessionId(e.target.value)} />
+              <Select aria-label="Session" value={selected} options={sessionOptions} placeholder={requireSessionPick ? 'Choose a session' : undefined} onChange={(e) => setSessionId(e.target.value)} />
               <div className="flex flex-wrap items-center gap-2">
                 <Button variant="secondary" size="sm" onClick={() => markAll('present')}>Mark all present</Button>
                 <Button variant="ghost" size="sm" onClick={() => setDraft({})}>Clear</Button>
@@ -132,23 +133,31 @@ export function AttendanceManager({ trackId, studentLink }: { trackId: string; s
               </div>
             </div>
             {roster.error && <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">{roster.error}</p>}
-            <DataTable columns={rosterColumns} rows={rows} rowKey={(r) => r.studentId} caption="Session roster" loading={roster.loading && !roster.data}
-              emptyTitle="Nobody is enrolled in this track yet" emptyDescription="Students appear here once they are enrolled." />
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-fg-muted">{markedCount} of {rows.length} student(s) marked</p>
-              <Button onClick={() => void save()} loading={saving} data-testid="save-attendance">Save attendance</Button>
-            </div>
+            {requireSessionPick && !selected ? (
+              <EmptyState icon={<CalendarCheckIcon width={24} height={24} />} title="Choose a session" description="Students appear here once you pick the open session above." />
+            ) : (
+              <>
+                <DataTable columns={rosterColumns} rows={rows} rowKey={(r) => r.studentId} caption="Session roster" loading={roster.loading && !roster.data}
+                  emptyTitle="Nobody is enrolled in this track yet" emptyDescription="Students appear here once they are enrolled." />
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-sm text-fg-muted">{markedCount} of {rows.length} student(s) marked</p>
+                  <Button onClick={() => void save()} loading={saving} data-testid="save-attendance">Save attendance</Button>
+                </div>
+              </>
+            )}
           </CardBody>
         </Card>
       )}
 
-      <Card>
-        <CardHeader title="Track attendance" description={overview.data ? `${overview.data.marked} record(s) over ${overview.data.sessions} active session(s) · ${overview.data.attendanceRate ?? 0}% attendance` : undefined} />
-        <CardBody>
-          <DataTable columns={studentColumns} rows={students.data ?? []} rowKey={(r) => r.studentId} caption="Attendance per student" loading={students.loading && !students.data}
-            emptyTitle="No students yet" />
-        </CardBody>
-      </Card>
+      {(!requireSessionPick || selected) && (
+        <Card>
+          <CardHeader title="Track attendance" description={overview.data ? `${overview.data.marked} record(s) over ${overview.data.sessions} active session(s) · ${overview.data.attendanceRate ?? 0}% attendance` : undefined} />
+          <CardBody>
+            <DataTable columns={studentColumns} rows={students.data ?? []} rowKey={(r) => r.studentId} caption="Attendance per student" loading={students.loading && !students.data}
+              emptyTitle="No students yet" />
+          </CardBody>
+        </Card>
+      )}
     </div>
   )
 }

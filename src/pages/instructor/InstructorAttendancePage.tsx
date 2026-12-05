@@ -21,7 +21,7 @@ export function InstructorAttendancePage() {
   return (
     <>
       <PageHeader title="Attendance" description={`Mark the roster of ${data.title} and follow the attendance of your students.`} />
-      <AttendanceManager trackId={data.id} studentLink={(id) => `/instructor/students/${id}`} />
+      <AttendanceManager trackId={data.id} studentLink={(id) => `/instructor/students/${id}`} requireSessionPick />
     </>
   )
 }
