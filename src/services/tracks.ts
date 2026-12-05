@@ -127,16 +127,28 @@ export async function listTrackInstructors(trackId: string): Promise<TrackInstru
   })
 }
 
+/** admin_list_users returns at most 100 rows per call, so page through every user of one role. */
+async function listAllUsersByRole(role: 'student' | 'instructor'): Promise<Record<string, unknown>[]> {
+  const out: Record<string, unknown>[] = []
+  for (let offset = 0; offset < 5000; offset += 100) {
+    const { data, error } = await db().rpc('admin_list_users', { _search: null, _limit: 100, _offset: offset, _role: role })
+    if (error) throw dbError(error)
+    const rows = (data ?? []) as Record<string, unknown>[]
+    out.push(...rows)
+    if (rows.length < 100) break
+  }
+  return out
+}
+
 /** Instructors who have no track yet (an instructor can teach only one track). */
 export async function listAssignableInstructors(): Promise<{ id: string; name: string }[]> {
   const [users, taken] = await Promise.all([
-    db().rpc('admin_list_users', { _search: null, _limit: 200, _offset: 0 }),
+    listAllUsersByRole('instructor'),
     db().from('track_instructors').select('instructor_id'),
   ])
-  if (users.error) throw dbError(users.error)
   if (taken.error) throw dbError(taken.error)
   const used = new Set((taken.data ?? []).map((r) => r.instructor_id))
-  return ((users.data ?? []) as Record<string, unknown>[])
+  return users
     .filter((u) => u.role === 'instructor' && u.is_active && !used.has(u.id as string))
     .map((u) => ({ id: u.id as string, name: ((u.username as string) || (u.full_name as string) || (u.email as string)) }))
 }
@@ -168,17 +180,16 @@ export async function listTrackEnrollments(trackId: string): Promise<TrackEnroll
 /** Students who could be added to this track: student accounts, active, profile complete, not already enrolled. */
 export async function listEnrollableStudents(trackId: string): Promise<{ id: string; name: string }[]> {
   const [users, enrolled] = await Promise.all([
-    db().rpc('admin_list_users', { _search: null, _limit: 200, _offset: 0 }),
+    listAllUsersByRole('student'),
     db().rpc('admin_list_track_enrollments', { _track: trackId }),
   ])
-  if (users.error) throw dbError(users.error)
   if (enrolled.error) throw dbError(enrolled.error)
   const taken = new Set(
     ((enrolled.data ?? []) as Record<string, unknown>[])
       .filter((r) => r.status === 'active' || r.status === 'completed')
       .map((r) => r.student_id as string),
   )
-  return ((users.data ?? []) as Record<string, unknown>[])
+  return users
     .filter((u) => u.role === 'student' && u.is_active && u.profile_completed && !taken.has(u.id as string))
     .map((u) => ({ id: u.id as string, name: ((u.username as string) || (u.full_name as string) || (u.email as string)) }))
 }
