@@ -37,6 +37,7 @@ export function StudentAssignmentPage() {
   const can = canSubmitNow(a, sub)
   const bodyVal = body ?? sub?.body ?? ''
   const linkVal = link ?? sub?.linkUrl ?? ''
+  const hasContent = bodyVal.trim() !== '' || linkVal.trim() !== '' || files.length > 0
 
   async function open(path: string, name: string) {
     try { window.open(await getFileUrl(path, name), '_blank', 'noopener') } catch (e) { toast({ title: 'Could not open the file', description: e instanceof Error ? e.message : undefined, tone: 'error' }) }
@@ -55,7 +56,7 @@ export function StudentAssignmentPage() {
   }
   async function submit() {
     if (!context) return
-    if (!bodyVal.trim() && !linkVal.trim() && files.length === 0 && !(sub && sub.files.length > 0)) return setFormError('Add an answer, a link or a file first.')
+    if (!hasContent) return setFormError('Add an answer, a link or a file first.')
     setFormError(null)
     setBusy(true)
     try {
@@ -125,7 +126,8 @@ export function StudentAssignmentPage() {
                   </FormField>
                 )}
                 {files.length > 0 && <ul className="space-y-1 text-sm">{files.map((f, i) => <li key={i} className="flex items-center justify-between gap-2"><span className="truncate text-fg">{f.name} · {formatBytes(f.size)}</span><Button size="sm" variant="ghost" onClick={() => setFiles(files.filter((_, j) => j !== i))}>Remove</Button></li>)}</ul>}
-                <Button onClick={() => void submit()} loading={busy}>{sub ? 'Replace submission' : 'Submit'}</Button>
+                <Button onClick={() => void submit()} loading={busy} disabled={!hasContent}>{sub ? 'Replace submission' : 'Submit'}</Button>
+                {!hasContent && <p className="text-xs text-fg-muted" data-testid="submit-hint">Add an answer, a link or a file to enable Submit.</p>}
               </div>
             )}
           </CardBody>
