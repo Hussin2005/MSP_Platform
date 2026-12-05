@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { PlusIcon } from '@/components/icons'
 import { Badge, Button, Card, CardBody, CardHeader, Checkbox, DataTable, Dialog, FormField, Input, Select, Skeleton, Textarea, type Column } from '@/components/ui'
 import { useToast } from '@/features/toast/ToastProvider'
@@ -31,7 +32,7 @@ export function PointsManager({ trackId, isAdmin }: { trackId: string; isAdmin: 
 
   const columns: Column<PointTransaction>[] = [
     { key: 'when', header: 'When', cell: (r) => <span className="whitespace-nowrap text-fg-muted">{formatDateTime(r.createdAt)}</span> },
-    { key: 'student', header: 'Student', cell: (r) => <span className="font-medium text-fg">{r.studentName ?? 'Student'}</span> },
+    { key: 'student', header: 'Student', cell: (r) => <Link className="font-medium text-brand hover:underline" to={`${isAdmin ? '/admin/users' : '/instructor/students'}/${r.studentId}`}>{r.studentName ?? 'Student'}</Link> },
     { key: 'points', header: 'Points', align: 'end', cell: (r) => <Badge tone={r.points > 0 ? 'success' : 'danger'}>{r.points > 0 ? `+${r.points}` : r.points}</Badge> },
     { key: 'source', header: 'Source', cell: (r) => <span className="text-fg-muted">{SOURCE_LABEL[r.sourceType] ?? r.sourceType}{r.ruleName ? ` · ${r.ruleName}` : ''}</span> },
     { key: 'reason', header: 'Reason', cell: (r) => <span className="text-fg">{r.reason ?? '—'}</span> },

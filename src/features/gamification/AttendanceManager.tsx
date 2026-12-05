@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { CalendarCheckIcon } from '@/components/icons'
 import { Badge, Button, Card, CardBody, CardHeader, Checkbox, DataTable, EmptyState, Input, Select, Skeleton, type Column } from '@/components/ui'
 import { formatWhen } from '@/features/content/TrackContentManager'
@@ -19,7 +20,7 @@ interface Draft {
  * Attendance of one track: pick a session, mark the enrolled students, save, and read the track totals.
  * Who may read and write is enforced by the database, never here.
  */
-export function AttendanceManager({ trackId }: { trackId: string }) {
+export function AttendanceManager({ trackId, studentLink }: { trackId: string; studentLink?: (studentId: string) => string }) {
   const { toast } = useToast()
   const sessions = useAsyncData(() => listSessions(trackId), [trackId])
   const overview = useAsyncData(() => getTrackAttendanceOverview(trackId), [trackId])
@@ -81,7 +82,7 @@ export function AttendanceManager({ trackId }: { trackId: string }) {
   const sessionOptions = activeSessions.map((s) => ({ value: s.id, label: `Session ${s.sessionNumber} · ${s.title} · ${formatWhen(s)}` }))
 
   const rosterColumns: Column<(typeof rows)[number]>[] = [
-    { key: 'student', header: 'Student', cell: (r) => <span className="font-medium text-fg">{r.fullName}</span> },
+    { key: 'student', header: 'Student', cell: (r) => (studentLink ? <Link className="font-medium text-brand hover:underline" to={studentLink(r.studentId)}>{r.fullName}</Link> : <span className="font-medium text-fg">{r.fullName}</span>) },
     {
       key: 'status', header: 'Status', cell: (r) => (
         <Select aria-label={`Attendance for ${r.fullName}`} className="w-36" value={r.draftStatus ?? ''} placeholder="Not marked"
@@ -102,7 +103,7 @@ export function AttendanceManager({ trackId }: { trackId: string }) {
   ]
 
   const studentColumns: Column<TrackStudentRow>[] = [
-    { key: 'name', header: 'Student', cell: (r) => <span className="font-medium text-fg">{r.fullName}</span> },
+    { key: 'name', header: 'Student', cell: (r) => (studentLink ? <Link className="font-medium text-brand hover:underline" to={studentLink(r.studentId)}>{r.fullName}</Link> : <span className="font-medium text-fg">{r.fullName}</span>) },
     { key: 'present', header: 'Present', align: 'center', cell: (r) => r.present },
     { key: 'late', header: 'Late', align: 'center', cell: (r) => r.late },
     { key: 'absent', header: 'Absent', align: 'center', cell: (r) => r.absent },

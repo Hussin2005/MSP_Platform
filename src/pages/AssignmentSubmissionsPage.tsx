@@ -6,7 +6,7 @@ import { useAsyncData } from '@/hooks/useAsyncData'
 import { getAssignment } from '@/services/assignments'
 
 /** Submissions of one assignment, for the track's instructor or an admin (the database decides who may see them). */
-export function AssignmentSubmissionsPage({ backTo }: { backTo: (trackId: string) => string }) {
+export function AssignmentSubmissionsPage({ backTo, studentLink }: { backTo: (trackId: string) => string; studentLink?: (studentId: string) => string }) {
   const { assignmentId = '' } = useParams()
   const { data, loading, error } = useAsyncData(() => getAssignment(assignmentId), [assignmentId])
   if (loading) return <Skeleton className="h-40 w-full" />
@@ -14,7 +14,7 @@ export function AssignmentSubmissionsPage({ backTo }: { backTo: (trackId: string
   return (
     <>
       <PageHeader title="Submissions" description="Review, grade and give feedback." actions={<BackLink to={backTo(data.trackId)}>Back to assignments</BackLink>} />
-      <SubmissionsReview assignment={data} />
+      <SubmissionsReview assignment={data} studentLink={studentLink} />
     </>
   )
 }

@@ -10,6 +10,7 @@ import { AdminDashboardPage } from '@/pages/admin/AdminDashboardPage'
 import { AdminTrackAssignmentsPage } from '@/pages/admin/AdminTrackAssignmentsPage'
 import { AssignmentSubmissionsPage } from '@/pages/AssignmentSubmissionsPage'
 import { InstructorAssignmentsPage } from '@/pages/instructor/InstructorAssignmentsPage'
+import { InstructorStudentPage } from '@/pages/instructor/InstructorStudentPage'
 import { StudentAssignmentsPage } from '@/pages/student/StudentAssignmentsPage'
 import { StudentAssignmentPage } from '@/pages/student/StudentAssignmentPage'
 import { AdminTrackContentPage } from '@/pages/admin/AdminTrackContentPage'
@@ -89,6 +90,7 @@ export const routes: RouteObject[] = [
             element: <RequireRole roles={['admin', 'instructor']} />,
             children: [
               { path: 'analytics/tracks/:trackId', element: <TrackAnalyticsPage />, handle: { crumb: 'Track analytics' } },
+              { path: 'instructor/students/:studentId', element: <InstructorStudentPage />, handle: { crumb: 'Student' } },
               { path: 'reports', element: <ReportsPage />, handle: { crumb: 'Reports' } },
             ],
           },
@@ -107,7 +109,7 @@ export const routes: RouteObject[] = [
               { path: 'admin/attendance', element: <AdminAttendancePage />, handle: { crumb: 'Attendance' } },
               { path: 'admin/points', element: <AdminPointsPage />, handle: { crumb: 'Points' } },
               { path: 'admin/badges', element: <AdminBadgesPage />, handle: { crumb: 'Badges' } },
-              { path: 'admin/assignments/:assignmentId', element: <AssignmentSubmissionsPage backTo={(t) => `/admin/tracks/${t}/assignments`} />, handle: { crumb: 'Submissions' } },
+              { path: 'admin/assignments/:assignmentId', element: <AssignmentSubmissionsPage backTo={(t) => `/admin/tracks/${t}/assignments`} studentLink={(id) => `/admin/users/${id}`} />, handle: { crumb: 'Submissions' } },
               { path: 'admin/applications/analytics', element: <Navigate to="/admin/applications" replace /> },
               { path: 'admin/applications', element: <ApplicationsListPage basePath="/admin/applications" />, handle: { crumb: 'Applications' } },
               { path: 'admin/applications/:id', element: <ApplicationDetailPage backTo="/admin/applications" />, handle: { crumb: 'Application' } },
@@ -121,7 +123,7 @@ export const routes: RouteObject[] = [
               { path: 'instructor/analytics', element: <InstructorAnalyticsPage />, handle: { crumb: 'Analytics' } },
               { path: 'instructor/track', element: <InstructorTrackPage />, handle: { crumb: 'My track' } },
               { path: 'instructor/assignments', element: <InstructorAssignmentsPage />, handle: { crumb: 'Assignments' } },
-              { path: 'instructor/assignments/:assignmentId', element: <AssignmentSubmissionsPage backTo={() => '/instructor/assignments'} />, handle: { crumb: 'Submissions' } },
+              { path: 'instructor/assignments/:assignmentId', element: <AssignmentSubmissionsPage backTo={() => '/instructor/assignments'} studentLink={(id) => `/instructor/students/${id}`} />, handle: { crumb: 'Submissions' } },
               { path: 'instructor/attendance', element: <InstructorAttendancePage />, handle: { crumb: 'Attendance' } },
               { path: 'instructor/points', element: <InstructorPointsPage />, handle: { crumb: 'Points' } },
               { path: 'instructor/applications', element: <ApplicationsListPage basePath="/instructor/applications" />, handle: { crumb: 'Applications' } },

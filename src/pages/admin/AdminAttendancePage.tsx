@@ -23,7 +23,7 @@ export function AdminAttendancePage() {
       ) : (
         <>
           <TrackPicker tracks={list} value={active} onChange={setTrackId} />
-          <AttendanceManager trackId={active} />
+          <AttendanceManager trackId={active} studentLink={(id) => `/admin/users/${id}`} />
         </>
       )}
     </>

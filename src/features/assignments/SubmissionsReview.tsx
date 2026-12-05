@@ -10,7 +10,7 @@ import { formatDateTime } from '@/utils/format'
 import { formatBytes } from '@/utils/materials'
 
 /** Submissions of one assignment: filter, open files, grade, give feedback, see the grading history. */
-export function SubmissionsReview({ assignment }: { assignment: Assignment }) {
+export function SubmissionsReview({ assignment, studentLink }: { assignment: Assignment; studentLink?: (studentId: string) => string }) {
   const list = useAsyncData(() => listSubmissions(assignment.id), [assignment.id])
   const [filter, setFilter] = useState('all')
   const [search, setSearch] = useState('')
@@ -40,13 +40,13 @@ export function SubmissionsReview({ assignment }: { assignment: Assignment }) {
       {list.loading && !list.data ? <Skeleton className="h-32 w-full" /> : rows.length === 0 ? (
         <Card><EmptyState icon={<ClipboardIcon width={24} height={24} />} title={(list.data ?? []).length === 0 ? 'No submissions yet' : 'No submissions match'} description={(list.data ?? []).length === 0 ? 'Submissions appear here when students send them.' : 'Change the filter or the search.'} /></Card>
       ) : (
-        <ul className="space-y-3">{rows.map((s) => <li key={s.id} data-testid="submission-card"><SubmissionCard assignment={assignment} submission={s} onChanged={list.reload} /></li>)}</ul>
+        <ul className="space-y-3">{rows.map((s) => <li key={s.id} data-testid="submission-card"><SubmissionCard assignment={assignment} submission={s} onChanged={list.reload} studentLink={studentLink} /></li>)}</ul>
       )}
     </div>
   )
 }
 
-function SubmissionCard({ assignment, submission: s, onChanged }: { assignment: Assignment; submission: Submission; onChanged: () => Promise<void> | void }) {
+function SubmissionCard({ assignment, submission: s, onChanged, studentLink }: { assignment: Assignment; submission: Submission; onChanged: () => Promise<void> | void; studentLink?: (studentId: string) => string }) {
   const { toast } = useToast()
   const [score, setScore] = useState(s.score === null ? '' : String(s.score))
   const [feedback, setFeedback] = useState(s.feedback[0]?.body ?? '')
@@ -85,7 +85,7 @@ function SubmissionCard({ assignment, submission: s, onChanged }: { assignment: 
     <Card>
       <CardBody>
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="font-semibold text-fg">{s.studentName}</h3>
+          <h3 className="font-semibold text-fg">{studentLink ? <Link className="text-brand hover:underline" to={studentLink(s.studentId)}>{s.studentName}</Link> : s.studentName}</h3>
           <Badge tone={s.evaluationStatus === 'evaluated' ? 'success' : 'warning'}>{s.evaluationStatus === 'evaluated' ? `Evaluated: ${s.score}/${assignment.maxScore}` : 'Waiting for evaluation'}</Badge>
           {s.isLate && <Badge tone="danger">Late</Badge>}
           {s.version > 1 && <Badge>Version {s.version}</Badge>}
