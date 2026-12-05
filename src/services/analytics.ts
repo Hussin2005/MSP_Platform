@@ -175,10 +175,16 @@ export interface EmailDelivery {
   attempts: number; lastError: string | null; createdAt: string; sentAt: string | null; totalCount: number
 }
 
-export async function getEmailSummary(): Promise<{ pending: number; sent: number; failed: number; total: number }> {
+export interface EmailSummary {
+  pending: number; sent: number; failed: number; total: number
+  /** Account emails the auth server sent (see AuthEmail), counted separately from the outbox. */
+  authConfirmationSent: number; authWaiting: number; authConfirmed: number; authResetSent: number
+}
+
+export async function getEmailSummary(): Promise<EmailSummary> {
   const { data, error } = await db().rpc('admin_email_summary')
   if (error) throw dbError(error)
-  return data as { pending: number; sent: number; failed: number; total: number }
+  return data as EmailSummary
 }
 
 export async function listEmailDeliveries(status: string | null, limit: number, offset: number): Promise<EmailDelivery[]> {
@@ -194,6 +200,20 @@ export async function listEmailDeliveries(status: string | null, limit: number, 
 export async function retryEmail(id: string): Promise<void> {
   const { error } = await db().rpc('admin_retry_email', { _id: id })
   if (error) throw dbError(error)
+}
+
+/** Confirmation, password-reset and email-change emails: sent by Supabase Auth, read from its own send times. */
+export interface AuthEmail {
+  id: string; kind: string; recipientName: string | null; email: string; status: string; sentAt: string; totalCount: number
+}
+
+export async function listAuthEmails(kind: string | null, limit: number, offset: number): Promise<AuthEmail[]> {
+  const { data, error } = await db().rpc('admin_auth_emails', { _kind: kind, _limit: limit, _offset: offset })
+  if (error) throw dbError(error)
+  return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
+    id: r.row_key as string, kind: r.kind as string, recipientName: (r.recipient_name as string | null) ?? null,
+    email: r.email as string, status: r.status as string, sentAt: r.sent_at as string, totalCount: Number(r.total_count),
+  }))
 }
 
 export interface ApplicationBreakdownRow {

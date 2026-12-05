@@ -1,23 +1,37 @@
 import { useState } from 'react'
 import { PageHeader } from '@/components/PageHeader'
-import { Badge, Button, Card, DataTable, Pagination, Select, type Column } from '@/components/ui'
+import { Badge, Button, Card, CardHeader, DataTable, Pagination, Select, type Column } from '@/components/ui'
 import { StatCard } from '@/features/analytics/widgets'
 import { useToast } from '@/features/toast/ToastProvider'
 import { useAsyncData } from '@/hooks/useAsyncData'
-import { getEmailSummary, listEmailDeliveries, retryEmail, type EmailDelivery } from '@/services/analytics'
+import { getEmailSummary, listAuthEmails, listEmailDeliveries, retryEmail, type AuthEmail, type EmailDelivery } from '@/services/analytics'
 
 const PAGE = 15
 const tone = (s: string) => (s === 'sent' ? 'success' : s === 'failed' ? 'danger' : 'warning')
 
-/** Delivery status of application emails. Bodies are never shown here. */
+const ACCOUNT_KIND: Record<string, string> = {
+  email_confirmation: 'Email confirmation',
+  password_reset: 'Password reset',
+  email_change: 'Email change',
+}
+/** A confirmation is only done when the address is confirmed; the link emails are sent by the auth server. */
+const accountStatus = (r: AuthEmail) => (r.kind === 'email_confirmation' ? (r.status === 'confirmed' ? 'Confirmed' : 'Not confirmed yet') : 'Sent')
+const accountTone = (r: AuthEmail) => (r.status === 'waiting' ? 'warning' : 'success')
+
+/** Delivery of platform emails: the application/invitation queue, then the account emails the auth server sends. */
 export function AdminEmailsPage() {
   const { toast } = useToast()
   const [status, setStatus] = useState('')
   const [page, setPage] = useState(1)
+  const [kind, setKind] = useState('')
+  const [accountPage, setAccountPage] = useState(1)
   const summary = useAsyncData(getEmailSummary, [])
   const list = useAsyncData(() => listEmailDeliveries(status || null, PAGE, (page - 1) * PAGE), [status, page])
+  const account = useAsyncData(() => listAuthEmails(kind || null, PAGE, (accountPage - 1) * PAGE), [kind, accountPage])
   const rows = list.data ?? []
   const total = rows[0]?.totalCount ?? 0
+  const accountRows = account.data ?? []
+  const accountTotal = accountRows[0]?.totalCount ?? 0
 
   async function retry(id: string) {
     try { await retryEmail(id); toast({ title: 'Email queued again', tone: 'success' }); void list.reload(); void summary.reload() }
@@ -34,23 +48,52 @@ export function AdminEmailsPage() {
     { key: 'act', header: '', align: 'end', cell: (r) => (r.status === 'failed' ? <Button size="sm" variant="secondary" onClick={() => void retry(r.id)}>Retry</Button> : null) },
   ]
 
+  const accountColumns: Column<AuthEmail>[] = [
+    { key: 'kind', header: 'Type', cell: (r) => ACCOUNT_KIND[r.kind] ?? r.kind.replace(/_/g, ' ') },
+    { key: 'to', header: 'Recipient', cell: (r) => <div><p className="font-medium text-fg">{r.recipientName || r.email}</p><p className="text-xs text-fg-muted">{r.email}</p></div> },
+    { key: 'status', header: 'Status', cell: (r) => <Badge tone={accountTone(r)}>{accountStatus(r)}</Badge> },
+    { key: 'at', header: 'Sent', cell: (r) => new Date(r.sentAt).toLocaleString() },
+  ]
+
   return (
     <>
-      <PageHeader title="Email delivery" description="Status of application emails sent to instructors, admins and students." />
+      <PageHeader title="Email delivery" description="Application, invitation and account emails: what the platform queued and what Supabase Auth sent." />
       <div className="mb-4 grid gap-4 sm:grid-cols-3">
         <StatCard label="Sent" value={summary.data?.sent} testId="em-sent" />
         <StatCard label="Queued" value={summary.data?.pending} testId="em-pending" />
         <StatCard label="Failed" value={summary.data?.failed} testId="em-failed" />
       </div>
       {(list.error || summary.error) && <p role="alert" className="mb-4 rounded-md bg-danger-soft px-3 py-2.5 text-sm text-danger">{list.error ?? summary.error}</p>}
-      <Card>
-        <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3">
-          <p className="text-sm text-fg-muted">Failed emails are retried automatically up to 5 times. You can queue them again here.</p>
-          <Select aria-label="Status filter" className="w-40" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }}
-            options={[{ value: '', label: 'All' }, { value: 'pending', label: 'Queued' }, { value: 'sent', label: 'Sent' }, { value: 'failed', label: 'Failed' }]} />
-        </div>
+      <Card className="mb-6">
+        <CardHeader
+          title="Application and invitation emails"
+          description="Queued by the platform and sent through the platform's Gmail. Failed emails are retried automatically up to 5 times."
+          action={
+            <Select aria-label="Status filter" className="w-40" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }}
+              options={[{ value: '', label: 'All' }, { value: 'pending', label: 'Queued' }, { value: 'sent', label: 'Sent' }, { value: 'failed', label: 'Failed' }]} />
+          }
+        />
         <DataTable columns={columns} rows={rows} rowKey={(r) => r.id} caption="Email deliveries" loading={list.loading && !list.data} emptyTitle="No emails yet" emptyDescription="Application emails appear here once they are queued." />
         {total > PAGE && <Pagination page={page} pageSize={PAGE} total={total} onPageChange={setPage} />}
+      </Card>
+
+      <div className="mb-4 grid gap-4 sm:grid-cols-3">
+        <StatCard label="Confirmations sent" value={summary.data?.authConfirmationSent} testId="em-auth-confirmations" />
+        <StatCard label="Waiting to confirm" value={summary.data?.authWaiting} testId="em-auth-waiting" />
+        <StatCard label="Password resets" value={summary.data?.authResetSent} testId="em-auth-resets" />
+      </div>
+      {account.error && <p role="alert" className="mb-4 rounded-md bg-danger-soft px-3 py-2.5 text-sm text-danger">{account.error}</p>}
+      <Card>
+        <CardHeader
+          title="Account emails"
+          description="Confirmation, password-reset and email-change emails. Supabase Auth sends these itself, to the address on the account; the latest email to each address is listed, and they cannot be retried from here."
+          action={
+            <Select aria-label="Account email filter" className="w-44" value={kind} onChange={(e) => { setKind(e.target.value); setAccountPage(1) }}
+              options={[{ value: '', label: 'All' }, { value: 'email_confirmation', label: 'Email confirmation' }, { value: 'password_reset', label: 'Password reset' }, { value: 'email_change', label: 'Email change' }]} />
+          }
+        />
+        <DataTable columns={accountColumns} rows={accountRows} rowKey={(r) => r.id} caption="Account emails" loading={account.loading && !account.data} emptyTitle="No account emails yet" emptyDescription="Confirmation and password-reset emails appear here once Supabase Auth sends one." />
+        {accountTotal > PAGE && <Pagination page={accountPage} pageSize={PAGE} total={accountTotal} onPageChange={setAccountPage} />}
       </Card>
     </>
   )

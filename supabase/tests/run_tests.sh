@@ -13,3 +13,4 @@ $P -d msp_test -f supabase/tests/phase5_tests.sql
 $P -d msp_test -f supabase/tests/phase6_tests.sql
 $P -d msp_test -f supabase/tests/phase7_tests.sql
 $P -d msp_test -f supabase/tests/phase8_tests.sql
+$P -d msp_test -f supabase/tests/auth_email_tests.sql
