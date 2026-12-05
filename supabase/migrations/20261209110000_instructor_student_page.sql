@@ -1,7 +1,7 @@
 -- One student as seen by their instructor: profile, the connecting track, session attendance,
 -- assignment submissions and track points. The caller must instruct the student (or be an admin).
 
-create function public.instructor_get_student(_student uuid)
+create or replace function public.instructor_get_student(_student uuid)
 returns jsonb language plpgsql stable security definer set search_path = ''
 as $$
 declare
@@ -23,14 +23,14 @@ begin
   join public.track_enrollments te on te.track_id = ti.track_id and te.student_id = _student
   join public.tracks t on t.id = ti.track_id
   where ti.instructor_id = auth.uid()
-  order by te.created_at desc
+  order by te.enrolled_at desc
   limit 1;
   -- An admin has no teaching connection; fall back to the student's latest track.
   if t_id is null and public.is_admin() then
     select te.track_id, t.title into t_id, t_title
     from public.track_enrollments te join public.tracks t on t.id = te.track_id
     where te.student_id = _student
-    order by te.created_at desc
+    order by te.enrolled_at desc
     limit 1;
   end if;
 
