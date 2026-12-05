@@ -45,7 +45,7 @@ export function StudentTrackPage() {
 
       <div className="mb-4 grid gap-4 md:grid-cols-3">
         <Card>
-          <CardHeader title="Progress" description={`${summary.sessionsCompleted} of ${summary.sessionsTotal} sessions completed`} />
+          <CardHeader title="Progress" description={`${summary.sessionsCompleted} of ${summary.sessionsTotal} sessions attended`} />
           <CardBody>
             <p className="text-3xl font-semibold text-fg" data-testid="progress-pct">{summary.progressPct}%</p>
             <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={summary.progressPct} aria-valuemin={0} aria-valuemax={100} aria-label="Track progress">

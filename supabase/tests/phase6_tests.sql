@@ -202,8 +202,8 @@ select tests.works('...but can be archived', $q$update public.track_sessions set
 select tests.works('instructor adds a past session', $q$insert into public.track_sessions(track_id,title,starts_at,ends_at) values ('e0000000-0000-0000-0000-000000000001','Past1', now() - interval '2 days', now() - interval '2 days' + interval '2 hours')$q$);
 select tests.as_user('c0000000-0000-0000-0000-000000000001');
 select tests.ok('summary: total counts active sessions only', (public.track_learning_summary('e0000000-0000-0000-0000-000000000001')->>'sessions_total')::int = 27);
-select tests.ok('summary: 1 completed session is in the past (archived S3 excluded)', (public.track_learning_summary('e0000000-0000-0000-0000-000000000001')->>'sessions_completed')::int = 1);
-select tests.ok('summary: progress is a rounded percentage', (public.track_learning_summary('e0000000-0000-0000-0000-000000000001')->>'progress_pct')::int = 4);
+select tests.ok('summary: student progress counts only attended active sessions (attendance was on archived S3, so 0)', (public.track_learning_summary('e0000000-0000-0000-0000-000000000001')->>'sessions_completed')::int = 0);
+select tests.ok('summary: student progress percentage follows attendance', (public.track_learning_summary('e0000000-0000-0000-0000-000000000001')->>'progress_pct')::int = 0);
 select tests.ok('summary: own attendance and assignments', (public.track_learning_summary('e0000000-0000-0000-0000-000000000001')->'attendance'->>'present')::int = 1
   and (public.track_learning_summary('e0000000-0000-0000-0000-000000000001')->'assignments'->>'total')::int = 1);
 select tests.ok('summary lists the instructor', (public.track_learning_summary('e0000000-0000-0000-0000-000000000001')->'instructors'->0->>'name') = 'Inst X');
