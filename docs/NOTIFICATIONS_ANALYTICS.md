@@ -17,8 +17,9 @@ Tests: `scripts/e2e/phase9-api.mjs` (real API, 147 checks), `scripts/e2e/phase9-
 - Pages: `/admin`, `/instructor/analytics`, `/analytics/tracks/:trackId`.
 
 ## Reports
-- `report_applications`, `report_attendance`, `report_submissions`, `report_students`: manager-only, paginated (max 1000 per call), names and learning data only. No emails and no application text; the applications report carries the applicant's phone number, which the track's reviewers already see on the application page.
-- `/reports` builds CSV in the browser page by page (500 rows per request, 50,000 max). Cells starting with `= + - @` are neutralised against spreadsheet formulas.
+- `report_applications`, `report_attendance`, `report_submissions`, `report_students`: manager-only, paginated (max 1000 per call), names and learning data only. No emails and no application text; every report carries the student's phone number, which the track's reviewers already see on the application page.
+- `report_all_applications`, `report_all_attendance`, `report_all_submissions`, `report_all_students`: the same four reports for every track at once, admin only (`is_admin()`). Same columns plus `track_title` first; ordered by track, then the single-track order.
+- `/reports` builds CSV in the browser page by page (500 rows per request, 50,000 max). An admin picks one track or "All tracks" (the default for an admin), and the all-tracks sheet starts with a Track column. Cells starting with `= + - @` are neutralised against spreadsheet formulas.
 
 ## Performance
 Aggregates run once per request with grouped CTEs (no per-track queries). New indexes: applications by track and date, enrollments by track and status, attendance by track and status, audit log by date, notifications by user and category, outbox by status. Lists are paginated; the frontend never loads whole tables.

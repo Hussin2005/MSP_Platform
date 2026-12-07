@@ -111,28 +111,33 @@ export async function getTrackAnalytics(trackId: string): Promise<TrackAnalytics
 
 export type ReportKind = 'applications' | 'attendance' | 'submissions' | 'students'
 
-interface ReportDef { rpc: string; headers: string[]; row: (r: Record<string, unknown>) => unknown[] }
+interface ReportDef { rpc: string; allRpc: string; headers: string[]; row: (r: Record<string, unknown>) => unknown[] }
 
+/** `allRpc` is the same report for every track, admin only, returning the same columns plus `track_title`. */
 const REPORTS: Record<ReportKind, ReportDef> = {
   applications: {
     rpc: 'report_applications',
+    allRpc: 'report_all_applications',
     headers: ['Student', 'Phone', 'Status', 'Applied at', 'Interview at'],
     row: (r) => [r.student_name, r.phone, r.status, r.applied_at, r.interview_at],
   },
   attendance: {
     rpc: 'report_attendance',
-    headers: ['Session number', 'Session', 'Session date', 'Student', 'Status', 'Note', 'Marked at'],
-    row: (r) => [r.session_number, r.session_title, r.session_date, r.student_name, r.status, r.note, r.marked_at],
+    allRpc: 'report_all_attendance',
+    headers: ['Session number', 'Session', 'Session date', 'Student', 'Phone', 'Status', 'Note', 'Marked at'],
+    row: (r) => [r.session_number, r.session_title, r.session_date, r.student_name, r.phone, r.status, r.note, r.marked_at],
   },
   submissions: {
     rpc: 'report_submissions',
-    headers: ['Assignment', 'Student', 'Submitted at', 'Late', 'Evaluation', 'Score', 'Max score'],
-    row: (r) => [r.assignment_title, r.student_name, r.submitted_at, r.is_late ? 'yes' : 'no', r.evaluation_status, r.score, r.max_score],
+    allRpc: 'report_all_submissions',
+    headers: ['Assignment', 'Student', 'Phone', 'Submitted at', 'Late', 'Evaluation', 'Score', 'Max score'],
+    row: (r) => [r.assignment_title, r.student_name, r.phone, r.submitted_at, r.is_late ? 'yes' : 'no', r.evaluation_status, r.score, r.max_score],
   },
   students: {
     rpc: 'report_students',
-    headers: ['Student', 'Enrollment', 'Points', 'Present', 'Late', 'Absent', 'Excused', 'Attendance rate %'],
-    row: (r) => [r.student_name, r.enrollment, r.points, r.present, r.late, r.absent, r.excused, r.attendance_rate],
+    allRpc: 'report_all_students',
+    headers: ['Student', 'Phone', 'Enrollment', 'Points', 'Present', 'Late', 'Absent', 'Excused', 'Attendance rate %'],
+    row: (r) => [r.student_name, r.phone, r.enrollment, r.points, r.present, r.late, r.absent, r.excused, r.attendance_rate],
   },
 }
 
@@ -146,19 +151,24 @@ export const REPORT_LABELS: Record<ReportKind, string> = {
 const PAGE = 500
 const MAX_ROWS = 50000
 
-/** Builds one report as CSV text, one page at a time (never the whole table in a single request). */
-export async function buildReportCsv(kind: ReportKind, trackId: string): Promise<{ csv: string; rows: number }> {
+/**
+ * Builds one report as CSV text, one page at a time (never the whole table in a single request).
+ * `trackId === null` means every track: admin only, and the sheet starts with a Track column.
+ */
+export async function buildReportCsv(kind: ReportKind, trackId: string | null): Promise<{ csv: string; rows: number }> {
   const def = REPORTS[kind]
   const out: unknown[][] = []
   for (let offset = 0; offset < MAX_ROWS; offset += PAGE) {
-    const { data, error } = await db().rpc(def.rpc, { _track: trackId, _limit: PAGE, _offset: offset })
+    const { data, error } = trackId
+      ? await db().rpc(def.rpc, { _track: trackId, _limit: PAGE, _offset: offset })
+      : await db().rpc(def.allRpc, { _limit: PAGE, _offset: offset })
     if (error) throw dbError(error)
     const rows = (data ?? []) as Record<string, unknown>[]
-    for (const r of rows) out.push(def.row(r))
+    for (const r of rows) out.push(trackId ? def.row(r) : [r.track_title, ...def.row(r)])
     const total = rows.length ? Number(rows[0].total_count) : 0
     if (rows.length < PAGE || out.length >= total) break
   }
-  return { csv: toCsv(def.headers, out), rows: out.length }
+  return { csv: toCsv(trackId ? def.headers : ['Track', ...def.headers], out), rows: out.length }
 }
 
 export function trackSummariesCsv(rows: TrackSummary[]): string {

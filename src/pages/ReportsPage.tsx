@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { PageHeader } from '@/components/PageHeader'
 import { Button, Card, CardBody, CardHeader, EmptyState, Select } from '@/components/ui'
+import { useAuth } from '@/features/auth/AuthProvider'
 import { useToast } from '@/features/toast/ToastProvider'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import { REPORT_LABELS, buildReportCsv, listTrackSummaries, type ReportKind } from '@/services/analytics'
@@ -14,23 +15,37 @@ const DESCRIPTIONS: Record<ReportKind, string> = {
   students: 'Enrolled students with points and attendance totals.',
 }
 
-/** CSV reports for the tracks the signed-in admin or instructor may manage. The database enforces that. */
+/** The picker value for "every track". Admin only; the database enforces that too. */
+const ALL_TRACKS = '__all__'
+
+/**
+ * CSV reports for the tracks the signed-in admin or instructor may manage. An admin can also export one report
+ * covering every track at once, which adds a Track column to the same sheet. The database enforces who may see what.
+ */
 export function ReportsPage() {
   const { toast } = useToast()
+  const { context } = useAuth()
   const [params] = useSearchParams()
   const tracks = useAsyncData(listTrackSummaries, [])
+  const isAdmin = context?.role === 'admin'
   const [picked, setPicked] = useState(params.get('track') ?? '')
   const [busy, setBusy] = useState<ReportKind | null>(null)
   const list = tracks.data ?? []
-  const trackId = picked && list.some((t) => t.trackId === picked) ? picked : list[0]?.trackId ?? ''
-  const track = list.find((t) => t.trackId === trackId)
+  const options = [...(isAdmin ? [{ value: ALL_TRACKS, label: 'All tracks' }] : []), ...list.map((t) => ({ value: t.trackId, label: t.title }))]
+  const valid = picked === ALL_TRACKS && isAdmin ? ALL_TRACKS : list.some((t) => t.trackId === picked) ? picked : ''
+  // An admin opens on All tracks; an instructor on their first track.
+  const selection = valid || (isAdmin ? ALL_TRACKS : list[0]?.trackId ?? '')
+  const allTracks = selection === ALL_TRACKS
+  const track = allTracks ? undefined : list.find((t) => t.trackId === selection)
+  const ready = allTracks || Boolean(track)
 
   async function run(kind: ReportKind) {
-    if (!track) return
+    if (!ready) return
     setBusy(kind)
     try {
-      const { csv, rows } = await buildReportCsv(kind, track.trackId)
-      downloadCsv(`${safeFileName(track.title)}-${kind}.csv`, csv)
+      const { csv, rows } = await buildReportCsv(kind, allTracks ? null : track!.trackId)
+      const name = allTracks ? `all-tracks-${kind}` : `${safeFileName(track!.title)}-${kind}`
+      downloadCsv(`${name}.csv`, csv)
       toast({ title: `${REPORT_LABELS[kind]}: ${rows} rows exported`, tone: 'success' })
     } catch (e) {
       toast({ title: e instanceof Error ? e.message : 'Could not build the report', tone: 'error' })
@@ -41,19 +56,20 @@ export function ReportsPage() {
 
   return (
     <>
-      <PageHeader title="Reports" description="Export CSV reports for your tracks." />
+      <PageHeader title="Reports" description={isAdmin ? 'Export CSV reports for one track or for every track at once.' : 'Export CSV reports for your tracks.'} />
       {tracks.error && <p role="alert" className="mb-4 rounded-md bg-danger-soft px-3 py-2.5 text-sm text-danger">{tracks.error}</p>}
-      {list.length === 0 && !tracks.loading ? (
+      {list.length === 0 && !isAdmin && !tracks.loading ? (
         <Card><EmptyState title="No tracks to report on" description="Reports are available for tracks you manage." /></Card>
       ) : (
         <>
-          <Select aria-label="Track" className="mb-4 w-72" value={trackId} options={list.map((t) => ({ value: t.trackId, label: t.title }))} onChange={(e) => setPicked(e.target.value)} />
+          <Select aria-label="Track" className="mb-2 w-72" value={selection} options={options} onChange={(e) => setPicked(e.target.value)} />
+          {allTracks && <p className="mb-4 text-sm text-fg-muted">Every track in one sheet. The first column is the track name; the other columns are the same as a single-track report.</p>}
           <div className="grid gap-4 sm:grid-cols-2">
             {(Object.keys(REPORT_LABELS) as ReportKind[]).map((k) => (
               <Card key={k}>
                 <CardHeader title={REPORT_LABELS[k]} description={DESCRIPTIONS[k]} />
                 <CardBody>
-                  <Button variant="secondary" loading={busy === k} disabled={!track || busy !== null} onClick={() => void run(k)} data-testid={`report-${k}`}>Download CSV</Button>
+                  <Button variant="secondary" loading={busy === k} disabled={!ready || busy !== null} onClick={() => void run(k)} data-testid={`report-${k}`}>Download CSV</Button>
                 </CardBody>
               </Card>
             ))}
