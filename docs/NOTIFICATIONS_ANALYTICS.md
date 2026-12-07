@@ -17,7 +17,7 @@ Tests: `scripts/e2e/phase9-api.mjs` (real API, 147 checks), `scripts/e2e/phase9-
 - Pages: `/admin`, `/instructor/analytics`, `/analytics/tracks/:trackId`.
 
 ## Reports
-- `report_applications`, `report_attendance`, `report_submissions`, `report_students`: manager-only, paginated (max 1000 per call), names and learning data only (no emails, phones or application text).
+- `report_applications`, `report_attendance`, `report_submissions`, `report_students`: manager-only, paginated (max 1000 per call), names and learning data only. No emails and no application text; the applications report carries the applicant's phone number, which the track's reviewers already see on the application page.
 - `/reports` builds CSV in the browser page by page (500 rows per request, 50,000 max). Cells starting with `= + - @` are neutralised against spreadsheet formulas.
 
 ## Performance

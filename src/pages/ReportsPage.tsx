@@ -8,7 +8,7 @@ import { REPORT_LABELS, buildReportCsv, listTrackSummaries, type ReportKind } fr
 import { downloadCsv, safeFileName } from '@/utils/csv'
 
 const DESCRIPTIONS: Record<ReportKind, string> = {
-  applications: 'Student name, status and dates. No contact details or application text.',
+  applications: 'Student name, phone number, status and application/interview dates. No email or application text.',
   attendance: 'Every attendance record by session and student.',
   submissions: 'Submissions with lateness, evaluation status and score.',
   students: 'Enrolled students with points and attendance totals.',

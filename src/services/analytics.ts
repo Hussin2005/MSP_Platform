@@ -116,8 +116,8 @@ interface ReportDef { rpc: string; headers: string[]; row: (r: Record<string, un
 const REPORTS: Record<ReportKind, ReportDef> = {
   applications: {
     rpc: 'report_applications',
-    headers: ['Student', 'Status', 'Applied at', 'Decided at', 'Interview at'],
-    row: (r) => [r.student_name, r.status, r.applied_at, r.decided_at, r.interview_at],
+    headers: ['Student', 'Phone', 'Status', 'Applied at', 'Interview at'],
+    row: (r) => [r.student_name, r.phone, r.status, r.applied_at, r.interview_at],
   },
   attendance: {
     rpc: 'report_attendance',
