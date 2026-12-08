@@ -201,11 +201,12 @@ export function RegisterPage() {
           <h1 className="text-2xl font-semibold text-fg">
             {invitedAsInstructor ? 'Create your instructor account' : 'Create your student account'}
           </h1>
-          <p className="mt-1 text-sm text-fg-muted">
-            {invitedAsInstructor
-              ? 'You were invited as an instructor. Register with the email address the invitation was sent to, then sign in. Instructor access is granted automatically.'
-              : 'Instructors are invited by an administrator and use the same page with their invited email.'}
-          </p>
+          {invitedAsInstructor && (
+            <p className="mt-1 text-sm text-fg-muted">
+              You were invited as an instructor. Register with the email address the invitation was sent to, then sign in. Instructor access is granted
+              automatically.
+            </p>
+          )}
         </div>
         <NotConfiguredBanner />
         {formError && (
