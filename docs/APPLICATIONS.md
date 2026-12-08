@@ -13,6 +13,19 @@ Students apply to a track; the track's instructors (or an admin) review, optiona
 - The reviewer view (`list_applications`) returns the applicant's phone and email, so the track's instructors can call them and agree an interview time. The Applications list shows the number as a call link, with a WhatsApp link when the number already carries a country code. Nothing is exposed to anyone else: a student never sees other applicants, and a number is only readable through this function for tracks the caller manages.
 - Track content stays closed until an `active` or `completed` `track_enrollments` row exists (existing RLS). A pending, interviewed or rejected application grants nothing.
 
+## Applying while signing up
+A student can do everything from `/register`: create the account, enter their details, pick one or more tracks and answer the application questions once. The same answers become an application to every track picked.
+
+The account cannot act before the email is confirmed, so nothing is written to `track_applications` at that point. The answers travel in the signup metadata and `apply_signup_answers()` turns them into rows the moment the email is confirmed (and immediately, if confirmation is switched off):
+
+- The profile is completed from the same details (phone, university, department, academic year), so the student does not land on `/complete-profile`. Nothing already filled in is overwritten, and the profile only counts as complete when every required field is valid.
+- Imported Google Form applications are claimed by phone first, exactly as they are when the profile is completed from the profile page.
+- One application per picked track, under the same rules as `apply_to_track`: published track only, no application without a completed profile, statement and experience 1 to 1000 characters, an answer on prior student activity (details required on Yes, saved as N/A on No), comments up to 1000 characters.
+- A track the student already has an active application for (an imported one, or one sent earlier) is left alone: the answers already on record win, and nothing is duplicated.
+- Every value in the metadata is untrusted input. Anything invalid skips that application and never blocks the confirmation, so a bad payload just means the student applies later from Browse tracks.
+
+The track list on the page comes from `signup_tracks()`, a public RPC that returns published tracks only (id, title, category, description). Nothing else about a track is exposed to a visitor, and the `tracks` table itself still needs a session.
+
 ## Notifications (in-app, guaranteed)
 Written by a trigger in the same transaction as the change, so they cannot be lost:
 - New application: every instructor of the track. If the track has no instructor, every admin.

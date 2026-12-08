@@ -1,0 +1,166 @@
+-- Sign up in one flow: the answers collected on the sign-up page become a profile and one
+-- application per chosen track when the email is confirmed.
+-- Run after all migrations on a scratch database (see run_tests.sh).
+begin;
+create schema tests;
+grant usage on schema tests to public;
+create table tests.results (n serial, name text, ok boolean, detail text);
+grant all on tests.results to public;
+grant usage on sequence tests.results_n_seq to public;
+
+create function tests.as_user(u uuid) returns void language plpgsql as $$
+begin perform set_config('request.jwt.claim.sub', u::text, true); execute 'set local role authenticated'; end $$;
+create function tests.as_anon() returns void language plpgsql as $$
+begin perform set_config('request.jwt.claim.sub', '', true); execute 'set local role anon'; end $$;
+create function tests.as_owner() returns void language plpgsql as $$
+begin execute 'reset role'; perform set_config('request.jwt.claim.sub', '', true); end $$;
+create function tests.ok(_name text, _cond boolean) returns void language plpgsql as $$
+begin insert into tests.results(name, ok) values (_name, coalesce(_cond, false)); end $$;
+create function tests.fails(_name text, _sql text) returns void language plpgsql as $$
+begin
+  begin
+    execute _sql;
+    insert into tests.results(name, ok, detail) values (_name, false, 'statement succeeded but should have failed');
+  exception when others then
+    insert into tests.results(name, ok, detail) values (_name, true, sqlstate);
+  end;
+end $$;
+create function tests.count_is(_name text, _sql text, _expected bigint) returns void language plpgsql as $$
+declare c bigint;
+begin
+  execute 'select count(*) from (' || _sql || ') q' into c;
+  insert into tests.results(name, ok, detail) values (_name, c = _expected, 'got ' || c || ', expected ' || _expected);
+end $$;
+
+-- ---------- fixtures ----------
+insert into auth.users (id, email, raw_user_meta_data) values
+ ('b0000000-0000-0000-0000-00000000000b','inst@t.test','{"full_name":"Inst One"}');
+insert into public.user_roles(user_id, role) values ('b0000000-0000-0000-0000-00000000000b','instructor');
+delete from public.user_roles where user_id = 'b0000000-0000-0000-0000-00000000000b' and role = 'student';
+insert into public.tracks(id,title,status,category,description) values
+ ('e0000000-0000-0000-0000-00000000000a','Track Signup','published','OC','A track to sign up for'),
+ ('e0000000-0000-0000-0000-00000000000c','Track Signup Two','published','AC',null),
+ ('e0000000-0000-0000-0000-00000000000b','Track Hidden','draft','OC',null);
+insert into public.track_instructors(track_id,instructor_id) values
+ ('e0000000-0000-0000-0000-00000000000a','b0000000-0000-0000-0000-00000000000b');
+
+-- ---------- the public track list ----------
+select tests.as_anon();
+select tests.ok('anon can call signup_tracks', (select count(*) from public.signup_tracks()) >= 1);
+select tests.count_is('signup_tracks lists published tracks only', $q$select 1 from public.signup_tracks() where id = 'e0000000-0000-0000-0000-00000000000b'$q$, 0);
+select tests.ok('signup_tracks exposes only id, title, category, description',
+  (select proargnames = array['id','title','category','description'] from pg_proc
+    where proname='signup_tracks' and pronamespace='public'::regnamespace));
+select tests.fails('anon still cannot read the tracks table', 'select * from public.tracks');
+select tests.as_owner();
+
+-- ---------- sign up answering the questions once for two tracks ----------
+insert into auth.users (id, email, raw_user_meta_data) values
+ ('d0000000-0000-0000-0000-000000000001','signup1@t.test', $json${
+   "full_name":"Signup One","username":"signup_one","phone":"+20 100 111 2233",
+   "university":"Cairo University","department":"IS","academic_year":"Year 3",
+   "track_ids":"e0000000-0000-0000-0000-00000000000a,e0000000-0000-0000-0000-00000000000c",
+   "statement":"I want to join these tracks","experience":"Two years of projects",
+   "has_prior_activity":"true","prior_activity_details":"Student union","comments":"Thanks"}$json$);
+
+select tests.ok('signup creates the profile', exists (select 1 from public.profiles where id = 'd0000000-0000-0000-0000-000000000001'));
+select tests.ok('signup keeps the username', (select username from public.profiles where id = 'd0000000-0000-0000-0000-000000000001') = 'signup_one');
+select tests.ok('signup always creates a student, never the role in the metadata', (select array_agg(role::text) from public.user_roles where user_id = 'd0000000-0000-0000-0000-000000000001') = array['student']);
+select tests.count_is('nothing is written before the email is confirmed', $q$select 1 from public.track_applications where student_id = 'd0000000-0000-0000-0000-000000000001'$q$, 0);
+select tests.ok('the profile is not completed before confirmation', (select profile_completed_at is null from public.profiles where id = 'd0000000-0000-0000-0000-000000000001'));
+
+update auth.users set email_confirmed_at = now() where id = 'd0000000-0000-0000-0000-000000000001';
+
+select tests.ok('confirming completes the profile from the signup details',
+  (select profile_completed_at is not null and phone = '+20 100 111 2233' and university = 'Cairo University'
+          and department = 'IS' and academic_year = 'Year 3'
+     from public.profiles where id = 'd0000000-0000-0000-0000-000000000001'));
+select tests.count_is('the answers become one application per chosen track', $q$select 1 from public.track_applications where student_id = 'd0000000-0000-0000-0000-000000000001'$q$, 2);
+select tests.ok('both applications carry the same answers',
+  (select count(*) = 2 and bool_and(status = 'pending' and statement = 'I want to join these tracks'
+          and experience = 'Two years of projects' and has_prior_activity and prior_activity_details = 'Student union'
+          and comments = 'Thanks')
+     from public.track_applications where student_id = 'd0000000-0000-0000-0000-000000000001'));
+select tests.count_is('confirming again does not duplicate them', $q$select 1 from public.track_applications where student_id = 'd0000000-0000-0000-0000-000000000001'$q$, 2);
+
+-- the track's instructor sees its own application exactly like one sent from the catalogue
+select tests.as_user('b0000000-0000-0000-0000-00000000000b');
+select tests.count_is('the instructor sees only the application to their own track', $q$select 1 from public.list_applications()$q$, 1);
+select tests.as_owner();
+
+-- ---------- "no" answers ----------
+insert into auth.users (id, email, raw_user_meta_data) values
+ ('d0000000-0000-0000-0000-000000000002','signup2@t.test', $json${
+   "full_name":"Signup Two","username":"signup_two","phone":"+20 100 111 2244",
+   "university":"Ain Shams","academic_year":"Year 1",
+   "track_ids":"e0000000-0000-0000-0000-00000000000a",
+   "statement":"Why not","experience":"Some","has_prior_activity":"false"}$json$);
+update auth.users set email_confirmed_at = now() where id = 'd0000000-0000-0000-0000-000000000002';
+select tests.ok('a "no" answer stores N/A as its details',
+  (select prior_activity_details = 'N/A' from public.track_applications where student_id = 'd0000000-0000-0000-0000-000000000002'));
+
+-- ---------- what is refused ----------
+insert into auth.users (id, email, raw_user_meta_data) values
+ ('d0000000-0000-0000-0000-000000000003','signup3@t.test', $json${
+   "full_name":"Signup Three","username":"signup_three","phone":"+20 100 111 2255",
+   "university":"Helwan","academic_year":"Year 2",
+   "track_ids":"e0000000-0000-0000-0000-00000000000b",
+   "statement":"Draft","experience":"Some","has_prior_activity":"false"}$json$),
+ ('d0000000-0000-0000-0000-000000000004','signup4@t.test', $json${
+   "full_name":"Signup Four","username":"signup_four","phone":"+20 100 111 2266",
+   "university":"Helwan","academic_year":"Year 2",
+   "track_ids":"e0000000-0000-0000-0000-00000000000a",
+   "statement":"   ","experience":"Some","has_prior_activity":"false"}$json$),
+ ('d0000000-0000-0000-0000-000000000005','signup5@t.test', $json${
+   "full_name":"Signup Five","username":"signup_five","phone":"not-a-phone",
+   "university":"Helwan","academic_year":"Year 9",
+   "track_ids":"e0000000-0000-0000-0000-00000000000a",
+   "statement":"Hello","experience":"Some","has_prior_activity":"false"}$json$),
+ ('d0000000-0000-0000-0000-000000000007','signup7@t.test', $json${
+   "full_name":"Signup Seven","username":"signup_seven","phone":"+20 100 111 2288",
+   "university":"Helwan","academic_year":"Year 4",
+   "track_ids":"e0000000-0000-0000-0000-00000000000b,e0000000-0000-0000-0000-00000000000c",
+   "statement":"One draft one published","experience":"Some","has_prior_activity":"false"}$json$);
+update auth.users set email_confirmed_at = now()
+ where id in ('d0000000-0000-0000-0000-000000000003','d0000000-0000-0000-0000-000000000004','d0000000-0000-0000-0000-000000000005','d0000000-0000-0000-0000-000000000007');
+
+select tests.count_is('a draft track in the list creates nothing', $q$select 1 from public.track_applications where student_id = 'd0000000-0000-0000-0000-000000000003'$q$, 0);
+select tests.count_is('an empty statement creates nothing', $q$select 1 from public.track_applications where student_id = 'd0000000-0000-0000-0000-000000000004'$q$, 0);
+select tests.count_is('a bad phone and year create no application', $q$select 1 from public.track_applications where student_id = 'd0000000-0000-0000-0000-000000000005'$q$, 0);
+select tests.ok('a bad phone and year leave the profile incomplete',
+  (select profile_completed_at is null from public.profiles where id = 'd0000000-0000-0000-0000-000000000005'));
+select tests.count_is('a draft track in a mixed list is skipped, the published one is kept', $q$select 1 from public.track_applications where student_id = 'd0000000-0000-0000-0000-000000000007'$q$, 1);
+select tests.ok('the kept one is the published track',
+  (select bool_and(track_id = 'e0000000-0000-0000-0000-00000000000c') from public.track_applications where student_id = 'd0000000-0000-0000-0000-000000000007'));
+select tests.ok('a refused application never blocks the account itself',
+  (select count(*) from public.profiles where id::text like 'd0000000-%') = 6);
+
+-- ---------- an application already on record wins ----------
+insert into auth.users (id, email, raw_user_meta_data) values
+ ('d0000000-0000-0000-0000-000000000006','signup6@t.test', $json${
+   "full_name":"Signup Six","username":"signup_six","phone":"+20 100 111 2277",
+   "university":"Helwan","academic_year":"Year 2",
+   "track_ids":"e0000000-0000-0000-0000-00000000000a,e0000000-0000-0000-0000-00000000000c",
+   "statement":"From the signup page","experience":"Some","has_prior_activity":"false"}$json$);
+update public.profiles set profile_completed_at = now() where id = 'd0000000-0000-0000-0000-000000000006';
+insert into public.track_applications(track_id, student_id, statement, experience, has_prior_activity, prior_activity_details)
+values ('e0000000-0000-0000-0000-00000000000a','d0000000-0000-0000-0000-000000000006','From the Google Form import','Old answers',false,'N/A');
+update auth.users set email_confirmed_at = now() where id = 'd0000000-0000-0000-0000-000000000006';
+select tests.count_is('the track with an application on record is not duplicated, the other one is created', $q$select 1 from public.track_applications where student_id = 'd0000000-0000-0000-0000-000000000006'$q$, 2);
+select tests.ok('the existing answers are not overwritten',
+  (select statement = 'From the Google Form import' from public.track_applications
+    where student_id = 'd0000000-0000-0000-0000-000000000006' and track_id = 'e0000000-0000-0000-0000-00000000000a'));
+
+-- ---------- an unconfirmed account cannot act ----------
+select tests.as_user('d0000000-0000-0000-0000-000000000003');
+select tests.count_is('an unconfirmed signup sees no applications of its own', $q$select 1 from public.track_applications$q$, 0);
+select tests.as_owner();
+
+-- ---------- report ----------
+select n, case when ok then 'PASS' else 'FAIL' end as result, name, coalesce(detail,'') as detail from tests.results order by n;
+do $$ declare f int; t int; begin
+  select count(*) filter (where not ok), count(*) into f, t from tests.results;
+  raise notice 'TOTAL % tests, % failed', t, f;
+  if f > 0 then raise exception '% test(s) failed', f; end if;
+end $$;
+rollback;

@@ -51,10 +51,16 @@ export function useFormState<T extends Record<string, string>>(initial: T, rules
     }
   }
 
+  /** Set a value from a control that is not a single input, such as a checkbox list. */
+  const setValue = (name: keyof T, value: string) => {
+    setValues((prev) => ({ ...prev, [name]: value }))
+    setTouched((prev) => ({ ...prev, [name]: true }))
+  }
+
   const reset = () => {
     setValues(initial)
     setTouched({})
   }
 
-  return { values, errors, field, handleSubmit, submitting, reset }
+  return { values, errors, field, setValue, handleSubmit, submitting, reset }
 }

@@ -27,6 +27,25 @@ export interface AuthResult {
   needsConfirmation?: boolean
 }
 
+/** The profile details the sign-up page collects, so the account is usable straight away. */
+export interface SignupDetails {
+  phone: string
+  university: string
+  department: string
+  academicYear: string
+}
+
+/** A track application answered on the sign-up page. Sent to the database when the email is confirmed. */
+export interface SignupApplication {
+  /** Every track the student picked. The same answers go to each one. */
+  trackIds: string[]
+  statement: string
+  experience: string
+  hasPriorActivity: boolean
+  priorActivityDetails: string
+  comments: string
+}
+
 export interface AuthContextValue {
   configured: boolean
   status: AuthStatus
@@ -39,7 +58,15 @@ export interface AuthContextValue {
   signIn: (email: string, password: string) => Promise<AuthResult>
   /** Sign in with a passkey (fingerprint, face or device PIN). No email or password needed. */
   signInWithPasskey: () => Promise<AuthResult>
-  signUp: (input: { email: string; password: string; fullName: string; username: string; inviteToken?: string }) => Promise<AuthResult>
+  signUp: (input: {
+    email: string
+    password: string
+    fullName: string
+    username: string
+    inviteToken?: string
+    details?: SignupDetails
+    application?: SignupApplication
+  }) => Promise<AuthResult>
   signOut: () => Promise<void>
   requestPasswordReset: (email: string) => Promise<AuthResult>
   /** Send the confirmation link again. The answer never reveals whether the address has an account. */

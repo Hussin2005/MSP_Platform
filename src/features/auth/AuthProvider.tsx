@@ -164,13 +164,30 @@ export function AuthProvider({ children, client: injected }: AuthProviderProps) 
         setNotice(null)
         return {}
       },
-      async signUp({ email, password, fullName, username, inviteToken }): Promise<AuthResult> {
+      async signUp({ email, password, fullName, username, inviteToken, details, application }): Promise<AuthResult> {
         if (!client) return { error: 'The app is not connected to the backend yet.' }
-        // Only the names are sent. Roles are assigned by the database (always "student").
+        // Roles are assigned by the database (always "student"); nothing here can change that.
+        // The details and the application answers ride along as metadata and are validated in the
+        // database when the address is confirmed, so nothing is written for an unconfirmed account.
+        const metadata: Record<string, string> = { full_name: fullName.trim(), username: username.trim().toLowerCase() }
+        if (details) {
+          metadata.phone = details.phone.trim()
+          metadata.university = details.university.trim()
+          metadata.department = details.department.trim()
+          metadata.academic_year = details.academicYear.trim()
+        }
+        if (application) {
+          metadata.track_ids = application.trackIds.join(',')
+          metadata.statement = application.statement.trim()
+          metadata.experience = application.experience.trim()
+          metadata.has_prior_activity = application.hasPriorActivity ? 'true' : 'false'
+          metadata.prior_activity_details = application.priorActivityDetails.trim()
+          metadata.comments = application.comments.trim()
+        }
         const { data, error } = await client.auth.signUp({
           email: email.trim(),
           password,
-          options: { data: { full_name: fullName.trim(), username: username.trim().toLowerCase() }, emailRedirectTo: `${window.location.origin}/login` },
+          options: { data: metadata, emailRedirectTo: `${window.location.origin}/login` },
         })
         if (error) return { error: friendlyAuthError(error) }
         if (data.session) return { needsConfirmation: false }

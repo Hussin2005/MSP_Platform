@@ -229,6 +229,14 @@ describe('login', () => {
   })
 })
 
+
+/** The details the sign-up page now asks for next to the account fields. */
+async function fillStudentDetails() {
+  await userEvent.type(await screen.findByLabelText(/Phone/), '+20 100 555 0000')
+  await userEvent.type(screen.getByLabelText(/University/), 'Cairo University')
+  await userEvent.selectOptions(screen.getByLabelText(/Academic year/), 'Year 2')
+}
+
 describe('registration', () => {
   it('checks password strength and confirmation', async () => {
     const f = fakeClient()
@@ -251,6 +259,7 @@ describe('registration', () => {
     await userEvent.type(screen.getByLabelText(/^Email/), 'sara@x.co')
     await userEvent.type(screen.getByLabelText(/^Password/), 'Good-pass1')
     await userEvent.type(screen.getByLabelText(/Confirm password/), 'Good-pass1')
+    await fillStudentDetails()
     await userEvent.click(screen.getByRole('button', { name: 'Create account' }))
     expect(await screen.findByText(/username is already taken/i)).toBeInTheDocument()
     expect(f.raw.auth.signUp).not.toHaveBeenCalled()
@@ -270,7 +279,7 @@ describe('registration', () => {
     expect(await screen.findByRole('heading', { name: 'Create your student account' })).toBeInTheDocument()
   })
 
-  it('sends only name, username, email and password (never a role) and asks to confirm the email', async () => {
+  it('sends the details the page collects (never a role) and asks to confirm the email', async () => {
     const f = fakeClient()
     renderAt('/register', f.client)
     await userEvent.type(await screen.findByLabelText(/Full name/), 'Sara Ali')
@@ -278,11 +287,16 @@ describe('registration', () => {
     await userEvent.type(screen.getByLabelText(/^Email/), 'sara@x.co')
     await userEvent.type(screen.getByLabelText(/^Password/), 'Good-pass1')
     await userEvent.type(screen.getByLabelText(/Confirm password/), 'Good-pass1')
+    await fillStudentDetails()
     await userEvent.click(screen.getByRole('button', { name: 'Create account' }))
     await screen.findByRole('heading', { name: 'Check your email' })
     const arg = (f.raw.auth.signUp.mock.calls as unknown as unknown[][])[0][0] as { options: { data: Record<string, unknown> } }
-    expect(Object.keys(arg.options.data)).toEqual(['full_name', 'username'])
+    expect(Object.keys(arg.options.data)).toEqual(['full_name', 'username', 'phone', 'university', 'department', 'academic_year'])
     expect(arg.options.data.username).toBe('sara_ali')
+    expect(arg.options.data.academic_year).toBe('Year 2')
+    // No track was picked, so no application travels with the signup, and the role is never sent.
+    expect(arg.options.data.track_ids).toBeUndefined()
+    expect(arg.options.data.role).toBeUndefined()
   })
 })
 
@@ -323,7 +337,13 @@ describe('instructor invitation registration', () => {
   it('never calls the confirm function on plain student registration', async () => {
     const f = fakeClient()
     renderAt('/register', f.client)
-    await fill()
+    await userEvent.type(await screen.findByLabelText(/Full name/), 'Sara Ali')
+    await userEvent.type(screen.getByLabelText(/^Username/), 'Sara_Ali')
+    await userEvent.type(screen.getByLabelText(/^Email/), 'sara@x.co')
+    await userEvent.type(screen.getByLabelText(/^Password/), 'Correct-pass1')
+    await userEvent.type(screen.getByLabelText(/Confirm password/), 'Correct-pass1')
+    await fillStudentDetails()
+    await userEvent.click(screen.getByRole('button', { name: 'Create account' }))
     await screen.findByRole('heading', { name: 'Check your email' })
     expect(f.raw.rpc).not.toHaveBeenCalledWith('confirm_invited_signup', expect.anything())
   })
