@@ -27,12 +27,9 @@ export interface AuthResult {
   needsConfirmation?: boolean
 }
 
-/** The profile details the sign-up page collects, so the account is usable straight away. */
+/** What the sign-up page collects beyond the account fields. The rest of the profile is completed after signing in. */
 export interface SignupDetails {
   phone: string
-  university: string
-  department: string
-  academicYear: string
 }
 
 /** A track application answered on the sign-up page. Sent to the database when the email is confirmed. */

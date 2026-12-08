@@ -11,9 +11,9 @@ import { ToastProvider } from '@/features/toast/ToastProvider'
 // The sign-up page reads published tracks through its own public RPC.
 vi.mock('@/services/signup', () => ({
   getSignupTracks: vi.fn(async () => [
-    { id: 't-front', title: 'Front-End', category: 'AC', description: 'Build the web' },
     { id: 't-pr', title: 'PR', category: 'OC', description: null },
-    { id: 't-design', title: 'Graphic Design', category: 'Creative', description: null },
+    { id: 't-design', title: 'Graphic Design', category: 'Creative', description: 'Make things look good' },
+    { id: 't-front', title: 'Front-End', category: 'AC', description: null },
   ]),
 }))
 
@@ -67,53 +67,55 @@ function renderRegister(client: SupabaseClient) {
 
 async function fillAccount(user: ReturnType<typeof userEvent.setup>) {
   await user.type(await screen.findByLabelText(/Full name/), 'New Student')
-  await user.type(screen.getByLabelText(/Username/), 'new_student')
+  await user.type(screen.getByLabelText(/^Username/), 'new_student')
   await user.type(screen.getByLabelText(/^Email/), 'new.student@example.com')
+  await user.type(screen.getByLabelText(/^Phone/), '+20 100 555 0000')
   await user.type(screen.getByLabelText(/^Password/), 'Password123')
   await user.type(screen.getByLabelText(/Confirm password/), 'Password123')
-  await user.type(screen.getByLabelText(/Phone/), '+20 100 555 0000')
-  await user.type(screen.getByLabelText(/University/), 'Cairo University')
-  await user.selectOptions(screen.getByLabelText(/Academic year/), 'Year 2')
 }
 
-describe('sign-up page: one application, every track the student picks', () => {
-  it('sends the details and the answers once, for every selected track', async () => {
+async function answerQuestions(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(screen.getByLabelText(/Why do you want to join/), 'I want to build things')
+  await user.type(screen.getByLabelText(/^Experience/), 'Two years of side projects')
+  await user.selectOptions(screen.getByLabelText(/Have you ever joined a Student Activity/), 'yes')
+  await user.type(screen.getByLabelText(/If yes, please tell us a bit about it/), 'Student union board')
+  await user.type(screen.getByLabelText(/Any Comments/), 'Thanks!')
+}
+
+describe('sign-up page: answer once, apply to several tracks', () => {
+  it('sends the phone and the answers once, for every track picked', async () => {
     const user = userEvent.setup()
     const { client, signUpCalls } = fakeClient()
     renderRegister(client)
 
     await fillAccount(user)
-    // Published tracks are listed for someone with no account yet, grouped by committee.
-    await waitFor(() => expect(screen.getByLabelText('Front-End')).toBeInTheDocument())
-    await user.click(screen.getByLabelText('Front-End'))
-    await user.click(screen.getByLabelText('PR'))
+    await answerQuestions(user)
 
-    // The questions appear once, for both tracks.
-    expect(screen.getByText(/sent to every track you picked/i)).toHaveTextContent('Front-End, PR')
-    await user.type(screen.getByLabelText(/Why do you want to join/), 'I want to build things')
-    await user.type(screen.getByLabelText(/^Experience/), 'Two years of side projects')
-    await user.selectOptions(screen.getByLabelText(/Have you ever joined a Student Activity/), 'yes')
-    await user.type(screen.getByLabelText(/If yes, please tell us a bit about it/), 'Student union board')
-    await user.type(screen.getByLabelText(/Any Comments/), 'Thanks!')
+    // The same browse section the student catalog uses: one committee at a time.
+    await user.click(await screen.findByRole('button', { name: 'Apply' }))
+    await user.click(screen.getByRole('tab', { name: 'Creative' }))
+    await user.click(await screen.findByRole('button', { name: 'Apply' }))
+    expect(screen.getByText(/Applying to 2 tracks: PR, Graphic Design/)).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Create account' }))
 
     await waitFor(() => expect(signUpCalls).toHaveLength(1))
     const data = signUpCalls[0].options?.data ?? {}
-    expect(data.track_ids).toBe('t-front,t-pr')
+    expect(data.track_ids).toBe('t-pr,t-design')
     expect(data.statement).toBe('I want to build things')
     expect(data.experience).toBe('Two years of side projects')
     expect(data.has_prior_activity).toBe('true')
     expect(data.prior_activity_details).toBe('Student union board')
     expect(data.comments).toBe('Thanks!')
     expect(data.phone).toBe('+20 100 555 0000')
-    expect(data.university).toBe('Cairo University')
-    expect(data.academic_year).toBe('Year 2')
     expect(data.username).toBe('new_student')
+    // The rest of the profile is completed after signing in, so it is not collected here.
+    expect(data.university).toBeUndefined()
+    expect(data.academic_year).toBeUndefined()
+    expect(data.role).toBeUndefined()
 
-    // The confirmation screen says the application is saved for those tracks.
     await waitFor(() => expect(screen.getByText(/Check your email/)).toBeInTheDocument())
-    expect(screen.getByText(/Front-End, PR/)).toBeInTheDocument()
+    expect(screen.getByText(/PR, Graphic Design/)).toBeInTheDocument()
   })
 
   it('lets a student create the account without applying yet', async () => {
@@ -122,7 +124,7 @@ describe('sign-up page: one application, every track the student picks', () => {
     renderRegister(client)
 
     await fillAccount(user)
-    await waitFor(() => expect(screen.getByLabelText('Front-End')).toBeInTheDocument())
+    await screen.findByRole('tab', { name: 'OC' })
     await user.click(screen.getByRole('button', { name: 'Create account' }))
 
     await waitFor(() => expect(signUpCalls).toHaveLength(1))

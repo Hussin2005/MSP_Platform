@@ -14,15 +14,17 @@ Students apply to a track; the track's instructors (or an admin) review, optiona
 - Track content stays closed until an `active` or `completed` `track_enrollments` row exists (existing RLS). A pending, interviewed or rejected application grants nothing.
 
 ## Applying while signing up
-A student can do everything from `/register`: create the account, enter their details, pick one or more tracks and answer the application questions once. The same answers become an application to every track picked.
+The sign-up page (`/register`) does the whole first step: the account fields plus a phone number, then the application questions answered once, then the same committee-tabbed track list a student browses, where each track can be added. One set of answers becomes an application to every track picked.
 
-The account cannot act before the email is confirmed, so nothing is written to `track_applications` at that point. The answers travel in the signup metadata and `apply_signup_answers()` turns them into rows the moment the email is confirmed (and immediately, if confirmation is switched off):
+The account cannot act before the email is confirmed, and an application needs a complete profile (the rule `apply_to_track` enforces). So the answers wait in the signup metadata and nothing is written to `track_applications` early:
 
-- The profile is completed from the same details (phone, university, department, academic year), so the student does not land on `/complete-profile`. Nothing already filled in is overwritten, and the profile only counts as complete when every required field is valid.
-- Imported Google Form applications are claimed by phone first, exactly as they are when the profile is completed from the profile page.
-- One application per picked track, under the same rules as `apply_to_track`: published track only, no application without a completed profile, statement and experience 1 to 1000 characters, an answer on prior student activity (details required on Yes, saved as N/A on No), comments up to 1000 characters.
-- A track the student already has an active application for (an imported one, or one sent earlier) is left alone: the answers already on record win, and nothing is duplicated.
-- Every value in the metadata is untrusted input. Anything invalid skips that application and never blocks the confirmation, so a bad payload just means the student applies later from Browse tracks.
+1. At sign-up the answers and the phone travel as signup metadata. Nothing is written to `track_applications`.
+2. When the email is confirmed, `apply_signup_answers()` stores the phone number on the profile, so the profile page arrives prefilled. The rest of the profile is still completed by the student.
+3. When the student completes their profile, `complete_profile` claims any imported Google Form applications by phone first, then calls `apply_signup_applications()`, which turns the stored answers into one application per picked track.
+
+The rules are the same as `apply_to_track`: published tracks only, statement and experience 1 to 1000 characters, an answer on prior student activity (details required on Yes, saved as N/A on No), comments up to 1000 characters. A track the student already has an active application for is left alone, so nothing is duplicated and imported answers are never overwritten. A draft or archived track in the list is skipped, and an account that never completes its profile produces no application at all.
+
+Every value in the metadata is untrusted input. Anything invalid skips that application and never breaks the profile step, so a bad payload just means the student applies later from Browse tracks.
 
 The track list on the page comes from `signup_tracks()`, a public RPC that returns published tracks only (id, title, category, description). Nothing else about a track is exposed to a visitor, and the `tracks` table itself still needs a session.
 

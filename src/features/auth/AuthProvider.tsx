@@ -167,14 +167,12 @@ export function AuthProvider({ children, client: injected }: AuthProviderProps) 
       async signUp({ email, password, fullName, username, inviteToken, details, application }): Promise<AuthResult> {
         if (!client) return { error: 'The app is not connected to the backend yet.' }
         // Roles are assigned by the database (always "student"); nothing here can change that.
-        // The details and the application answers ride along as metadata and are validated in the
-        // database when the address is confirmed, so nothing is written for an unconfirmed account.
+        // The phone and the application answers ride along as metadata. The database keeps the phone
+        // at confirmation and turns the answers into applications when the profile is completed, so
+        // nothing is written for an account that never finishes signing up.
         const metadata: Record<string, string> = { full_name: fullName.trim(), username: username.trim().toLowerCase() }
         if (details) {
           metadata.phone = details.phone.trim()
-          metadata.university = details.university.trim()
-          metadata.department = details.department.trim()
-          metadata.academic_year = details.academicYear.trim()
         }
         if (application) {
           metadata.track_ids = application.trackIds.join(',')

@@ -8,8 +8,8 @@ Supabase Auth handles identity (passwords, sessions, email). The database decide
 ## Flows
 | Flow | How it works |
 | --- | --- |
-| Student registration | `/register` (`signUp`) takes the account fields, the student's details (phone, university, department, academic year) and, optionally, one or more tracks with the application questions answered once. A trigger creates the profile and the `student` role. Email confirmation is on, so the user confirms by email first; the details and the answers are applied by `apply_signup_answers()` at that moment (see `APPLICATIONS.md`). |
-| Complete profile | `/complete-profile` calls `complete_profile` (name, phone, university, department, academic year). A student who signed up through `/register` normally arrives with the profile already complete. Enrollment requests are refused by RLS until the profile is complete. |
+| Student registration | `/register` (`signUp`) takes the account fields, a phone number, the application questions answered once, and one or more tracks picked from the same committee-tabbed list the student catalog uses. A trigger creates the profile and the `student` role. Email confirmation is on, so the user confirms by email first; the phone is stored at that moment and the answers become applications when the profile is completed (see `APPLICATIONS.md`). |
+| Complete profile | `/complete-profile` calls `complete_profile` (name, phone, university, department, academic year), prefilled with the phone from the sign-up page. It also applies the applications answered at sign-up. Enrollment requests are refused by RLS until the profile is complete. |
 | Login | `signInWithPassword`. Wrong email and wrong password give the same message. |
 | Role redirect | After login: admin `/admin`, instructor `/instructor`, student `/student`. |
 | Session | Stored by supabase-js, refreshed automatically, survives reload. Expiry or a deactivated account signs the user out with a notice. |

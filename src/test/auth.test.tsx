@@ -230,11 +230,9 @@ describe('login', () => {
 })
 
 
-/** The details the sign-up page now asks for next to the account fields. */
+/** The one detail the sign-up page now asks for next to the account fields. */
 async function fillStudentDetails() {
-  await userEvent.type(await screen.findByLabelText(/Phone/), '+20 100 555 0000')
-  await userEvent.type(screen.getByLabelText(/University/), 'Cairo University')
-  await userEvent.selectOptions(screen.getByLabelText(/Academic year/), 'Year 2')
+  await userEvent.type(await screen.findByLabelText(/^Phone/), '+20 100 555 0000')
 }
 
 describe('registration', () => {
@@ -291,9 +289,9 @@ describe('registration', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Create account' }))
     await screen.findByRole('heading', { name: 'Check your email' })
     const arg = (f.raw.auth.signUp.mock.calls as unknown as unknown[][])[0][0] as { options: { data: Record<string, unknown> } }
-    expect(Object.keys(arg.options.data)).toEqual(['full_name', 'username', 'phone', 'university', 'department', 'academic_year'])
+    expect(Object.keys(arg.options.data)).toEqual(['full_name', 'username', 'phone'])
     expect(arg.options.data.username).toBe('sara_ali')
-    expect(arg.options.data.academic_year).toBe('Year 2')
+    expect(arg.options.data.phone).toBe('+20 100 555 0000')
     // No track was picked, so no application travels with the signup, and the role is never sent.
     expect(arg.options.data.track_ids).toBeUndefined()
     expect(arg.options.data.role).toBeUndefined()
