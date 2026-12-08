@@ -63,7 +63,7 @@ export function AssignmentsManager({ trackId, basePath }: { trackId: string; bas
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-fg-muted">Create assignments for the track. A new assignment is published to students straight away.</p>
+        <p className="text-sm text-fg-muted">Create assignments for the track. A new assignment is published to students straight away unless you save it as a draft.</p>
         <Button onClick={() => setEditing({ assignment: null })} data-testid="new-assignment"><PlusIcon width={16} height={16} /> New assignment</Button>
       </div>
       {list.error && <p role="alert" className="rounded-md bg-danger-soft px-3 py-2.5 text-sm text-danger">{list.error}</p>}
@@ -132,6 +132,7 @@ function AssignmentDialog({ trackId, sessions, assignment, onClose, onSaved }: {
   const [types, setTypes] = useState<SubmissionType[]>(assignment?.submissionTypes ?? ['file', 'text', 'link'])
   const [exts, setExts] = useState<string[]>(assignment?.allowedExtensions ?? DEFAULT_EXTENSIONS)
   const [pending, setPending] = useState<File[]>([])
+  const [asDraft, setAsDraft] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const attachments = useAsyncData(() => (assignment ? listAttachments(assignment.id) : Promise.resolve([])), [assignment?.id])
@@ -187,14 +188,17 @@ function AssignmentDialog({ trackId, sessions, assignment, onClose, onSaved }: {
         const id = await createAssignment(trackId, input)
         try {
           for (const f of pending) await addAttachment({ id, trackId }, f)
-          await setAssignmentStatus(id, 'published')
+          if (!asDraft) await setAssignmentStatus(id, 'published')
         } catch (e) {
-          toast({ title: 'Saved as a draft, not published', description: e instanceof Error ? e.message : undefined, tone: 'error' })
+          toast({ title: asDraft ? 'Could not save the draft' : 'Saved as a draft, not published', description: e instanceof Error ? e.message : undefined, tone: 'error' })
           await onSaved()
           return
         }
       }
-      toast({ title: assignment ? 'Assignment updated' : 'Assignment published. Students were notified.', tone: 'success' })
+      toast({
+        title: assignment ? 'Assignment updated' : asDraft ? 'Saved as a draft. Students cannot see it yet.' : 'Assignment published. Students were notified.',
+        tone: 'success',
+      })
       await onSaved()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save the assignment')
@@ -205,7 +209,7 @@ function AssignmentDialog({ trackId, sessions, assignment, onClose, onSaved }: {
 
   return (
     <Dialog open onClose={onClose} dismissible={!busy} size="lg" title={assignment ? 'Edit assignment' : 'New assignment'}
-      footer={<><Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button><Button onClick={() => void save()} loading={busy}>{assignment ? 'Save' : 'Publish'}</Button></>}>
+      footer={<><Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button><Button onClick={() => void save()} loading={busy}>{assignment ? 'Save' : asDraft ? 'Save draft' : 'Publish'}</Button></>}>
       <div className="space-y-4">
         {error && <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>}
         <FormField label="Title" required><Input value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} data-autofocus aria-label="Title" /></FormField>
@@ -216,11 +220,17 @@ function AssignmentDialog({ trackId, sessions, assignment, onClose, onSaved }: {
             options={[{ value: '', label: 'Whole track' }, ...sessions.map((s) => ({ value: s.id, label: `Session ${s.sessionNumber}: ${s.title}` }))]} />
         </FormField>
         <div className="grid gap-4 sm:grid-cols-2">
-          <FormField label="Opens (optional)"><Input type="datetime-local" value={starts} onChange={(e) => setStarts(e.target.value)} /></FormField>
+          <FormField label="Opens (optional)" hint="Students see a published assignment as upcoming until this time."><Input type="datetime-local" value={starts} onChange={(e) => setStarts(e.target.value)} /></FormField>
           <FormField label="Deadline (optional)"><Input type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} /></FormField>
           <FormField label="Maximum grade" required><Input type="number" min={1} step="0.5" value={maxScore} onChange={(e) => setMaxScore(e.target.value)} aria-label="Maximum grade" /></FormField>
           <FormField label="Maximum points" hint="Points a full grade is worth. 0 means no points."><Input type="number" min={0} step={1} value={maxPoints} onChange={(e) => setMaxPoints(e.target.value)} aria-label="Maximum points" /></FormField>
         </div>
+        {!assignment && (
+          <div className="space-y-1">
+            <Checkbox label="Save as draft (students will not see it until you publish)" checked={asDraft} onChange={(e) => setAsDraft(e.target.checked)} />
+            <p className="text-xs text-fg-subtle">Leave it unticked to publish now. You can also publish a draft later from the assignments list.</p>
+          </div>
+        )}
         <div className="flex flex-wrap gap-x-6 gap-y-2">
           <Checkbox label="Allow late submissions" checked={allowLate} onChange={(e) => setAllowLate(e.target.checked)} />
           <Checkbox label="Students can replace their submission" checked={allowResub} onChange={(e) => setAllowResub(e.target.checked)} />
@@ -250,7 +260,7 @@ function AssignmentDialog({ trackId, sessions, assignment, onClose, onSaved }: {
               <Button size="sm" variant="ghost" disabled={busy} onClick={() => void removeAttachment(a).then(() => attachments.reload()).catch((e) => setError(e instanceof Error ? e.message : 'Could not remove'))}>Remove</Button></li>
           ))}
           {pending.map((f, i) => (
-            <li key={i} className="flex items-center justify-between gap-2"><span className="truncate text-fg">{f.name} · {formatBytes(f.size)} (uploads when you publish)</span>
+            <li key={i} className="flex items-center justify-between gap-2"><span className="truncate text-fg">{f.name} · {formatBytes(f.size)} (uploads when you save)</span>
               <Button size="sm" variant="ghost" onClick={() => setPending(pending.filter((_, j) => j !== i))}>Remove</Button></li>
           ))}
         </ul>
