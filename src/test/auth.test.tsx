@@ -4,7 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '@/App'
-import { AuthProvider, friendlyAuthError, parseContext } from '@/features/auth/AuthProvider'
+import { AuthProvider, PASSKEY_TIMEOUT_MESSAGE, PASSKEY_TIMEOUT_MS, friendlyAuthError, parseContext, withPasskeyTimeout } from '@/features/auth/AuthProvider'
 import { getNavGroups } from '@/features/navigation/navConfig'
 import { ThemeProvider } from '@/features/theme/ThemeProvider'
 import { ToastProvider } from '@/features/toast/ToastProvider'
@@ -36,6 +36,7 @@ function fakeClient(opts: { session?: { user: { id: string; email: string } } | 
         return { data: { session }, error: null }
       }),
       signUp: vi.fn(async () => ({ data: { session: null, user: {} }, error: null })),
+      signInWithPasskey: vi.fn(async () => ({ data: {}, error: null })),
       signOut: vi.fn(async () => {
         session = null
         listener('SIGNED_OUT', null)
@@ -230,9 +231,11 @@ describe('login', () => {
 })
 
 
-/** The one detail the sign-up page now asks for next to the account fields. */
+/** The details the sign-up page asks for next to the account fields, so the profile is complete from sign-up. */
 async function fillStudentDetails() {
   await userEvent.type(await screen.findByLabelText(/^Phone/), '+20 100 555 0000')
+  await userEvent.type(screen.getByLabelText(/^University/), 'Cairo University')
+  await userEvent.selectOptions(screen.getByLabelText(/^Academic year/), 'Year 2')
 }
 
 describe('registration', () => {
@@ -289,9 +292,11 @@ describe('registration', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Create account' }))
     await screen.findByRole('heading', { name: 'Check your email' })
     const arg = (f.raw.auth.signUp.mock.calls as unknown as unknown[][])[0][0] as { options: { data: Record<string, unknown> } }
-    expect(Object.keys(arg.options.data)).toEqual(['full_name', 'username', 'phone'])
+    expect(Object.keys(arg.options.data)).toEqual(['full_name', 'username', 'phone', 'university', 'academic_year', 'department'])
     expect(arg.options.data.username).toBe('sara_ali')
     expect(arg.options.data.phone).toBe('+20 100 555 0000')
+    expect(arg.options.data.university).toBe('Cairo University')
+    expect(arg.options.data.academic_year).toBe('Year 2')
     // No track was picked, so no application travels with the signup, and the role is never sent.
     expect(arg.options.data.track_ids).toBeUndefined()
     expect(arg.options.data.role).toBeUndefined()
@@ -405,5 +410,43 @@ describe('resend confirmation and password visibility', () => {
     expect(input).toHaveAttribute('type', 'text')
     await userEvent.click(screen.getByRole('button', { name: 'Hide password' }))
     expect(input).toHaveAttribute('type', 'password')
+  })
+})
+
+describe('passkey sign-in', () => {
+  it('stops waiting for a prompt that never answers', async () => {
+    vi.useFakeTimers()
+    try {
+      const pending = withPasskeyTimeout(new Promise(() => {}), PASSKEY_TIMEOUT_MS)
+      await vi.advanceTimersByTimeAsync(PASSKEY_TIMEOUT_MS)
+      await expect(pending).resolves.toBe('timeout')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('passes an answer through before the deadline', async () => {
+    await expect(withPasskeyTimeout(Promise.resolve({ error: null }), 5_000)).resolves.toEqual({ error: null })
+  })
+
+  it('turns the passkey button off and says what happened when nothing comes back', async () => {
+    vi.stubGlobal('PublicKeyCredential', class {})
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const f = fakeClient()
+      f.raw.auth.signInWithPasskey.mockImplementation(() => new Promise(() => {}))
+      renderAt('/login', f.client)
+      const button = await screen.findByRole('button', { name: /Sign in with a passkey/ })
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      await user.click(button)
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(PASSKEY_TIMEOUT_MS)
+      })
+      expect(await screen.findByText(PASSKEY_TIMEOUT_MESSAGE)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /Sign in with a passkey/ })).not.toBeDisabled()
+    } finally {
+      vi.useRealTimers()
+      vi.unstubAllGlobals()
+    }
   })
 })

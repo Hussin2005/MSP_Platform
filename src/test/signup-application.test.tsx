@@ -70,6 +70,8 @@ async function fillAccount(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText(/^Username/), 'new_student')
   await user.type(screen.getByLabelText(/^Email/), 'new.student@example.com')
   await user.type(screen.getByLabelText(/^Phone/), '+20 100 555 0000')
+  await user.type(screen.getByLabelText(/^University/), 'Cairo University')
+  await user.selectOptions(screen.getByLabelText(/^Academic year/), 'Year 2')
   await user.type(screen.getByLabelText(/^Password/), 'Password123')
   await user.type(screen.getByLabelText(/Confirm password/), 'Password123')
 }
@@ -109,9 +111,9 @@ describe('sign-up page: answer once, apply to several tracks', () => {
     expect(data.comments).toBe('Thanks!')
     expect(data.phone).toBe('+20 100 555 0000')
     expect(data.username).toBe('new_student')
-    // The rest of the profile is completed after signing in, so it is not collected here.
-    expect(data.university).toBeUndefined()
-    expect(data.academic_year).toBeUndefined()
+    // The whole profile is collected here, so the application can be created at confirmation.
+    expect(data.university).toBe('Cairo University')
+    expect(data.academic_year).toBe('Year 2')
     expect(data.role).toBeUndefined()
 
     await waitFor(() => expect(screen.getByText(/Check your email/)).toBeInTheDocument())

@@ -14,15 +14,17 @@ Students apply to a track; the track's instructors (or an admin) review, optiona
 - Track content stays closed until an `active` or `completed` `track_enrollments` row exists (existing RLS). A pending, interviewed or rejected application grants nothing.
 
 ## Applying while signing up
-The sign-up page (`/register`) does the whole first step: the account fields plus a phone number, then the application questions answered once, then the same committee-tabbed track list a student browses, where each track can be added. One set of answers becomes an application to every track picked.
+The sign-up page (`/register`) does the whole first step: the account fields plus the details the profile needs (phone, university, academic year, and optionally the department), then the application questions answered once, then the same committee-tabbed track list a student browses, where each track can be added. One set of answers becomes an application to every track picked.
 
-The account cannot act before the email is confirmed, and an application needs a complete profile (the rule `apply_to_track` enforces). So the answers wait in the signup metadata and nothing is written to `track_applications` early:
+The account cannot act before the email is confirmed, and an application needs a complete profile (the rule `apply_to_track` enforces). Because the profile details are collected on the sign-up page, confirming the email is what completes the profile and writes the application:
 
-1. At sign-up the answers and the phone travel as signup metadata. Nothing is written to `track_applications`.
-2. When the email is confirmed, `apply_signup_answers()` stores the phone number on the profile, so the profile page arrives prefilled. The rest of the profile is still completed by the student.
-3. When the student completes their profile, `complete_profile` claims any imported Google Form applications by phone first, then calls `apply_signup_applications()`, which turns the stored answers into one application per picked track.
+1. At sign-up the answers and the profile details travel as signup metadata. Nothing is written to `track_applications`.
+2. When the email is confirmed, `apply_signup_answers()` stores the details on the profile. When they are all valid (a phone, a university, a year from the allowed list) it also sets `profile_completed_at`, so the student lands on their dashboard after signing in instead of the profile form.
+3. It then claims any imported Google Form applications by phone, as `complete_profile` does, and calls `apply_signup_applications()`, which turns the stored answers into one application per picked track.
 
-The rules are the same as `apply_to_track`: published tracks only, statement and experience 1 to 1000 characters, an answer on prior student activity (details required on Yes, saved as N/A on No), comments up to 1000 characters. A track the student already has an active application for is left alone, so nothing is duplicated and imported answers are never overwritten. A draft or archived track in the list is skipped, and an account that never completes its profile produces no application at all.
+A sign-up that does not carry valid profile details (an older client, or an account confirmed some other way) keeps the earlier behaviour: the profile stays incomplete and the answers are applied when the student completes it through `complete_profile`, which also calls `apply_signup_applications()`.
+
+The rules are the same as `apply_to_track`: published tracks only, statement and experience 1 to 1000 characters, an answer on prior student activity (details required on Yes, saved as N/A on No), comments up to 1000 characters. A track the student already has an active application for is left alone, so nothing is duplicated and imported answers are never overwritten. A draft or archived track in the list is skipped, and an account that never confirms its email produces no application at all.
 
 Every value in the metadata is untrusted input. Anything invalid skips that application and never breaks the profile step, so a bad payload just means the student applies later from Browse tracks.
 

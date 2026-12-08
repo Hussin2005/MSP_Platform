@@ -106,6 +106,44 @@ select tests.as_user('b0000000-0000-0000-0000-00000000000b');
 select tests.count_is('the instructor sees only the application to their own track', $q$select 1 from public.list_applications()$q$, 1);
 select tests.as_owner();
 
+-- ---------- signing up with the whole profile: the application goes at confirmation ----------
+insert into auth.users (id, email, raw_user_meta_data) values
+ ('d0000000-0000-0000-0000-000000000008','signup8@t.test', $json${
+   "full_name":"Signup Eight","username":"signup_eight","phone":"+20 100 111 2299",
+   "university":"Ain Shams University","academic_year":"Year 2","department":"Media",
+   "track_ids":"e0000000-0000-0000-0000-00000000000a,e0000000-0000-0000-0000-00000000000c",
+   "statement":"Profile done at sign-up","experience":"One year","has_prior_activity":"false","comments":""}$json$);
+
+select tests.ok('nothing reaches the profile before confirmation',
+  (select university is null and profile_completed_at is null from public.profiles where id = 'd0000000-0000-0000-0000-000000000008'));
+select tests.count_is('nothing is applied before confirmation', $q$select 1 from public.track_applications where student_id = 'd0000000-0000-0000-0000-000000000008'$q$, 0);
+
+update auth.users set email_confirmed_at = now() where id = 'd0000000-0000-0000-0000-000000000008';
+
+select tests.ok('confirming stores the whole profile from the sign-up page',
+  (select phone = '+20 100 111 2299' and university = 'Ain Shams University' and academic_year = 'Year 2'
+          and department = 'Media' and profile_completed_at is not null
+     from public.profiles where id = 'd0000000-0000-0000-0000-000000000008'));
+select tests.count_is('the applications exist as soon as the email is confirmed', $q$select 1 from public.track_applications where student_id = 'd0000000-0000-0000-0000-000000000008'$q$, 2);
+select tests.ok('the applications carry the sign-up answers',
+  (select bool_and(status = 'pending' and statement = 'Profile done at sign-up' and experience = 'One year' and not has_prior_activity)
+     from public.track_applications where student_id = 'd0000000-0000-0000-0000-000000000008'));
+select tests.as_user('b0000000-0000-0000-0000-00000000000b');
+select tests.count_is('the instructor sees the sign-up application in their queue', $q$select 1 from public.list_applications()$q$, 2);
+select tests.as_owner();
+
+-- an invalid academic year keeps the profile incomplete, so nothing is applied
+insert into auth.users (id, email, raw_user_meta_data) values
+ ('d0000000-0000-0000-0000-000000000009','signup9@t.test', $json${
+   "full_name":"Signup Nine","username":"signup_nine","phone":"+20 100 111 2300",
+   "university":"Ain Shams University","academic_year":"Year 9",
+   "track_ids":"e0000000-0000-0000-0000-00000000000a",
+   "statement":"Hello there","experience":"Some","has_prior_activity":"false"}$json$);
+update auth.users set email_confirmed_at = now() where id = 'd0000000-0000-0000-0000-000000000009';
+select tests.ok('an invalid academic year leaves the profile incomplete',
+  (select profile_completed_at is null and academic_year is null from public.profiles where id = 'd0000000-0000-0000-0000-000000000009'));
+select tests.count_is('an invalid academic year writes no application', $q$select 1 from public.track_applications where student_id = 'd0000000-0000-0000-0000-000000000009'$q$, 0);
+
 -- ---------- what is refused ----------
 insert into auth.users (id, email, raw_user_meta_data) values
  ('d0000000-0000-0000-0000-000000000003','signup3@t.test', $json${

@@ -63,6 +63,24 @@ export function friendlyPasskeyError(error: { message?: string; code?: string; n
   return 'We could not sign you in with a passkey. Try again, or use your password.'
 }
 
+/** How long the page waits for a passkey prompt before it stops and says so. */
+export const PASSKEY_TIMEOUT_MS = 60_000
+export const PASSKEY_TIMEOUT_MESSAGE = 'Your passkey did not answer. Try again, or sign in with your password.'
+
+/**
+ * Wait for a passkey ceremony, but not forever: a device with no authenticator, or a prompt that
+ * never comes back, would otherwise leave the button spinning with nothing to read.
+ */
+export function withPasskeyTimeout<T>(promise: Promise<T>, ms: number = PASSKEY_TIMEOUT_MS): Promise<T | 'timeout'> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<'timeout'>((resolve) => {
+    timer = setTimeout(() => resolve('timeout'), ms)
+  })
+  return Promise.race([promise, timeout]).finally(() => {
+    if (timer) clearTimeout(timer)
+  })
+}
+
 interface AuthProviderProps {
   children: ReactNode
   /** Injectable for tests. Defaults to the real Supabase client. */
@@ -159,7 +177,9 @@ export function AuthProvider({ children, client: injected }: AuthProviderProps) 
       },
       async signInWithPasskey(): Promise<AuthResult> {
         if (!client) return { error: 'The app is not connected to the backend yet.' }
-        const { error } = await client.auth.signInWithPasskey()
+        const settled = await withPasskeyTimeout(client.auth.signInWithPasskey())
+        if (settled === 'timeout') return { error: PASSKEY_TIMEOUT_MESSAGE }
+        const { error } = settled
         if (error) return { error: friendlyPasskeyError(error) }
         setNotice(null)
         return {}
@@ -167,12 +187,15 @@ export function AuthProvider({ children, client: injected }: AuthProviderProps) 
       async signUp({ email, password, fullName, username, inviteToken, details, application }): Promise<AuthResult> {
         if (!client) return { error: 'The app is not connected to the backend yet.' }
         // Roles are assigned by the database (always "student"); nothing here can change that.
-        // The phone and the application answers ride along as metadata. The database keeps the phone
-        // at confirmation and turns the answers into applications when the profile is completed, so
-        // nothing is written for an account that never finishes signing up.
+        // The profile details and the application answers ride along as metadata. The database writes
+        // them onto the profile at confirmation, which completes it, and only then turns the answers
+        // into applications, so nothing is written for an account that never confirms.
         const metadata: Record<string, string> = { full_name: fullName.trim(), username: username.trim().toLowerCase() }
         if (details) {
           metadata.phone = details.phone.trim()
+          metadata.university = details.university.trim()
+          metadata.academic_year = details.academicYear.trim()
+          metadata.department = details.department.trim()
         }
         if (application) {
           metadata.track_ids = application.trackIds.join(',')

@@ -6,7 +6,7 @@ import { NotConfiguredBanner } from '@/features/auth/AuthNoticeBanner'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { useFormState } from '@/hooks/useFormState'
 import { cn } from '@/lib/cn'
-import { isUsernameAvailable } from '@/services/profile'
+import { ACADEMIC_YEARS, isUsernameAvailable } from '@/services/profile'
 import { getSignupTracks, type SignupTrack } from '@/services/signup'
 import { email, matches, maxLength, minLength, phone, required, strongPassword, username as usernameRule } from '@/utils/validators'
 
@@ -72,6 +72,9 @@ export function RegisterPage() {
       username: '',
       email: '',
       phone: '',
+      university: '',
+      academicYear: '',
+      department: '',
       password: '',
       confirm: '',
       statement: '',
@@ -87,6 +90,11 @@ export function RegisterPage() {
       username: [required('Choose a username'), usernameRule()],
       email: [required('Enter your email'), email()],
       phone: invitedAsInstructor ? [] : [required('Enter your phone number'), phone()],
+      // Asked here as well as on the profile page: the profile is complete from sign-up, so the
+      // application for the picked tracks can be created as soon as the email is confirmed.
+      university: invitedAsInstructor ? [] : [required('Enter your university.'), minLength(2, 'Enter the name of your university.'), maxLength(200)],
+      academicYear: invitedAsInstructor ? [] : [required('Choose your academic year.')],
+      department: [maxLength(200)],
       password: [required('Choose a password'), strongPassword()],
       confirm: [required('Repeat your password'), matches(v.password)],
       // The application answers are only needed once at least one track is picked; the whole
@@ -131,7 +139,7 @@ export function RegisterPage() {
       fullName: v.fullName,
       username: handle,
       inviteToken,
-      details: invitedAsInstructor ? undefined : { phone: v.phone },
+      details: invitedAsInstructor ? undefined : { phone: v.phone, university: v.university, academicYear: v.academicYear, department: v.department },
       application:
         !invitedAsInstructor && selectedTracks.length > 0
           ? {
@@ -161,13 +169,12 @@ export function RegisterPage() {
           </span>
           <h1 className="text-2xl font-semibold text-fg">Check your email</h1>
           <p className="text-sm text-fg-muted">
-            If <strong className="text-fg">{sentTo}</strong> can be registered, we sent a confirmation link. Open it, then sign in to finish your profile.
+            If <strong className="text-fg">{sentTo}</strong> can be registered, we sent a confirmation link. Open it, then sign in.
           </p>
           {appliedTo.length > 0 && (
             <p className="text-sm text-fg-muted">
               Your answers are saved for <strong className="text-fg">{appliedTo.join(', ')}</strong>. They are sent to the
-              instructors of {appliedTo.length > 1 ? 'those tracks' : 'that track'} as soon as you confirm your email and
-              finish your profile.
+              instructors of {appliedTo.length > 1 ? 'those tracks' : 'that track'} as soon as you confirm your email.
             </p>
           )}
           {invitedAsInstructor && (
@@ -217,9 +224,20 @@ export function RegisterPage() {
             <Input type="email" autoComplete="email" inputMode="email" leadingIcon={<MailIcon width={16} height={16} />} {...form.field('email')} />
           </FormField>
           {!invitedAsInstructor && (
-            <FormField label="Phone" hint="Include the country code. Instructors of a track you apply to can see it." error={form.errors.phone} required>
-              <Input type="tel" autoComplete="tel" inputMode="tel" {...form.field('phone')} />
-            </FormField>
+            <>
+              <FormField label="Phone" hint="Include the country code. Instructors of a track you apply to can see it." error={form.errors.phone} required>
+                <Input type="tel" autoComplete="tel" inputMode="tel" {...form.field('phone')} />
+              </FormField>
+              <FormField label="University" error={form.errors.university} required>
+                <Input autoComplete="organization" {...form.field('university')} />
+              </FormField>
+              <FormField label="Academic year" error={form.errors.academicYear} required>
+                <Select placeholder="Select your year" options={ACADEMIC_YEARS.map((y) => ({ value: y, label: y }))} {...form.field('academicYear')} />
+              </FormField>
+              <FormField label="Department or major" hint="Optional." error={form.errors.department}>
+                <Input {...form.field('department')} />
+              </FormField>
+            </>
           )}
           <FormField label="Password" hint="At least 8 characters with a letter and a number." error={form.errors.password} required>
             <PasswordInput autoComplete="new-password" leadingIcon={<LockIcon width={16} height={16} />} {...form.field('password')} />

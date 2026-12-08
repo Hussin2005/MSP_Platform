@@ -8,8 +8,8 @@ Supabase Auth handles identity (passwords, sessions, email). The database decide
 ## Flows
 | Flow | How it works |
 | --- | --- |
-| Student registration | `/register` (`signUp`) takes the account fields, a phone number, the application questions answered once, and one or more tracks picked from the same committee-tabbed list the student catalog uses. A trigger creates the profile and the `student` role. Email confirmation is on, so the user confirms by email first; the phone is stored at that moment and the answers become applications when the profile is completed (see `APPLICATIONS.md`). |
-| Complete profile | `/complete-profile` calls `complete_profile` (name, phone, university, department, academic year), prefilled with the phone from the sign-up page. It also applies the applications answered at sign-up. Enrollment requests are refused by RLS until the profile is complete. |
+| Student registration | `/register` (`signUp`) takes the account fields, the profile details (phone, university, academic year, department), the application questions answered once, and one or more tracks picked from the same committee-tabbed list the student catalog uses. A trigger creates the profile and the `student` role. Email confirmation is on, so the user confirms by email first; confirming stores the profile details, completes the profile and turns the answers into applications at that moment (see `APPLICATIONS.md`). |
+| Complete profile | `/complete-profile` calls `complete_profile` (name, phone, university, department, academic year), prefilled with what the sign-up page collected; a student who signed up with the whole profile goes straight to the dashboard instead. It also applies the applications answered at sign-up. Enrollment requests are refused by RLS until the profile is complete. |
 | Login | `signInWithPassword`. Wrong email and wrong password give the same message. |
 | Role redirect | After login: admin `/admin`, instructor `/instructor`, student `/student`. |
 | Session | Stored by supabase-js, refreshed automatically, survives reload. Expiry or a deactivated account signs the user out with a notice. |
