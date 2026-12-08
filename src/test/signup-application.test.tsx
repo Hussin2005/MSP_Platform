@@ -120,12 +120,29 @@ describe('sign-up page: answer once, apply to several tracks', () => {
     expect(screen.getByText(/PR, Graphic Design/)).toBeInTheDocument()
   })
 
-  it('lets a student create the account without applying yet', async () => {
+  it('requires every visible application question before sign-up, even when no track is selected', async () => {
     const user = userEvent.setup()
     const { client, signUpCalls } = fakeClient()
     renderRegister(client)
 
     await fillAccount(user)
+    await screen.findByRole('tab', { name: 'OC' })
+    await user.click(screen.getByRole('button', { name: 'Create account' }))
+
+    expect(signUpCalls).toHaveLength(0)
+    expect(await screen.findByText('Tell the instructors why you want to join.')).toBeInTheDocument()
+    expect(screen.getByText('Tell us about your experience.')).toBeInTheDocument()
+    expect(screen.getByText('Tell us whether you have joined a student activity before.')).toBeInTheDocument()
+    expect(screen.getByText('Add a comment or question, or enter N/A.')).toBeInTheDocument()
+  })
+
+  it('lets a student create the account without applying to a track after answering all questions', async () => {
+    const user = userEvent.setup()
+    const { client, signUpCalls } = fakeClient()
+    renderRegister(client)
+
+    await fillAccount(user)
+    await answerQuestions(user)
     await screen.findByRole('tab', { name: 'OC' })
     await user.click(screen.getByRole('button', { name: 'Create account' }))
 

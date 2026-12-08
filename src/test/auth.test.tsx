@@ -238,6 +238,13 @@ async function fillStudentDetails() {
   await userEvent.selectOptions(screen.getByLabelText(/^Academic year/), 'Year 2')
 }
 
+async function fillApplicationQuestions() {
+  await userEvent.type(screen.getByLabelText(/Why do you want to join/), 'I want to contribute')
+  await userEvent.type(screen.getByLabelText(/^Experience/), 'Personal projects')
+  await userEvent.selectOptions(screen.getByLabelText(/Have you ever joined a Student Activity/), 'no')
+  await userEvent.type(screen.getByLabelText(/Any Comments/), 'N/A')
+}
+
 describe('registration', () => {
   it('checks password strength and confirmation', async () => {
     const f = fakeClient()
@@ -261,6 +268,7 @@ describe('registration', () => {
     await userEvent.type(screen.getByLabelText(/^Password/), 'Good-pass1')
     await userEvent.type(screen.getByLabelText(/Confirm password/), 'Good-pass1')
     await fillStudentDetails()
+    await fillApplicationQuestions()
     await userEvent.click(screen.getByRole('button', { name: 'Create account' }))
     expect(await screen.findByText(/username is already taken/i)).toBeInTheDocument()
     expect(f.raw.auth.signUp).not.toHaveBeenCalled()
@@ -289,6 +297,7 @@ describe('registration', () => {
     await userEvent.type(screen.getByLabelText(/^Password/), 'Good-pass1')
     await userEvent.type(screen.getByLabelText(/Confirm password/), 'Good-pass1')
     await fillStudentDetails()
+    await fillApplicationQuestions()
     await userEvent.click(screen.getByRole('button', { name: 'Create account' }))
     await screen.findByRole('heading', { name: 'Check your email' })
     const arg = (f.raw.auth.signUp.mock.calls as unknown as unknown[][])[0][0] as { options: { data: Record<string, unknown> } }
@@ -346,6 +355,7 @@ describe('instructor invitation registration', () => {
     await userEvent.type(screen.getByLabelText(/^Password/), 'Correct-pass1')
     await userEvent.type(screen.getByLabelText(/Confirm password/), 'Correct-pass1')
     await fillStudentDetails()
+    await fillApplicationQuestions()
     await userEvent.click(screen.getByRole('button', { name: 'Create account' }))
     await screen.findByRole('heading', { name: 'Check your email' })
     expect(f.raw.rpc).not.toHaveBeenCalledWith('confirm_invited_signup', expect.anything())

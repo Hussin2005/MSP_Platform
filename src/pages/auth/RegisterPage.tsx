@@ -97,16 +97,16 @@ export function RegisterPage() {
       department: [maxLength(200)],
       password: [required('Choose a password'), strongPassword()],
       confirm: [required('Repeat your password'), matches(v.password)],
-      // The application answers are only needed once at least one track is picked; the whole
-      // application can be skipped and done later from Browse tracks.
-      statement: !invitedAsInstructor && v.trackIds ? [required('Tell the instructors why you want to join.'), maxLength(1000, 'Keep it under 1000 characters.')] : [],
-      experience: !invitedAsInstructor && v.trackIds ? [required('Tell us about your experience.'), maxLength(1000, 'Keep it under 1000 characters.')] : [],
-      hasPrior: !invitedAsInstructor && v.trackIds ? [required('Tell us whether you have joined a student activity before.')] : [],
+      // Student sign-up requires every question in the Your application section, whether or not
+      // the student chooses a track now. Instructor invites do not show this section.
+      statement: !invitedAsInstructor ? [required('Tell the instructors why you want to join.'), maxLength(1000, 'Keep it under 1000 characters.')] : [],
+      experience: !invitedAsInstructor ? [required('Tell us about your experience.'), maxLength(1000, 'Keep it under 1000 characters.')] : [],
+      hasPrior: !invitedAsInstructor ? [required('Tell us whether you have joined a student activity before.')] : [],
       priorDetails:
-        !invitedAsInstructor && v.trackIds && v.hasPrior === 'yes'
+        !invitedAsInstructor && v.hasPrior === 'yes'
           ? [required('Tell us a bit about your previous student activity.'), maxLength(1000, 'Keep it under 1000 characters.')]
           : [],
-      comments: [maxLength(1000, 'Keep it under 1000 characters.')],
+      comments: !invitedAsInstructor ? [required('Add a comment or question, or enter N/A.'), maxLength(1000, 'Keep it under 1000 characters.')] : [],
     }),
   )
 
@@ -251,17 +251,14 @@ export function RegisterPage() {
             <>
               <div className="border-t border-border pt-4">
                 <h2 className="text-base font-semibold text-fg">Your application</h2>
-                <p className="mt-1 text-xs text-fg-muted">
-                  Answer these once. The same answers go to every track you apply to below.
-                </p>
               </div>
-              <FormField label="Why do you want to join?" error={form.errors.statement} hint={`${form.values.statement.trim().length}/1000`}>
+              <FormField label="Why do you want to join?" error={form.errors.statement} required hint={`${form.values.statement.trim().length}/1000`}>
                 <Textarea maxLength={1000} rows={5} {...form.field('statement')} />
               </FormField>
-              <FormField label="Experience" error={form.errors.experience} hint={`${form.values.experience.trim().length}/1000`}>
+              <FormField label="Experience" error={form.errors.experience} required hint={`${form.values.experience.trim().length}/1000`}>
                 <Textarea maxLength={1000} rows={4} {...form.field('experience')} />
               </FormField>
-              <FormField label="Have you ever joined a Student Activity before?" error={form.errors.hasPrior}>
+              <FormField label="Have you ever joined a Student Activity before?" error={form.errors.hasPrior} required>
                 <Select
                   placeholder="Select an answer"
                   options={[
@@ -279,15 +276,14 @@ export function RegisterPage() {
               {form.values.hasPrior === 'no' && (
                 <p className="text-xs text-fg-muted">Your answer was No, so this part is saved as N/A.</p>
               )}
-              <FormField label="Any Comments/Question?" error={form.errors.comments} hint={`${form.values.comments.trim().length}/1000`}>
+              <FormField label="Any Comments/Question?" error={form.errors.comments} required hint={`Required. Enter N/A if you have no comment or question. ${form.values.comments.trim().length}/1000`}>
                 <Textarea maxLength={1000} rows={3} {...form.field('comments')} />
               </FormField>
 
               <div className="border-t border-border pt-4">
                 <h2 className="text-base font-semibold text-fg">Apply to tracks</h2>
                 <p className="mt-1 text-xs text-fg-muted">
-                  Pick every track you want to apply to. Your answers above are used for all of them. You can also skip this
-                  and apply later from Browse tracks.
+                  Pick every track you want to apply to. Your answers above are used for all of them. You can also skip choosing tracks now and apply later from Browse tracks.
                 </p>
               </div>
               {tracksUnavailable ? (
