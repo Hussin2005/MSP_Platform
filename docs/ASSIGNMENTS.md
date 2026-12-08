@@ -5,6 +5,7 @@ Migration: `supabase/migrations/20261130090000_assignments_evaluation.sql`. Test
 ## Model
 - An assignment belongs to a **track** and optionally to a **session**. Fields: title, description, instructions, `starts_at`, `due_at`, `max_score` (grade scale), `max_points` (points a full grade is worth), `submission_types` (file, text, link), `allowed_extensions`, `allow_late`, `allow_resubmission`, `status`, instruction attachments.
 - Status: `draft` (staff only) -> `published` (students notified once) -> `closed` (visible, no submissions) -> `archived` (hidden from students, who keep their own grade). Only drafts can be deleted. A draft cannot be restored once submissions exist.
+- Creating an assignment publishes it straight away: the New assignment form saves the assignment, uploads its attachments and then sets it to `published`, so students are notified at once and staff never have to publish it by hand (Dec 8, 2026). The `draft` status now only applies to assignments created before that change.
 - Grades and points are separate. `grades` holds the score. Points live only in the append-only `point_transactions` ledger.
 
 ## Who can do what

@@ -63,7 +63,7 @@ export function AssignmentsManager({ trackId, basePath }: { trackId: string; bas
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-fg-muted">Create assignments for the track. Students see an assignment only after you publish it.</p>
+        <p className="text-sm text-fg-muted">Create assignments for the track. A new assignment is published to students straight away.</p>
         <Button onClick={() => setEditing({ assignment: null })} data-testid="new-assignment"><PlusIcon width={16} height={16} /> New assignment</Button>
       </div>
       {list.error && <p role="alert" className="rounded-md bg-danger-soft px-3 py-2.5 text-sm text-danger">{list.error}</p>}
@@ -185,9 +185,16 @@ function AssignmentDialog({ trackId, sessions, assignment, onClose, onSaved }: {
         await updateAssignment(assignment.id, input)
       } else {
         const id = await createAssignment(trackId, input)
-        for (const f of pending) await addAttachment({ id, trackId }, f)
+        try {
+          for (const f of pending) await addAttachment({ id, trackId }, f)
+          await setAssignmentStatus(id, 'published')
+        } catch (e) {
+          toast({ title: 'Saved as a draft, not published', description: e instanceof Error ? e.message : undefined, tone: 'error' })
+          await onSaved()
+          return
+        }
       }
-      toast({ title: assignment ? 'Assignment updated' : 'Assignment created as a draft', tone: 'success' })
+      toast({ title: assignment ? 'Assignment updated' : 'Assignment published. Students were notified.', tone: 'success' })
       await onSaved()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save the assignment')
@@ -198,7 +205,7 @@ function AssignmentDialog({ trackId, sessions, assignment, onClose, onSaved }: {
 
   return (
     <Dialog open onClose={onClose} dismissible={!busy} size="lg" title={assignment ? 'Edit assignment' : 'New assignment'}
-      footer={<><Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button><Button onClick={() => void save()} loading={busy}>{assignment ? 'Save' : 'Create draft'}</Button></>}>
+      footer={<><Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button><Button onClick={() => void save()} loading={busy}>{assignment ? 'Save' : 'Publish'}</Button></>}>
       <div className="space-y-4">
         {error && <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>}
         <FormField label="Title" required><Input value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} data-autofocus aria-label="Title" /></FormField>
@@ -243,7 +250,7 @@ function AssignmentDialog({ trackId, sessions, assignment, onClose, onSaved }: {
               <Button size="sm" variant="ghost" disabled={busy} onClick={() => void removeAttachment(a).then(() => attachments.reload()).catch((e) => setError(e instanceof Error ? e.message : 'Could not remove'))}>Remove</Button></li>
           ))}
           {pending.map((f, i) => (
-            <li key={i} className="flex items-center justify-between gap-2"><span className="truncate text-fg">{f.name} · {formatBytes(f.size)} (uploads when you create the draft)</span>
+            <li key={i} className="flex items-center justify-between gap-2"><span className="truncate text-fg">{f.name} · {formatBytes(f.size)} (uploads when you publish)</span>
               <Button size="sm" variant="ghost" onClick={() => setPending(pending.filter((_, j) => j !== i))}>Remove</Button></li>
           ))}
         </ul>
