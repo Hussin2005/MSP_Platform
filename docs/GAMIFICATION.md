@@ -63,6 +63,7 @@ No rule exists for `absent` or `excused`, so those statuses award nothing by def
 - Global: every active student, ranked by the sum of all their transactions.
 - Track: only students enrolled in that track, ranked by the points earned in that track. A student in several tracks appears once per track with that track's points, and never twice in one board.
 - `track_titles` lists the tracks the student is enrolled in (active or completed), sorted by title; on a track board it holds only that track. The UI shows them next to the student's name, and a student with no enrollment shows `No track`.
+- A title is only named when the caller may see that track: it is published, or the caller can access it (`can_access_track`). A draft or archived track therefore never appears on anyone else's row - the function is security definer, so it applies that rule itself instead of relying on the `tracks` policy.
 - Ranks are dense ranks, so ties share a rank.
 - Only the display name, the track titles and the total are exposed - no email, phone or other private data.
 - The track filter is for every role: any signed-in user may read the board of a published track, not only the track they belong to. A draft or archived track still requires access to it (`can_access_track`). The filter lists what the `tracks` select policy returns: every published track plus any track the user belongs to.
