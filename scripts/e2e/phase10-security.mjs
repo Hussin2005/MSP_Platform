@@ -45,6 +45,7 @@ check('student cannot see a draft track in the table', rows(await s1.from('track
 check('student cannot see a draft track in the catalog', !rows(await s1.rpc('catalog_tracks')).some((t) => t.id === DR))
 check('instructor not assigned cannot see a draft track', rows(await ins.from('tracks').select('id').eq('id', DR)).length === 0)
 check('student cannot apply to a draft track', !!(await s4.rpc('apply_to_track', { _track: DR, _statement: 'let me in', _experience: 'e2e', _has_prior_activity: false })).error)
+check('student cannot read a draft track board', !!(await s1.rpc('leaderboard', { _track: DR, _limit: 10, _offset: 0 })).error)
 check('admin sees the draft track', rows(await admin.from('tracks').select('id').eq('id', DR)).length === 1)
 
 // content of T1 for a student who is not enrolled (S4) and for an applicant who is pending
@@ -58,7 +59,10 @@ const isolation = async (c, who) => {
   check(`${who}: sees no materials of T1`, rows(await c.from('learning_materials').select('id').eq('track_id', T1)).length === 0)
   check(`${who}: sees no assignments of T1`, rows(await c.from('assignments').select('id').eq('track_id', T1)).length === 0)
   check(`${who}: cannot submit to T1`, !!(await c.rpc('submit_assignment', { _assignment: A, _body: 'sneaky' })).error)
-  check(`${who}: no leaderboard for T1`, !!(await c.rpc('leaderboard', { _track: T1, _limit: 10, _offset: 0 })).error || rows(await c.rpc('leaderboard', { _track: T1, _limit: 10, _offset: 0 })).length === 0)
+  // The board of a published track is open to every signed-in user on purpose (the owner asked for a track
+  // filter everyone can use); what it may never carry is private data. A draft track's board stays closed.
+  const pubBoard = await c.rpc('leaderboard', { _track: T1, _limit: 10, _offset: 0 })
+  check(`${who}: the published track board carries names, tracks and points only`, !pubBoard.error && rows(pubBoard).every((x) => !('email' in x) && !('phone' in x) && 'track_titles' in x), pubBoard.error?.message ?? JSON.stringify(Object.keys(rows(pubBoard)[0] ?? {})))
   check(`${who}: cannot read T1 students`, !!(await c.rpc('track_students', { _track: T1 })).error)
   check(`${who}: cannot read T1 analytics`, !!(await c.rpc('track_analytics', { _track: T1 })).error)
 }

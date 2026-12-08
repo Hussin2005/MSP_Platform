@@ -59,11 +59,13 @@ No rule exists for `absent` or `excused`, so those statuses award nothing by def
 
 ## Leaderboards
 
-`leaderboard(_track?, _limit, _offset)` returns `rank, student_id, full_name, total_points, is_me, total_count`.
+`leaderboard(_track?, _limit, _offset)` returns `rank, student_id, full_name, total_points, is_me, total_count, track_titles`.
 - Global: every active student, ranked by the sum of all their transactions.
 - Track: only students enrolled in that track, ranked by the points earned in that track. A student in several tracks appears once per track with that track's points, and never twice in one board.
+- `track_titles` lists the tracks the student is enrolled in (active or completed), sorted by title; on a track board it holds only that track. The UI shows them next to the student's name, and a student with no enrollment shows `No track`.
 - Ranks are dense ranks, so ties share a rank.
-- Only the display name and the total are exposed - no email, phone or other private data.
+- Only the display name, the track titles and the total are exposed - no email, phone or other private data.
+- The track filter is for every role: any signed-in user may read the board of a published track, not only the track they belong to. A draft or archived track still requires access to it (`can_access_track`). The filter lists what the `tracks` select policy returns: every published track plus any track the user belongs to.
 - `total_count` is the full size of the board, separate from the page, so the UI can paginate.
 
 `my_rank(_track?)` returns the caller's rank, points and the number of ranked students.

@@ -54,6 +54,22 @@ export async function getTrackStats(): Promise<TrackStats[]> {
   }))
 }
 
+export interface TrackOption {
+  id: string
+  title: string
+}
+
+/**
+ * Every track a filter can offer the signed-in user: all published tracks for anyone, plus any track they
+ * belong to (the database policies return exactly that), so the leaderboard's track filter works for
+ * students and instructors too, not only for admins.
+ */
+export async function listTrackOptions(): Promise<TrackOption[]> {
+  const { data, error } = await db().from('tracks').select('id, title, status').order('title')
+  if (error) throw dbError(error)
+  return (data ?? []).map((r) => ({ id: r.id as string, title: r.title as string }))
+}
+
 export async function getTrackDetails(id: string): Promise<TrackDetails> {
   const { data, error } = await db().from('tracks').select('description, requirements, image_path, category').eq('id', id).single()
   if (error) throw dbError(error)

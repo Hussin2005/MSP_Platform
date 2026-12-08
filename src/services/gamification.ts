@@ -7,6 +7,8 @@ export interface LeaderboardRow {
   totalPoints: number
   isMe: boolean
   totalCount: number
+  /** Titles of the tracks the student is enrolled in, sorted; only the filtered track when one is picked. */
+  trackTitles: string[]
 }
 
 export interface MyRank {
@@ -129,6 +131,7 @@ export async function getLeaderboard(trackId: string | null, limit = 20, offset 
   return ((data ?? []) as Row[]).map((r) => ({
     rank: n(r.rank), studentId: r.student_id as string, fullName: (r.full_name as string) ?? 'Student',
     totalPoints: n(r.total_points), isMe: Boolean(r.is_me), totalCount: n(r.total_count),
+    trackTitles: Array.isArray(r.track_titles) ? (r.track_titles as string[]) : [],
   }))
 }
 

@@ -15,7 +15,7 @@ Roles: `admin`, `instructor`, `student` (table `user_roles`). New sign-ups are s
 | Record attendance | read own | yes | yes |
 | Points | read own | rule-based via attendance and grades; manual only if the admin raises the limit (default 0 = off) | all, plus reversals |
 | Badges | read own | no (manual award by admin) | yes |
-| Leaderboard | own enrolled tracks | own track | all |
+| Leaderboard | every published track's board, plus the board of any track they belong to (display name, track and points only) | same as a student | all |
 | Analytics, reports, email delivery | no | own track | all |
 | Users, roles, platform settings | no | no | yes |
 | Deactivate an account, change its role | no | no | yes, except the platform owner account |
