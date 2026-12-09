@@ -4,6 +4,9 @@ import { useAsyncData } from '@/hooks/useAsyncData'
 import { formatDate } from '@/utils/format'
 import { getMyApplications, STATUS_LABEL, type ApplicationStatus } from '@/services/applications'
 
+/** Statuses that carry a decision date: the acceptance, the rejection, or the move to waiting. */
+const decidedStatuses: ApplicationStatus[] = ['waiting', 'accepted', 'rejected']
+
 export const statusTone: Record<ApplicationStatus, BadgeTone> = { pending: 'warning', interview_scheduled: 'brand', waiting: 'neutral', accepted: 'success', rejected: 'danger' }
 
 export function StudentApplicationsPage() {
@@ -38,6 +41,7 @@ export function StudentApplicationsPage() {
                 ),
             },
             { key: 'date', header: 'Applied', cell: (r) => formatDate(r.createdAt) },
+            { key: 'decided', header: 'Decided', cell: (r) => (decidedStatuses.includes(r.status) ? formatDate(r.statusChangedAt) : <span className="text-fg-muted">-</span>) },
           ]}
         />
       </Card>

@@ -10,7 +10,7 @@ export const STATUS_LABEL: Record<ApplicationStatus, string> = {
   rejected: 'Rejected',
 }
 
-/** A student's own application (read straight from the table; RLS returns only their rows). */
+/** A student's own application (the database returns only the signed-in student's rows). */
 export interface MyApplication {
   id: string
   trackId: string
@@ -26,6 +26,8 @@ export interface MyApplication {
   decisionNote: string | null
   decidedAt: string | null
   createdAt: string
+  /** When the application reached its current status: the decision date for accepted/rejected, the deferral date for waiting. */
+  statusChangedAt: string
 }
 
 /** The reviewer view of an application: instructors of the track and admins only (checked in the database). */
@@ -72,30 +74,25 @@ export interface ApplicationEvent {
 }
 
 export async function getMyApplications(): Promise<MyApplication[]> {
-  const { data, error } = await db()
-    .from('track_applications')
-    .select('id, track_id, status, statement, experience, has_prior_activity, prior_activity_details, comments, interview_at, interview_location, decision_note, decided_at, created_at, tracks(title)')
-    .order('created_at', { ascending: false })
+  const { data, error } = await db().rpc('list_my_applications')
   if (error) throw dbError(error)
-  return (data ?? []).map((r) => {
-    const t = r.tracks as unknown as { title: string } | { title: string }[] | null
-    return {
-      id: r.id,
-      trackId: r.track_id,
-      trackTitle: (Array.isArray(t) ? t[0]?.title : t?.title) ?? 'Track',
-      status: r.status as ApplicationStatus,
-      statement: r.statement,
-      hasPriorActivity: r.has_prior_activity,
-      priorActivityDetails: r.prior_activity_details,
-      experience: r.experience,
-      comments: r.comments,
-      interviewAt: r.interview_at,
-      interviewLocation: r.interview_location,
-      decisionNote: r.decision_note,
-      decidedAt: r.decided_at,
-      createdAt: r.created_at,
-    }
-  })
+  return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
+    id: r.id as string,
+    trackId: r.track_id as string,
+    trackTitle: (r.track_title as string) || 'Track',
+    status: r.status as ApplicationStatus,
+    statement: r.statement as string,
+    hasPriorActivity: (r.has_prior_activity as boolean | null) ?? null,
+    priorActivityDetails: (r.prior_activity_details as string | null) ?? null,
+    experience: (r.experience as string | null) ?? null,
+    comments: (r.comments as string | null) ?? null,
+    interviewAt: (r.interview_at as string | null) ?? null,
+    interviewLocation: (r.interview_location as string | null) ?? null,
+    decisionNote: (r.decision_note as string | null) ?? null,
+    decidedAt: (r.decided_at as string | null) ?? null,
+    createdAt: r.created_at as string,
+    statusChangedAt: (r.status_changed_at as string | null) ?? (r.created_at as string),
+  }))
 }
 
 export interface ApplicationAnswers {
