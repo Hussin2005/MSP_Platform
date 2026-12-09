@@ -10,6 +10,9 @@ import { statusTone } from '../student/StudentApplicationsPage'
 
 const PAGE_SIZE = 10
 
+/** The statuses where the date column shows when the decision was made instead of when the student applied. */
+const DECIDED_STATUSES: ApplicationStatus[] = ['accepted', 'rejected', 'waiting']
+
 /** Shared by instructors (their track only) and admins (all tracks). The database decides what each role can see. */
 export function ApplicationsListPage({ basePath }: { basePath: '/instructor/applications' | '/admin/applications' }) {
   const [status, setStatus] = useState<ApplicationStatus | ''>('')
@@ -34,6 +37,7 @@ export function ApplicationsListPage({ basePath }: { basePath: '/instructor/appl
   const legacyRows = (legacy.data ?? []).filter(
     (l) => !needle || l.fullName.toLowerCase().includes(needle) || (digits.length > 0 && (l.phone ?? '').replace(/\D/g, '').includes(digits)),
   )
+  const showDecisionDate = status !== '' && DECIDED_STATUSES.includes(status)
   const appPageRows = appRows.slice((appPage - 1) * PAGE_SIZE, appPage * PAGE_SIZE)
   const legacyPageRows = legacyRows.slice((legacyPage - 1) * PAGE_SIZE, legacyPage * PAGE_SIZE)
   const legacyTotal = (legacy.data ?? []).length
@@ -92,7 +96,11 @@ export function ApplicationsListPage({ basePath }: { basePath: '/instructor/appl
               header: 'Interview',
               cell: (r) => (r.status === 'interview_scheduled' && r.interviewAt ? formatDateTime(r.interviewAt) : <span className="text-fg-muted">-</span>),
             },
-            { key: 'date', header: 'Applied', cell: (r) => formatDate(r.createdAt) },
+            {
+              key: 'date',
+              header: showDecisionDate ? 'Decided' : 'Applied',
+              cell: (r) => formatDate(showDecisionDate ? r.statusChangedAt : r.createdAt),
+            },
           ]}
         />
         <Pagination page={appPage} pageSize={PAGE_SIZE} total={appRows.length} onPageChange={setAppPage} className="border-t border-border px-4 py-3" />

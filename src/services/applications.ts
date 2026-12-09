@@ -52,6 +52,8 @@ export interface ReviewApplication {
   decidedAt: string | null
   decisionNote: string | null
   createdAt: string
+  /** When the application reached its current status: the decision date for accepted/rejected, the deferral date for waiting. */
+  statusChangedAt: string
 }
 
 export interface ApplicationNote {
@@ -140,6 +142,7 @@ function mapReview(r: Record<string, unknown>): ReviewApplication {
     decidedAt: (r.decided_at as string | null) ?? null,
     decisionNote: (r.decision_note as string | null) ?? null,
     createdAt: r.created_at as string,
+    statusChangedAt: (r.status_changed_at as string | null) ?? (r.created_at as string),
   }
 }
 
