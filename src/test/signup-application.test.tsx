@@ -120,6 +120,17 @@ describe('sign-up page: answer once, apply to several tracks', () => {
     expect(screen.getByText(/PR, Graphic Design/)).toBeInTheDocument()
   })
 
+  it('shows the track picker before the application questions', async () => {
+    const { client } = fakeClient()
+    renderRegister(client)
+
+    const tracksHeading = await screen.findByRole('heading', { name: 'Apply to tracks' })
+    const applicationHeading = screen.getByRole('heading', { name: 'Your application' })
+    // Node.compareDocumentPosition bit 4 means the argument comes after this node.
+    expect(tracksHeading.compareDocumentPosition(applicationHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByText(/Your answers below are used for all of them/)).toBeInTheDocument()
+  })
+
   it('requires every visible application question before sign-up, even when no track is selected', async () => {
     const user = userEvent.setup()
     const { client, signUpCalls } = fakeClient()

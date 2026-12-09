@@ -250,40 +250,9 @@ export function RegisterPage() {
           {!invitedAsInstructor && (
             <>
               <div className="border-t border-border pt-4">
-                <h2 className="text-base font-semibold text-fg">Your application</h2>
-              </div>
-              <FormField label="Why do you want to join?" error={form.errors.statement} required hint={`${form.values.statement.trim().length}/1000`}>
-                <Textarea maxLength={1000} rows={5} {...form.field('statement')} />
-              </FormField>
-              <FormField label="Experience" error={form.errors.experience} required hint={`${form.values.experience.trim().length}/1000`}>
-                <Textarea maxLength={1000} rows={4} {...form.field('experience')} />
-              </FormField>
-              <FormField label="Have you ever joined a Student Activity before?" error={form.errors.hasPrior} required>
-                <Select
-                  placeholder="Select an answer"
-                  options={[
-                    { value: 'yes', label: 'Yes' },
-                    { value: 'no', label: 'No' },
-                  ]}
-                  {...form.field('hasPrior')}
-                />
-              </FormField>
-              {form.values.hasPrior === 'yes' && (
-                <FormField label="If yes, please tell us a bit about it" required error={form.errors.priorDetails} hint={`${form.values.priorDetails.trim().length}/1000`}>
-                  <Textarea maxLength={1000} rows={3} {...form.field('priorDetails')} />
-                </FormField>
-              )}
-              {form.values.hasPrior === 'no' && (
-                <p className="text-xs text-fg-muted">Your answer was No, so this part is saved as N/A.</p>
-              )}
-              <FormField label="Any Comments/Question?" error={form.errors.comments} required hint={`Required. Enter N/A if you have no comment or question. ${form.values.comments.trim().length}/1000`}>
-                <Textarea maxLength={1000} rows={3} {...form.field('comments')} />
-              </FormField>
-
-              <div className="border-t border-border pt-4">
                 <h2 className="text-base font-semibold text-fg">Apply to tracks</h2>
                 <p className="mt-1 text-xs text-fg-muted">
-                  Pick every track you want to apply to. Your answers above are used for all of them. You can also skip choosing tracks now and apply later from Browse tracks.
+                  Pick every track you want to apply to. Your answers below are used for all of them. You can also skip choosing tracks now and apply later from Browse tracks.
                 </p>
               </div>
               {tracksUnavailable ? (
@@ -342,6 +311,37 @@ export function RegisterPage() {
                   </p>
                 </div>
               )}
+
+              <div className="border-t border-border pt-4">
+                <h2 className="text-base font-semibold text-fg">Your application</h2>
+              </div>
+              <FormField label="Why do you want to join?" error={form.errors.statement} required hint={`${form.values.statement.trim().length}/1000`}>
+                <Textarea maxLength={1000} rows={5} {...form.field('statement')} />
+              </FormField>
+              <FormField label="Experience" error={form.errors.experience} required hint={`${form.values.experience.trim().length}/1000`}>
+                <Textarea maxLength={1000} rows={4} {...form.field('experience')} />
+              </FormField>
+              <FormField label="Have you ever joined a Student Activity before?" error={form.errors.hasPrior} required>
+                <Select
+                  placeholder="Select an answer"
+                  options={[
+                    { value: 'yes', label: 'Yes' },
+                    { value: 'no', label: 'No' },
+                  ]}
+                  {...form.field('hasPrior')}
+                />
+              </FormField>
+              {form.values.hasPrior === 'yes' && (
+                <FormField label="If yes, please tell us a bit about it" required error={form.errors.priorDetails} hint={`${form.values.priorDetails.trim().length}/1000`}>
+                  <Textarea maxLength={1000} rows={3} {...form.field('priorDetails')} />
+                </FormField>
+              )}
+              {form.values.hasPrior === 'no' && (
+                <p className="text-xs text-fg-muted">Your answer was No, so this part is saved as N/A.</p>
+              )}
+              <FormField label="Any Comments/Question?" error={form.errors.comments} required hint={`Required. Enter N/A if you have no comment or question. ${form.values.comments.trim().length}/1000`}>
+                <Textarea maxLength={1000} rows={3} {...form.field('comments')} />
+              </FormField>
             </>
           )}
 
