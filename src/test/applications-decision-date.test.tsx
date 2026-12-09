@@ -92,4 +92,17 @@ describe('Applications list date column', () => {
     await waitFor(() => expect(screen.getByRole('columnheader', { name: 'Decided' })).toBeInTheDocument())
     expect(screen.getByText('Dec 9, 2026')).toBeInTheDocument()
   })
+  it('orders the Rejected filter by decision date, newest first', async () => {
+    list([
+      { ...rejected, id: 'a1', student_name: 'older', status_changed_at: '2026-12-03T10:00:00Z', created_at: '2026-12-02T10:00:00Z' },
+      { ...rejected, id: 'a2', student_name: 'newest', status_changed_at: '2026-12-09T10:00:00Z', created_at: '2026-11-20T10:00:00Z' },
+      { ...rejected, id: 'a3', student_name: 'middle', status_changed_at: '2026-12-06T10:00:00Z', created_at: '2026-12-05T10:00:00Z' },
+    ])
+    page()
+    await screen.findByText('older')
+    await userEvent.selectOptions(screen.getByLabelText('Filter by status'), 'rejected')
+    await waitFor(() => expect(screen.getByRole('columnheader', { name: 'Decided' })).toBeInTheDocument())
+    const names = screen.getAllByRole('link').map((a) => a.textContent).filter((t) => ['older', 'newest', 'middle'].includes(t ?? ''))
+    expect(names).toEqual(['newest', 'middle', 'older'])
+  })
 })

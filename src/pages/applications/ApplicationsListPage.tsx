@@ -38,6 +38,8 @@ export function ApplicationsListPage({ basePath }: { basePath: '/instructor/appl
     (l) => !needle || l.fullName.toLowerCase().includes(needle) || (digits.length > 0 && (l.phone ?? '').replace(/\D/g, '').includes(digits)),
   )
   const showDecisionDate = status !== '' && DECIDED_STATUSES.includes(status)
+  // In the Accepted / Rejected / Waiting filters the list is ordered by decision date, newest first.
+  if (showDecisionDate) appRows.sort((a, b) => new Date(b.statusChangedAt).getTime() - new Date(a.statusChangedAt).getTime())
   const appPageRows = appRows.slice((appPage - 1) * PAGE_SIZE, appPage * PAGE_SIZE)
   const legacyPageRows = legacyRows.slice((legacyPage - 1) * PAGE_SIZE, legacyPage * PAGE_SIZE)
   const legacyTotal = (legacy.data ?? []).length
