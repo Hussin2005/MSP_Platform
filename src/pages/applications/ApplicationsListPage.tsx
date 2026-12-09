@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PageHeader } from '@/components/PageHeader'
 import { ContactPhone } from '@/components/ContactPhone'
-import { Badge, Card, DataTable, Pagination, Select, Tabs } from '@/components/ui'
+import { Badge, Card, DataTable, Pagination, Select, SortSelect, Tabs } from '@/components/ui'
 import { useAsyncData } from '@/hooks/useAsyncData'
+import { sortRows, type SortState } from '@/lib/sort'
 import { listApplications, listLegacyApplications, STATUS_LABEL, type ApplicationStatus } from '@/services/applications'
 import { formatDate, formatDateTime } from '@/utils/format'
 import { statusTone } from '../student/StudentApplicationsPage'
@@ -12,6 +13,13 @@ const PAGE_SIZE = 10
 
 /** The statuses where the date column shows when the decision was made instead of when the student applied. */
 const DECIDED_STATUSES: ApplicationStatus[] = ['accepted', 'rejected', 'waiting']
+
+const legacySortOptions = [
+  { value: '', label: 'Newest applied first' },
+  { value: 'oldest', label: 'Oldest applied first' },
+  { value: 'name', label: 'Name A to Z' },
+  { value: 'track', label: 'Track A to Z' },
+]
 
 /** Shared by instructors (their track only) and admins (all tracks). The database decides what each role can see. */
 export function ApplicationsListPage({ basePath }: { basePath: '/instructor/applications' | '/admin/applications' }) {
@@ -22,6 +30,8 @@ export function ApplicationsListPage({ basePath }: { basePath: '/instructor/appl
   const [appQ, setAppQ] = useState('')
   const [appPage, setAppPage] = useState(1)
   const [legacyPage, setLegacyPage] = useState(1)
+  const [appSort, setAppSort] = useState<SortState | null>(null)
+  const [legacySort, setLegacySort] = useState('')
   const appNeedle = appQ.trim().toLowerCase().replace(/^@/, '')
   const appDigits = appNeedle.replace(/\D/g, '')
   // studentName is the @username (falls back to full name for accounts without one).
@@ -34,20 +44,42 @@ export function ApplicationsListPage({ basePath }: { basePath: '/instructor/appl
   )
   const needle = q.trim().toLowerCase()
   const digits = needle.replace(/\D/g, '')
-  const legacyRows = (legacy.data ?? []).filter(
+  const legacyMatches = (legacy.data ?? []).filter(
     (l) => !needle || l.fullName.toLowerCase().includes(needle) || (digits.length > 0 && (l.phone ?? '').replace(/\D/g, '').includes(digits)),
   )
+  const legacyRows = sortRows(
+    legacyMatches,
+    {
+      oldest: (l) => l.submittedAt,
+      name: (l) => l.fullName,
+      track: (l) => l.trackTitle,
+    },
+    legacySort ? { key: legacySort, direction: 'asc' } : null,
+  )
   const showDecisionDate = status !== '' && DECIDED_STATUSES.includes(status)
-  // In the Accepted / Rejected / Waiting filters the list is ordered by decision date, newest first.
-  if (showDecisionDate) appRows.sort((a, b) => new Date(b.statusChangedAt).getTime() - new Date(a.statusChangedAt).getTime())
-  const appPageRows = appRows.slice((appPage - 1) * PAGE_SIZE, appPage * PAGE_SIZE)
+  // In the Accepted / Rejected / Waiting filters the list is ordered by decision date, newest first,
+  // until someone picks a column to sort by.
+  const defaultOrder = showDecisionDate ? [...appRows].sort((a, b) => new Date(b.statusChangedAt).getTime() - new Date(a.statusChangedAt).getTime()) : appRows
+  const sortedAppRows = sortRows(
+    defaultOrder,
+    {
+      stu: (r) => r.studentName,
+      phone: (r) => r.studentPhone,
+      trk: (r) => r.trackTitle,
+      status: (r) => STATUS_LABEL[r.status],
+      interview: (r) => r.interviewAt,
+      date: (r) => (showDecisionDate ? r.statusChangedAt : r.createdAt),
+    },
+    appSort,
+  )
+  const appPageRows = sortedAppRows.slice((appPage - 1) * PAGE_SIZE, appPage * PAGE_SIZE)
   const legacyPageRows = legacyRows.slice((legacyPage - 1) * PAGE_SIZE, legacyPage * PAGE_SIZE)
   const legacyTotal = (legacy.data ?? []).length
   return (
     <>
       <PageHeader
         title="Applications"
-        description="Review applications, call the applicant to agree an interview time, then decide."
+        description="Review applications, call the applicant to agree an interview time, then decide. Click a column heading to sort the list."
         actions={
           <Select
             aria-label="Filter by status"
@@ -86,21 +118,27 @@ export function ApplicationsListPage({ basePath }: { basePath: '/instructor/appl
           loading={loading}
           rows={appPageRows}
           rowKey={(r) => r.id}
+          sort={appSort}
+          onSortChange={setAppSort}
           emptyTitle={appNeedle ? 'No matching applications' : 'No applications'}
           emptyDescription={appNeedle ? 'Try a different username or phone number.' : 'Applications to your tracks appear here.'}
           columns={[
-            { key: 'stu', header: 'Student', cell: (r) => <Link className="font-medium text-brand hover:underline" to={`${basePath}/${r.id}`}>{r.studentName}</Link> },
-            { key: 'phone', header: 'Phone', cell: (r) => <ContactPhone phone={r.studentPhone} /> },
-            { key: 'trk', header: 'Track', cell: (r) => r.trackTitle },
-            { key: 'status', header: 'Status', cell: (r) => <Badge tone={statusTone[r.status]}>{STATUS_LABEL[r.status]}</Badge> },
+            { key: 'stu', header: 'Student', sortValue: (r) => r.studentName, cell: (r) => <Link className="font-medium text-brand hover:underline" to={`${basePath}/${r.id}`}>{r.studentName}</Link> },
+            { key: 'phone', header: 'Phone', sortValue: (r) => r.studentPhone, cell: (r) => <ContactPhone phone={r.studentPhone} /> },
+            { key: 'trk', header: 'Track', sortValue: (r) => r.trackTitle, cell: (r) => r.trackTitle },
+            { key: 'status', header: 'Status', sortValue: (r) => STATUS_LABEL[r.status], cell: (r) => <Badge tone={statusTone[r.status]}>{STATUS_LABEL[r.status]}</Badge> },
             {
               key: 'interview',
               header: 'Interview',
+              sortValue: (r) => (r.status === 'interview_scheduled' ? r.interviewAt : null),
+              sortFirst: 'desc',
               cell: (r) => (r.status === 'interview_scheduled' && r.interviewAt ? formatDateTime(r.interviewAt) : <span className="text-fg-muted">-</span>),
             },
             {
               key: 'date',
               header: showDecisionDate ? 'Decided' : 'Applied',
+              sortValue: (r) => (showDecisionDate ? r.statusChangedAt : r.createdAt),
+              sortFirst: 'desc',
               cell: (r) => formatDate(showDecisionDate ? r.statusChangedAt : r.createdAt),
             },
           ]}
@@ -113,17 +151,27 @@ export function ApplicationsListPage({ basePath }: { basePath: '/instructor/appl
           <div className="border-b border-border px-4 py-3">
             <h2 className="text-sm font-semibold text-fg">Imported applicants, not signed up yet ({needle ? `${legacyRows.length} of ${legacy.data?.length}` : legacy.data?.length})</h2>
             <p className="mt-1 text-xs text-fg-muted">They applied through the old Google Form. Their application moves into the list above as soon as they sign up with the same phone number.</p>
-            <input
-              type="search"
-              aria-label="Search imported applicants"
-              placeholder="Search by name or phone"
-              value={q}
-              onChange={(e) => {
-                setLegacyPage(1)
-                setQ(e.target.value)
-              }}
-              className="mt-3 w-full max-w-sm rounded-md border border-border bg-surface px-3 py-2 text-sm text-fg"
-            />
+            <div className="mt-3 flex flex-wrap items-end gap-3">
+              <input
+                type="search"
+                aria-label="Search imported applicants"
+                placeholder="Search by name or phone"
+                value={q}
+                onChange={(e) => {
+                  setLegacyPage(1)
+                  setQ(e.target.value)
+                }}
+                className="w-full max-w-sm rounded-md border border-border bg-surface px-3 py-2 text-sm text-fg"
+              />
+              <SortSelect
+                value={legacySort}
+                options={legacySortOptions}
+                onChange={(v) => {
+                  setLegacyPage(1)
+                  setLegacySort(v)
+                }}
+              />
+            </div>
           </div>
           {legacyRows.length === 0 && <p className="px-4 py-6 text-sm text-fg-muted">No imported applicants match your search.</p>}
           <ul className="divide-y divide-border">

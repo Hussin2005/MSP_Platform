@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from 'react'
 import { BookIcon, UserIcon } from '@/components/icons'
 import { PageHeader } from '@/components/PageHeader'
-import { Badge, Button, Card, CardBody, CardHeader, Dialog, EmptyState, FormField, Select, Skeleton, Tabs, Textarea } from '@/components/ui'
+import { Badge, Button, Card, CardBody, CardHeader, Dialog, EmptyState, FormField, Select, Skeleton, SortSelect, Tabs, Textarea } from '@/components/ui'
 import { useToast } from '@/features/toast/ToastProvider'
 import { useAsyncData } from '@/hooks/useAsyncData'
+import { sortRows } from '@/lib/sort'
 import { applyToTrack, getMyApplications, STATUS_LABEL } from '@/services/applications'
 import { getCatalog, getMyEnrolledTrackIds, type CatalogTrack } from '@/services/learning'
 import { trackImageUrl } from '@/services/tracks'
@@ -55,6 +56,7 @@ function CatalogCategoryTabs({ groups, renderTrack }: { groups: { category: stri
 
 export function StudentCatalogPage() {
     const { toast } = useToast()
+  const [sortBy, setSortBy] = useState('')
   const [target, setTarget] = useState<CatalogTrack | null>(null)
   const [details, setDetails] = useState<CatalogTrack | null>(null)
   const [busy, setBusy] = useState(false)
@@ -118,7 +120,11 @@ export function StudentCatalogPage() {
           <EmptyState icon={<BookIcon width={24} height={24} />} title="No tracks yet" description="Tracks will appear here once an administrator publishes them." />
         </Card>
       ) : (
-        <CatalogCategoryTabs groups={groupByCategory(data.catalog)} renderTrack={(t) => (
+        <>
+        <div className="mb-3 flex justify-end">
+          <SortSelect value={sortBy} onChange={setSortBy} options={[{ value: '', label: 'As listed' }, { value: 'title', label: 'Track name A to Z' }, { value: 'title-desc', label: 'Track name Z to A' }]} />
+        </div>
+        <CatalogCategoryTabs groups={groupByCategory(sortRows(data.catalog, { title: (t) => t.title }, sortBy ? { key: 'title', direction: sortBy === 'title-desc' ? 'desc' : 'asc' } : null))} renderTrack={(t) => (
             <Card key={t.id}>
               {t.imagePath && (
                 <img src={trackImageUrl(t.imagePath)} alt="" className="h-36 w-full rounded-t-lg object-cover" />
@@ -146,6 +152,7 @@ export function StudentCatalogPage() {
               </CardBody>
             </Card>
         )} />
+        </>
       )}
 
       <Dialog open={details !== null} onClose={() => setDetails(null)} title={details?.title ?? 'Track'} footer={<Button onClick={() => setDetails(null)}>Close</Button>}>

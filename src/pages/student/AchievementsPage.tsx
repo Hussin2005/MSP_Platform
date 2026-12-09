@@ -18,10 +18,11 @@ export function AchievementsPage() {
   const g: GamificationSummary = data
 
   const badgeColumns: Column<GamificationBadge>[] = [
-    { key: 'badge', header: 'Badge', cell: (b) => <span>{b.icon ? `${b.icon} ` : ''}{b.name}</span> },
-    { key: 'scope', header: 'Scope', cell: (b) => <span className="text-fg-muted">{b.trackTitle ?? 'Platform-wide'}</span> },
-    { key: 'when', header: 'Earned', cell: (b) => <span className="text-fg-muted">{formatDate(b.awardedAt)}</span> },
-    { key: 'note', header: 'Note', cell: (b) => <span className="text-fg-muted">{b.note ?? b.criteria ?? '—'}</span> },
+    { key: 'badge', header: 'Badge', sortValue: (b) => b.name,
+      cell: (b) => <span>{b.icon ? `${b.icon} ` : ''}{b.name}</span> },
+    { key: 'scope', header: 'Scope', sortValue: (b) => b.trackTitle ?? 'Platform-wide', cell: (b) => <span className="text-fg-muted">{b.trackTitle ?? 'Platform-wide'}</span> },
+    { key: 'when', header: 'Earned', sortValue: (b) => b.awardedAt, sortFirst: 'desc', cell: (b) => <span className="text-fg-muted">{formatDate(b.awardedAt)}</span> },
+    { key: 'note', header: 'Note', sortValue: (b) => b.note ?? b.criteria, cell: (b) => <span className="text-fg-muted">{b.note ?? b.criteria ?? '—'}</span> },
   ]
 
   return (

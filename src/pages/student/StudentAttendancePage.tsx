@@ -22,12 +22,14 @@ export function StudentAttendancePage() {
   const history: AttendanceHistoryRow[] = data?.history ?? []
 
   const columns: Column<AttendanceHistoryRow>[] = [
-    { key: 'session', header: 'Session', cell: (r) => <div><p className="font-medium text-fg">{r.sessionTitle}</p><p className="text-xs text-fg-muted">{r.trackTitle} · session {r.sessionNumber}</p></div> },
-    { key: 'when', header: 'Date', cell: (r) => <span className="whitespace-nowrap text-fg-muted">{formatDateTime(r.startsAt)}</span> },
-    { key: 'status', header: 'Status', cell: (r) => <Badge tone={tone[r.status] ?? 'neutral'}>{r.status}</Badge> },
-    { key: 'note', header: 'Note', cell: (r) => <span className="text-fg-muted">{r.note ?? '—'}</span> },
-    { key: 'points', header: 'Points', align: 'end', cell: (r) => (r.points === 0 ? <span className="text-fg-subtle">—</span> : <Badge tone={r.points > 0 ? 'success' : 'danger'}>{r.points > 0 ? `+${r.points}` : r.points}</Badge>) },
-    { key: 'by', header: 'Recorded by', cell: (r) => <span className="text-fg-muted">{r.markedByName ?? 'Staff'}</span> },
+    { key: 'session', header: 'Session', sortValue: (r) => r.sessionTitle,
+      cell: (r) => <div><p className="font-medium text-fg">{r.sessionTitle}</p><p className="text-xs text-fg-muted">{r.trackTitle} · session {r.sessionNumber}</p></div> },
+    { key: 'when', header: 'Date', sortValue: (r) => r.startsAt, sortFirst: 'desc',
+      cell: (r) => <span className="whitespace-nowrap text-fg-muted">{formatDateTime(r.startsAt)}</span> },
+    { key: 'status', header: 'Status', sortValue: (r) => r.status, cell: (r) => <Badge tone={tone[r.status] ?? 'neutral'}>{r.status}</Badge> },
+    { key: 'note', header: 'Note', sortValue: (r) => r.note, cell: (r) => <span className="text-fg-muted">{r.note ?? '—'}</span> },
+    { key: 'points', header: 'Points', align: 'end', sortValue: (r) => r.points, sortFirst: 'desc', cell: (r) => (r.points === 0 ? <span className="text-fg-subtle">—</span> : <Badge tone={r.points > 0 ? 'success' : 'danger'}>{r.points > 0 ? `+${r.points}` : r.points}</Badge>) },
+    { key: 'by', header: 'Recorded by', sortValue: (r) => r.markedByName, cell: (r) => <span className="text-fg-muted">{r.markedByName ?? 'Staff'}</span> },
   ]
 
   return (

@@ -21,25 +21,25 @@ export function TrackAnalyticsPage() {
   const d = a.data
 
   const asgColumns: Column<AssignmentRow>[] = [
-    { key: 't', header: 'Assignment', cell: (r) => <span className="font-medium text-fg">{r.title}</span> },
-    { key: 's', header: 'Status', cell: (r) => <Badge tone={r.status === 'published' ? 'success' : 'neutral'}>{r.status}</Badge> },
-    { key: 'sub', header: 'Submitted', align: 'end', cell: (r) => `${r.submitted} / ${r.expected}` },
-    { key: 'ev', header: 'Evaluated', align: 'end', cell: (r) => `${r.evaluated} / ${r.submitted}` },
-    { key: 'l', header: 'Late', align: 'end', cell: (r) => r.late },
+    { key: 't', header: 'Assignment', sortValue: (r) => r.title, cell: (r) => <span className="font-medium text-fg">{r.title}</span> },
+    { key: 's', header: 'Status', sortValue: (r) => r.status, cell: (r) => <Badge tone={r.status === 'published' ? 'success' : 'neutral'}>{r.status}</Badge> },
+    { key: 'sub', header: 'Submitted', align: 'end', sortValue: (r) => r.submitted, sortFirst: 'desc', cell: (r) => `${r.submitted} / ${r.expected}` },
+    { key: 'ev', header: 'Evaluated', align: 'end', sortValue: (r) => r.evaluated, sortFirst: 'desc', cell: (r) => `${r.evaluated} / ${r.submitted}` },
+    { key: 'l', header: 'Late', align: 'end', sortValue: (r) => r.late, sortFirst: 'desc', cell: (r) => r.late },
   ]
   const sesColumns: Column<SessionRow>[] = [
-    { key: 'n', header: '#', cell: (r) => r.number },
-    { key: 't', header: 'Session', cell: (r) => <span className="font-medium text-fg">{r.title}</span> },
-    { key: 'm', header: 'Marked', align: 'end', cell: (r) => r.marked },
-    { key: 'p', header: 'Present', align: 'end', cell: (r) => r.present },
-    { key: 'l', header: 'Late', align: 'end', cell: (r) => r.late },
-    { key: 'a', header: 'Absent', align: 'end', cell: (r) => r.absent },
-    { key: 'e', header: 'Excused', align: 'end', cell: (r) => r.excused },
+    { key: 'n', header: '#', sortValue: (r) => r.number, cell: (r) => r.number },
+    { key: 't', header: 'Session', sortValue: (r) => r.title, cell: (r) => <span className="font-medium text-fg">{r.title}</span> },
+    { key: 'm', header: 'Marked', align: 'end', sortValue: (r) => r.marked, sortFirst: 'desc', cell: (r) => r.marked },
+    { key: 'p', header: 'Present', align: 'end', sortValue: (r) => r.present, sortFirst: 'desc', cell: (r) => r.present },
+    { key: 'l', header: 'Late', align: 'end', sortValue: (r) => r.late, sortFirst: 'desc', cell: (r) => r.late },
+    { key: 'a', header: 'Absent', align: 'end', sortValue: (r) => r.absent, sortFirst: 'desc', cell: (r) => r.absent },
+    { key: 'e', header: 'Excused', align: 'end', sortValue: (r) => r.excused, sortFirst: 'desc', cell: (r) => r.excused },
   ]
   const boardColumns: Column<LeaderboardRow>[] = [
-    { key: 'r', header: 'Rank', cell: (r) => <Badge tone={r.rank <= 3 ? 'brand' : 'neutral'}>#{r.rank}</Badge> },
-    { key: 'n', header: 'Student', cell: (r) => <span className="font-medium text-fg">{r.fullName}</span> },
-    { key: 'p', header: 'Points', align: 'end', cell: (r) => r.totalPoints },
+    { key: 'r', header: 'Rank', sortValue: (r) => r.rank, cell: (r) => <Badge tone={r.rank <= 3 ? 'brand' : 'neutral'}>#{r.rank}</Badge> },
+    { key: 'n', header: 'Student', sortValue: (r) => r.fullName, cell: (r) => <span className="font-medium text-fg">{r.fullName}</span> },
+    { key: 'p', header: 'Points', align: 'end', sortValue: (r) => r.totalPoints, sortFirst: 'desc', cell: (r) => r.totalPoints },
   ]
 
   return (

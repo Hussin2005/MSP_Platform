@@ -105,15 +105,18 @@ export function AdminTracksPage() {
           emptyTitle="No tracks yet"
           emptyDescription="Create the first track."
           columns={[
-            { key: 'title', header: 'Track', cell: (t) => <Link className="font-medium text-brand hover:underline" to={`/admin/tracks/${t.trackId}`}>{t.title}</Link> },
-            { key: 'cat', header: 'Category', cell: (t) => (t.category ? <Badge tone="brand">{t.category}</Badge> : <span className="text-fg-muted">-</span>) },
-            { key: 'status', header: 'Status', cell: (t) => <Badge tone={statusTone[t.status]} className="capitalize">{t.status}</Badge> },
-            { key: 'ins', header: 'Instructors', cell: (t) => t.instructors },
-            { key: 'stu', header: 'Students', cell: (t) => t.students },
-            { key: 'ses', header: 'Sessions', cell: (t) => t.sessions },
-            { key: 'asg', header: 'Assignments', cell: (t) => t.assignments },
-            { key: 'att', header: 'Attendance', cell: (t) => (t.attendanceRate === null ? '-' : `${t.attendanceRate}%`) },
-            { key: 'pts', header: 'Points', cell: (t) => t.totalPoints },
+            { key: 'title', header: 'Track', sortValue: (t) => t.title,
+              cell: (t) => <Link className="font-medium text-brand hover:underline" to={`/admin/tracks/${t.trackId}`}>{t.title}</Link> },
+            { key: 'cat', header: 'Category', sortValue: (t) => t.category,
+              cell: (t) => (t.category ? <Badge tone="brand">{t.category}</Badge> : <span className="text-fg-muted">-</span>) },
+            { key: 'status', header: 'Status', sortValue: (t) => t.status,
+              cell: (t) => <Badge tone={statusTone[t.status]} className="capitalize">{t.status}</Badge> },
+            { key: 'ins', header: 'Instructors', align: 'end', sortValue: (t) => t.instructors, cell: (t) => t.instructors },
+            { key: 'stu', header: 'Students', align: 'end', sortValue: (t) => t.students, cell: (t) => t.students },
+            { key: 'ses', header: 'Sessions', align: 'end', sortValue: (t) => t.sessions, cell: (t) => t.sessions },
+            { key: 'asg', header: 'Assignments', align: 'end', sortValue: (t) => t.assignments, cell: (t) => t.assignments },
+            { key: 'att', header: 'Attendance', align: 'end', sortValue: (t) => t.attendanceRate, cell: (t) => (t.attendanceRate === null ? '-' : `${t.attendanceRate}%`) },
+            { key: 'pts', header: 'Points', align: 'end', sortValue: (t) => t.totalPoints, cell: (t) => t.totalPoints },
             {
               key: 'act',
               header: '',

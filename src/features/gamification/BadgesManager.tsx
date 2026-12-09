@@ -21,18 +21,22 @@ export function BadgesManager({ isAdmin, tracks, defaultTrackId }: { isAdmin: bo
 
   const columns: Column<BadgeRow>[] = [
     {
-      key: 'name', header: 'Badge', cell: (b) => (
+      key: 'name', header: 'Badge', sortValue: (b) => b.name,
+      cell: (b) => (
         <div className="flex items-center gap-2">
           <span aria-hidden className="text-xl">{b.icon || '🏅'}</span>
           <div><p className="font-medium text-fg">{b.name}</p><p className="text-xs text-fg-muted">{b.code}</p></div>
         </div>
       ),
     },
-    { key: 'criteria', header: 'Criteria', cell: (b) => <span className="text-fg-muted">{b.criteria || b.description || '—'}</span> },
-    { key: 'scope', header: 'Scope', cell: (b) => <Badge tone={b.trackId ? 'brand' : 'neutral'}>{b.trackTitle ?? 'Platform-wide'}</Badge> },
-    { key: 'repeat', header: 'Repeatable', cell: (b) => (b.isRepeatable ? <Badge tone="warning">Yes</Badge> : <span className="text-fg-subtle">No</span>) },
-    { key: 'awards', header: 'Awards', align: 'end', cell: (b) => b.awards },
-    { key: 'state', header: 'State', cell: (b) => <Badge tone={b.isActive ? 'success' : 'neutral'}>{b.isActive ? 'Active' : 'Off'}</Badge> },
+    { key: 'criteria', header: 'Criteria', sortValue: (b) => b.criteria || b.description,
+      cell: (b) => <span className="text-fg-muted">{b.criteria || b.description || '—'}</span> },
+    { key: 'scope', header: 'Scope', sortValue: (b) => b.trackTitle ?? 'Platform-wide',
+      cell: (b) => <Badge tone={b.trackId ? 'brand' : 'neutral'}>{b.trackTitle ?? 'Platform-wide'}</Badge> },
+    { key: 'repeat', header: 'Repeatable', sortValue: (b) => b.isRepeatable,
+      cell: (b) => (b.isRepeatable ? <Badge tone="warning">Yes</Badge> : <span className="text-fg-subtle">No</span>) },
+    { key: 'awards', header: 'Awards', align: 'end', sortValue: (b) => b.awards, sortFirst: 'desc', cell: (b) => b.awards },
+    { key: 'state', header: 'State', sortValue: (b) => b.isActive, cell: (b) => <Badge tone={b.isActive ? 'success' : 'neutral'}>{b.isActive ? 'Active' : 'Off'}</Badge> },
     {
       key: 'actions', header: '', align: 'end', cell: (b) => (
         <div className="flex justify-end gap-1">
@@ -44,10 +48,13 @@ export function BadgesManager({ isAdmin, tracks, defaultTrackId }: { isAdmin: bo
   ]
 
   const awardColumns: Column<BadgeAward>[] = [
-    { key: 'student', header: 'Student', cell: (a) => <span className="font-medium text-fg">{a.studentName ?? 'Student'}</span> },
-    { key: 'badge', header: 'Badge', cell: (a) => <span>{a.icon ? `${a.icon} ` : ''}{a.badgeName}</span> },
-    { key: 'when', header: 'Awarded', cell: (a) => <span className="text-fg-muted">{formatDate(a.awardedAt)}{a.awardedByName ? ` · ${a.awardedByName}` : ''}</span> },
-    { key: 'note', header: 'Note', cell: (a) => <span className="text-fg-muted">{a.note ?? '—'}</span> },
+    { key: 'student', header: 'Student', sortValue: (a) => a.studentName,
+      cell: (a) => <span className="font-medium text-fg">{a.studentName ?? 'Student'}</span> },
+    { key: 'badge', header: 'Badge', sortValue: (a) => a.badgeName,
+      cell: (a) => <span>{a.icon ? `${a.icon} ` : ''}{a.badgeName}</span> },
+    { key: 'when', header: 'Awarded', sortValue: (a) => a.awardedAt, sortFirst: 'desc',
+      cell: (a) => <span className="text-fg-muted">{formatDate(a.awardedAt)}{a.awardedByName ? ` · ${a.awardedByName}` : ''}</span> },
+    { key: 'note', header: 'Note', sortValue: (a) => a.note, cell: (a) => <span className="text-fg-muted">{a.note ?? '—'}</span> },
     { key: 'actions', header: '', align: 'end', cell: (a) => <Button size="sm" variant="ghost" onClick={() => setRevoking(a)}>Revoke</Button> },
   ]
 

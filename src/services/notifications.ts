@@ -28,13 +28,13 @@ export async function markAllRead(): Promise<void> {
 
 export interface NotificationPage { items: AppNotification[]; total: number }
 
-/** One page of notifications, newest first. Filters run in the database. */
-export async function listNotificationPage(page: number, pageSize: number, category: string | null, unreadOnly: boolean): Promise<NotificationPage> {
+/** One page of notifications. Filters and the order run in the database. */
+export async function listNotificationPage(page: number, pageSize: number, category: string | null, unreadOnly: boolean, newestFirst = true): Promise<NotificationPage> {
   let q = db().from('notifications').select('id, type, title, body, link, read_at, created_at', { count: 'exact' })
   if (category) q = q.eq('category', category)
   if (unreadOnly) q = q.is('read_at', null)
   const from = (page - 1) * pageSize
-  const { data, error, count } = await q.order('created_at', { ascending: false }).range(from, from + pageSize - 1)
+  const { data, error, count } = await q.order('created_at', { ascending: !newestFirst }).range(from, from + pageSize - 1)
   if (error) throw dbError(error)
   return {
     total: count ?? 0,

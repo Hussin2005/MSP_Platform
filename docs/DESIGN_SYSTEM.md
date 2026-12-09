@@ -28,3 +28,11 @@ English only for now. Layout uses logical properties (`ms-`, `me-`, `ps-`, `star
 
 ## Components
 Buttons (primary, secondary, ghost, danger, sizes, loading, icon), Input, Textarea, Select, Checkbox, FormField, Card, Badge, Avatar, Tabs, DataTable, Pagination, Dialog, ConfirmDialog, Dropdown, Breadcrumbs, Skeleton, EmptyState, Spinner, Toasts. Forms: `useFormState` with validators in `src/utils/validators.ts`.
+
+## Sorting lists
+Every list can be sorted, and the same comparator is used everywhere (`src/lib/sort.ts`).
+
+- **Tables**: a `Column` with a `sortValue` accessor gets a clickable heading. The first click sorts by that column (`sortFirst` picks `asc` or `desc`, e.g. dates and numbers start newest/highest first), the next click flips it, and `aria-sort` reports the state. Blank values always sort last. `DataTable` sorts the rows it is given; when a page slices rows into pages itself, it sorts the full list with `sortRows` and passes `sort` / `onSortChange` so the order holds across pages.
+- **Server-paged tables** (`admin_list_users`, `admin_email_deliveries`, `admin_auth_emails`) take the sort column and direction as arguments, so the whole set is ordered before the page is cut. Those tables pass `manualSort` so `DataTable` never reorders the page it received.
+- **Card and list layouts** use `SortSelect` (a labelled "Sort by" picker) with `sortRows`. "As listed" keeps the order the database returned.
+- Lists that carry their own order on purpose are not sortable: the leaderboard (ranked by points), a track's sessions and materials (the instructor arranges them and can reorder them), and the analytics breakdown with subtotal rows.

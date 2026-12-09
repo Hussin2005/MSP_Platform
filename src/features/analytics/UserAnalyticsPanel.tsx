@@ -8,10 +8,10 @@ import { SectionCard, StatCard, TrendBars } from './widgets'
 type TrackRow = UserAnalytics['perTrack'][number]
 
 const columns: Column<TrackRow>[] = [
-  { key: 'title', header: 'Track', cell: (r) => r.title },
-  { key: 'cat', header: 'Committee', cell: (r) => r.category ?? '-' },
-  { key: 'students', header: 'Active students', align: 'end', cell: (r) => r.students },
-  { key: 'instructors', header: 'Instructors', align: 'end', cell: (r) => r.instructors },
+  { key: 'title', header: 'Track', sortValue: (r) => r.title, cell: (r) => r.title },
+  { key: 'cat', header: 'Committee', sortValue: (r) => r.category, cell: (r) => r.category ?? '-' },
+  { key: 'students', header: 'Active students', align: 'end', sortValue: (r) => r.students, cell: (r) => r.students },
+  { key: 'instructors', header: 'Instructors', align: 'end', sortValue: (r) => r.instructors, cell: (r) => r.instructors },
 ]
 
 export const pctOf = (part: number, whole: number) => (whole > 0 ? `${Math.round((part / whole) * 100)}%` : '-')

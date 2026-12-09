@@ -53,14 +53,14 @@ describe('admin users filters', () => {
 
   it('starts with no filter', async () => {
     render(<MemoryRouter><AdminUsersPage /></MemoryRouter>)
-    await waitFor(() => expect(mocks.listUsers).toHaveBeenCalledWith('', { role: null, trackId: null }, 1, 10))
+    await waitFor(() => expect(mocks.listUsers).toHaveBeenCalledWith('', { role: null, trackId: null }, 1, 10, null))
   })
 
   it('asks for one role only', async () => {
     render(<MemoryRouter><AdminUsersPage /></MemoryRouter>)
     await waitFor(() => expect(mocks.listUsers).toHaveBeenCalled())
     fireEvent.change(screen.getByLabelText('Filter by role'), { target: { value: 'instructor' } })
-    await waitFor(() => expect(mocks.listUsers).toHaveBeenLastCalledWith('', { role: 'instructor', trackId: null }, 1, 10))
+    await waitFor(() => expect(mocks.listUsers).toHaveBeenLastCalledWith('', { role: 'instructor', trackId: null }, 1, 10, null))
     expect(await screen.findByText(/Instructors \(0 accounts\)/)).toBeInTheDocument()
   })
 
@@ -68,7 +68,7 @@ describe('admin users filters', () => {
     render(<MemoryRouter><AdminUsersPage /></MemoryRouter>)
     await waitFor(() => expect(screen.getByLabelText('Filter by track')).not.toBeDisabled())
     fireEvent.change(screen.getByLabelText('Filter by track'), { target: { value: 't2' } })
-    await waitFor(() => expect(mocks.listUsers).toHaveBeenLastCalledWith('', { role: null, trackId: 't2' }, 1, 10))
+    await waitFor(() => expect(mocks.listUsers).toHaveBeenLastCalledWith('', { role: null, trackId: 't2' }, 1, 10, null))
     expect(await screen.findByText(/Instructors and students in Beta Track/)).toBeInTheDocument()
   })
 
@@ -77,11 +77,11 @@ describe('admin users filters', () => {
     await waitFor(() => expect(screen.getByLabelText('Filter by track')).not.toBeDisabled())
     fireEvent.change(screen.getByLabelText('Filter by role'), { target: { value: 'student' } })
     fireEvent.change(screen.getByLabelText('Filter by track'), { target: { value: 't1' } })
-    await waitFor(() => expect(mocks.listUsers).toHaveBeenLastCalledWith('', { role: 'student', trackId: 't1' }, 1, 10))
+    await waitFor(() => expect(mocks.listUsers).toHaveBeenLastCalledWith('', { role: 'student', trackId: 't1' }, 1, 10, null))
     expect(await screen.findByText(/Students in Alpha Track/)).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
-    await waitFor(() => expect(mocks.listUsers).toHaveBeenLastCalledWith('', { role: null, trackId: null }, 1, 10))
+    await waitFor(() => expect(mocks.listUsers).toHaveBeenLastCalledWith('', { role: null, trackId: null }, 1, 10, null))
     expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull()
   })
 
@@ -90,8 +90,8 @@ describe('admin users filters', () => {
     await waitFor(() => expect(mocks.listUsers).toHaveBeenCalled())
     fireEvent.change(screen.getByLabelText('Search users'), { target: { value: 'sara' } })
     fireEvent.submit(screen.getByRole('search'))
-    await waitFor(() => expect(mocks.listUsers).toHaveBeenLastCalledWith('sara', { role: null, trackId: null }, 1, 10))
+    await waitFor(() => expect(mocks.listUsers).toHaveBeenLastCalledWith('sara', { role: null, trackId: null }, 1, 10, null))
     fireEvent.change(screen.getByLabelText('Filter by role'), { target: { value: 'student' } })
-    await waitFor(() => expect(mocks.listUsers).toHaveBeenLastCalledWith('sara', { role: 'student', trackId: null }, 1, 10))
+    await waitFor(() => expect(mocks.listUsers).toHaveBeenLastCalledWith('sara', { role: 'student', trackId: null }, 1, 10, null))
   })
 })

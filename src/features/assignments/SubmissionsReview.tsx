@@ -4,6 +4,7 @@ import { ClipboardIcon } from '@/components/icons'
 import { Badge, Button, Card, CardBody, CardHeader, EmptyState, FormField, Input, Select, Skeleton, Textarea } from '@/components/ui'
 import { useToast } from '@/features/toast/ToastProvider'
 import { useAsyncData } from '@/hooks/useAsyncData'
+import { sortRows, type SortState } from '@/lib/sort'
 import { evaluateSubmission, getFileUrl, listGradeHistory, listSubmissions, type Assignment, type Submission } from '@/services/assignments'
 import { pointsForScore } from '@/utils/assignments'
 import { formatDateTime } from '@/utils/format'
@@ -14,12 +15,19 @@ export function SubmissionsReview({ assignment, studentLink }: { assignment: Ass
   const list = useAsyncData(() => listSubmissions(assignment.id), [assignment.id])
   const [filter, setFilter] = useState('all')
   const [search, setSearch] = useState('')
-  const rows = useMemo(() => (list.data ?? []).filter((s) => {
+  const [sortBy, setSortBy] = useState('newest')
+  const sort: SortState = { key: sortBy.startsWith('grade') ? 'grade' : sortBy, direction: sortBy === 'newest' || sortBy.endsWith('-desc') ? 'desc' : 'asc' }
+  const rows = useMemo(() => sortRows((list.data ?? []).filter((s) => {
     if (filter === 'submitted' && s.evaluationStatus !== 'submitted') return false
     if (filter === 'evaluated' && s.evaluationStatus !== 'evaluated') return false
     if (filter === 'late' && !s.isLate) return false
     return s.studentName.toLowerCase().includes(search.trim().toLowerCase())
-  }), [list.data, filter, search])
+  }), {
+    newest: (s) => s.submittedAt,
+    oldest: (s) => s.submittedAt,
+    student: (s) => s.studentName,
+    grade: (s) => s.score,
+  }, sort), [list.data, filter, search, sort.key, sort.direction])
 
   return (
     <div className="space-y-4">
@@ -29,11 +37,15 @@ export function SubmissionsReview({ assignment, studentLink }: { assignment: Ass
           <CardBody><p className="whitespace-pre-wrap text-sm text-fg">{assignment.instructions || assignment.description}</p></CardBody>
         )}
       </Card>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-3">
         <FormField label="Search by student name"><Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Student name" aria-label="Search students" /></FormField>
         <FormField label="Show">
           <Select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter submissions"
             options={[{ value: 'all', label: 'All submissions' }, { value: 'submitted', label: 'Waiting for evaluation' }, { value: 'evaluated', label: 'Evaluated' }, { value: 'late', label: 'Late' }]} />
+        </FormField>
+        <FormField label="Sort by">
+          <Select value={sortBy} onChange={(e) => setSortBy(e.target.value)} aria-label="Sort submissions"
+            options={[{ value: 'newest', label: 'Newest submission first' }, { value: 'oldest', label: 'Oldest submission first' }, { value: 'student', label: 'Student A to Z' }, { value: 'grade-desc', label: 'Grade high to low' }, { value: 'grade-asc', label: 'Grade low to high' }]} />
         </FormField>
       </div>
       {list.error && <p role="alert" className="rounded-md bg-danger-soft px-3 py-2.5 text-sm text-danger">{list.error}</p>}

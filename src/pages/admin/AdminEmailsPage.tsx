@@ -4,6 +4,7 @@ import { Badge, Button, Card, CardHeader, DataTable, Pagination, Select, type Co
 import { StatCard } from '@/features/analytics/widgets'
 import { useToast } from '@/features/toast/ToastProvider'
 import { useAsyncData } from '@/hooks/useAsyncData'
+import type { SortState } from '@/lib/sort'
 import { getEmailSummary, listAuthEmails, listEmailDeliveries, retryEmail, type AuthEmail, type EmailDelivery } from '@/services/analytics'
 
 const PAGE = 15
@@ -25,9 +26,11 @@ export function AdminEmailsPage() {
   const [page, setPage] = useState(1)
   const [kind, setKind] = useState('')
   const [accountPage, setAccountPage] = useState(1)
+  const [sort, setSort] = useState<SortState | null>(null)
+  const [accountSort, setAccountSort] = useState<SortState | null>(null)
   const summary = useAsyncData(getEmailSummary, [])
-  const list = useAsyncData(() => listEmailDeliveries(status || null, PAGE, (page - 1) * PAGE), [status, page])
-  const account = useAsyncData(() => listAuthEmails(kind || null, PAGE, (accountPage - 1) * PAGE), [kind, accountPage])
+  const list = useAsyncData(() => listEmailDeliveries(status || null, PAGE, (page - 1) * PAGE, sort), [status, page, sort?.key, sort?.direction])
+  const account = useAsyncData(() => listAuthEmails(kind || null, PAGE, (accountPage - 1) * PAGE, accountSort), [kind, accountPage, accountSort?.key, accountSort?.direction])
   const rows = list.data ?? []
   const total = rows[0]?.totalCount ?? 0
   const accountRows = account.data ?? []
@@ -39,20 +42,20 @@ export function AdminEmailsPage() {
   }
 
   const columns: Column<EmailDelivery>[] = [
-    { key: 'kind', header: 'Type', cell: (r) => r.kind.replace(/_/g, ' ') },
-    { key: 'to', header: 'Recipient', cell: (r) => <div><p className="font-medium text-fg">{r.recipientName || r.toEmail}</p><p className="text-xs text-fg-muted">{r.toEmail}</p></div> },
-    { key: 'status', header: 'Status', cell: (r) => <Badge tone={tone(r.status)}>{r.status}</Badge> },
-    { key: 'att', header: 'Attempts', align: 'end', cell: (r) => r.attempts },
-    { key: 'err', header: 'Last error', cell: (r) => <span className="text-xs text-fg-muted">{r.lastError ?? ''}</span> },
-    { key: 'at', header: 'Queued', cell: (r) => new Date(r.createdAt).toLocaleString() },
+    { key: 'kind', header: 'Type', sortValue: (r) => r.kind, cell: (r) => r.kind.replace(/_/g, ' ') },
+    { key: 'to', header: 'Recipient', sortValue: (r) => r.recipientName || r.toEmail, cell: (r) => <div><p className="font-medium text-fg">{r.recipientName || r.toEmail}</p><p className="text-xs text-fg-muted">{r.toEmail}</p></div> },
+    { key: 'status', header: 'Status', sortValue: (r) => r.status, cell: (r) => <Badge tone={tone(r.status)}>{r.status}</Badge> },
+    { key: 'att', header: 'Attempts', align: 'end', sortValue: (r) => r.attempts, sortFirst: 'desc', cell: (r) => r.attempts },
+    { key: 'err', header: 'Last error', sortValue: (r) => r.lastError, cell: (r) => <span className="text-xs text-fg-muted">{r.lastError ?? ''}</span> },
+    { key: 'at', header: 'Queued', sortValue: (r) => r.createdAt, sortFirst: 'desc', cell: (r) => new Date(r.createdAt).toLocaleString() },
     { key: 'act', header: '', align: 'end', cell: (r) => (r.status === 'failed' ? <Button size="sm" variant="secondary" onClick={() => void retry(r.id)}>Retry</Button> : null) },
   ]
 
   const accountColumns: Column<AuthEmail>[] = [
-    { key: 'kind', header: 'Type', cell: (r) => ACCOUNT_KIND[r.kind] ?? r.kind.replace(/_/g, ' ') },
-    { key: 'to', header: 'Recipient', cell: (r) => <div><p className="font-medium text-fg">{r.recipientName || r.email}</p><p className="text-xs text-fg-muted">{r.email}</p></div> },
-    { key: 'status', header: 'Status', cell: (r) => <Badge tone={accountTone(r)}>{accountStatus(r)}</Badge> },
-    { key: 'at', header: 'Sent', cell: (r) => new Date(r.sentAt).toLocaleString() },
+    { key: 'kind', header: 'Type', sortValue: (r) => ACCOUNT_KIND[r.kind] ?? r.kind, cell: (r) => ACCOUNT_KIND[r.kind] ?? r.kind.replace(/_/g, ' ') },
+    { key: 'to', header: 'Recipient', sortValue: (r) => r.recipientName || r.email, cell: (r) => <div><p className="font-medium text-fg">{r.recipientName || r.email}</p><p className="text-xs text-fg-muted">{r.email}</p></div> },
+    { key: 'status', header: 'Status', sortValue: (r) => accountStatus(r), cell: (r) => <Badge tone={accountTone(r)}>{accountStatus(r)}</Badge> },
+    { key: 'at', header: 'Sent', sortValue: (r) => r.sentAt, sortFirst: 'desc', cell: (r) => new Date(r.sentAt).toLocaleString() },
   ]
 
   return (
@@ -73,7 +76,7 @@ export function AdminEmailsPage() {
               options={[{ value: '', label: 'All' }, { value: 'pending', label: 'Queued' }, { value: 'sent', label: 'Sent' }, { value: 'failed', label: 'Failed' }]} />
           }
         />
-        <DataTable columns={columns} rows={rows} rowKey={(r) => r.id} caption="Email deliveries" loading={list.loading && !list.data} emptyTitle="No emails yet" emptyDescription="Application emails appear here once they are queued." />
+        <DataTable columns={columns} rows={rows} rowKey={(r) => r.id} caption="Email deliveries" manualSort sort={sort} onSortChange={(next) => { setPage(1); setSort(next) }} loading={list.loading && !list.data} emptyTitle="No emails yet" emptyDescription="Application emails appear here once they are queued." />
         {total > PAGE && <Pagination page={page} pageSize={PAGE} total={total} onPageChange={setPage} />}
       </Card>
 
@@ -92,7 +95,7 @@ export function AdminEmailsPage() {
               options={[{ value: '', label: 'All' }, { value: 'email_confirmation', label: 'Email confirmation' }, { value: 'password_reset', label: 'Password reset' }, { value: 'email_change', label: 'Email change' }]} />
           }
         />
-        <DataTable columns={accountColumns} rows={accountRows} rowKey={(r) => r.id} caption="Account emails" loading={account.loading && !account.data} emptyTitle="No account emails yet" emptyDescription="Confirmation and password-reset emails appear here once Supabase Auth sends one." />
+        <DataTable columns={accountColumns} rows={accountRows} rowKey={(r) => r.id} caption="Account emails" manualSort sort={accountSort} onSortChange={(next) => { setAccountPage(1); setAccountSort(next) }} loading={account.loading && !account.data} emptyTitle="No account emails yet" emptyDescription="Confirmation and password-reset emails appear here once Supabase Auth sends one." />
         {accountTotal > PAGE && <Pagination page={accountPage} pageSize={PAGE} total={accountTotal} onPageChange={setAccountPage} />}
       </Card>
     </>

@@ -31,12 +31,16 @@ export function PointsManager({ trackId, isAdmin }: { trackId: string; isAdmin: 
   const manualLimit = isAdmin ? Number.POSITIVE_INFINITY : (limit.data ?? 0)
 
   const columns: Column<PointTransaction>[] = [
-    { key: 'when', header: 'When', cell: (r) => <span className="whitespace-nowrap text-fg-muted">{formatDateTime(r.createdAt)}</span> },
-    { key: 'student', header: 'Student', cell: (r) => <Link className="font-medium text-brand hover:underline" to={`${isAdmin ? '/admin/users' : '/instructor/students'}/${r.studentId}`}>{r.studentName ?? 'Student'}</Link> },
-    { key: 'points', header: 'Points', align: 'end', cell: (r) => <Badge tone={r.points > 0 ? 'success' : 'danger'}>{r.points > 0 ? `+${r.points}` : r.points}</Badge> },
-    { key: 'source', header: 'Source', cell: (r) => <span className="text-fg-muted">{SOURCE_LABEL[r.sourceType] ?? r.sourceType}{r.ruleName ? ` · ${r.ruleName}` : ''}</span> },
-    { key: 'reason', header: 'Reason', cell: (r) => <span className="text-fg">{r.reason ?? '—'}</span> },
-    { key: 'by', header: 'By', cell: (r) => <span className="text-fg-muted">{r.awardedByName ?? 'System'}</span> },
+    { key: 'when', header: 'When', sortValue: (r) => r.createdAt, sortFirst: 'desc',
+      cell: (r) => <span className="whitespace-nowrap text-fg-muted">{formatDateTime(r.createdAt)}</span> },
+    { key: 'student', header: 'Student', sortValue: (r) => r.studentName,
+      cell: (r) => <Link className="font-medium text-brand hover:underline" to={`${isAdmin ? '/admin/users' : '/instructor/students'}/${r.studentId}`}>{r.studentName ?? 'Student'}</Link> },
+    { key: 'points', header: 'Points', align: 'end', sortValue: (r) => r.points, sortFirst: 'desc', cell: (r) => <Badge tone={r.points > 0 ? 'success' : 'danger'}>{r.points > 0 ? `+${r.points}` : r.points}</Badge> },
+    { key: 'source', header: 'Source', sortValue: (r) => SOURCE_LABEL[r.sourceType] ?? r.sourceType,
+      cell: (r) => <span className="text-fg-muted">{SOURCE_LABEL[r.sourceType] ?? r.sourceType}{r.ruleName ? ` · ${r.ruleName}` : ''}</span> },
+    { key: 'reason', header: 'Reason', sortValue: (r) => r.reason,
+      cell: (r) => <span className="text-fg">{r.reason ?? '—'}</span> },
+    { key: 'by', header: 'By', sortValue: (r) => r.awardedByName, cell: (r) => <span className="text-fg-muted">{r.awardedByName ?? 'System'}</span> },
   ]
 
   return (
@@ -74,10 +78,11 @@ export function PointsManager({ trackId, isAdmin }: { trackId: string; isAdmin: 
             {rules.loading && !rules.data ? <Skeleton className="h-24 w-full" /> : (
               <DataTable
                 columns={[
-                  { key: 'name', header: 'Rule', cell: (r: PointRule) => <div><p className="font-medium text-fg">{r.name}</p><p className="text-xs text-fg-muted">{r.code}</p></div> },
-                  { key: 'points', header: 'Points', align: 'end', cell: (r: PointRule) => <Badge tone={r.points > 0 ? 'success' : 'danger'}>{r.points > 0 ? `+${r.points}` : r.points}</Badge> },
-                  { key: 'scope', header: 'Scope', cell: (r: PointRule) => <span className="text-fg-muted">{r.trackTitle ?? 'Platform-wide'}</span> },
-                  { key: 'state', header: 'State', cell: (r: PointRule) => <Badge tone={r.isActive ? 'success' : 'neutral'}>{r.isActive ? 'Active' : 'Off'}</Badge> },
+                  { key: 'name', header: 'Rule', sortValue: (r: PointRule) => r.name,
+                  cell: (r: PointRule) => <div><p className="font-medium text-fg">{r.name}</p><p className="text-xs text-fg-muted">{r.code}</p></div> },
+                  { key: 'points', header: 'Points', align: 'end', sortValue: (r: PointRule) => r.points, sortFirst: 'desc', cell: (r: PointRule) => <Badge tone={r.points > 0 ? 'success' : 'danger'}>{r.points > 0 ? `+${r.points}` : r.points}</Badge> },
+                  { key: 'scope', header: 'Scope', sortValue: (r: PointRule) => r.trackTitle ?? 'Platform-wide', cell: (r: PointRule) => <span className="text-fg-muted">{r.trackTitle ?? 'Platform-wide'}</span> },
+                  { key: 'state', header: 'State', sortValue: (r: PointRule) => r.isActive, cell: (r: PointRule) => <Badge tone={r.isActive ? 'success' : 'neutral'}>{r.isActive ? 'Active' : 'Off'}</Badge> },
                   {
                     key: 'actions', header: '', align: 'end', cell: (r: PointRule) => (
                       <div className="flex justify-end gap-1">

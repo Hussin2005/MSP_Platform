@@ -197,8 +197,8 @@ export async function getEmailSummary(): Promise<EmailSummary> {
   return data as EmailSummary
 }
 
-export async function listEmailDeliveries(status: string | null, limit: number, offset: number): Promise<EmailDelivery[]> {
-  const { data, error } = await db().rpc('admin_email_deliveries', { _status: status, _limit: limit, _offset: offset })
+export async function listEmailDeliveries(status: string | null, limit: number, offset: number, sort?: { key: string; direction: 'asc' | 'desc' } | null): Promise<EmailDelivery[]> {
+  const { data, error } = await db().rpc('admin_email_deliveries', { _status: status, _limit: limit, _offset: offset, _sort: sort?.key ?? null, _dir: sort?.direction ?? 'asc' })
   if (error) throw dbError(error)
   return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
     id: r.id as string, kind: r.kind as string, recipientName: (r.recipient_name as string | null) ?? null, toEmail: r.to_email as string,
@@ -217,8 +217,8 @@ export interface AuthEmail {
   id: string; kind: string; recipientName: string | null; email: string; status: string; sentAt: string; totalCount: number
 }
 
-export async function listAuthEmails(kind: string | null, limit: number, offset: number): Promise<AuthEmail[]> {
-  const { data, error } = await db().rpc('admin_auth_emails', { _kind: kind, _limit: limit, _offset: offset })
+export async function listAuthEmails(kind: string | null, limit: number, offset: number, sort?: { key: string; direction: 'asc' | 'desc' } | null): Promise<AuthEmail[]> {
+  const { data, error } = await db().rpc('admin_auth_emails', { _kind: kind, _limit: limit, _offset: offset, _sort: sort?.key ?? null, _dir: sort?.direction ?? 'asc' })
   if (error) throw dbError(error)
   return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
     id: r.row_key as string, kind: r.kind as string, recipientName: (r.recipient_name as string | null) ?? null,

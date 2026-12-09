@@ -56,15 +56,16 @@ export function TrendBars({ points, unit = 'applications' }: { points: TrendPoin
 
 export function TrackSummaryTable({ rows, linkBase, loading }: { rows: TrackSummary[]; linkBase: string; loading: boolean }) {
   const columns: Column<TrackSummary>[] = [
-    { key: 'title', header: 'Track', cell: (t) => <Link className="font-medium text-brand hover:underline" to={`${linkBase}/${t.trackId}`}>{t.title}</Link> },
-    { key: 'status', header: 'Status', cell: (t) => <Badge tone={t.status === 'published' ? 'success' : 'neutral'}>{t.status}</Badge> },
-    { key: 'applicants', header: 'Applicants', align: 'end', cell: (t) => t.applicants },
-    { key: 'open', header: 'Open', align: 'end', cell: (t) => t.pending },
-    { key: 'students', header: 'Active students', align: 'end', cell: (t) => t.activeStudents },
-    { key: 'sessions', header: 'Sessions', align: 'end', cell: (t) => t.sessions },
-    { key: 'att', header: 'Attendance', align: 'end', cell: (t) => pct(t.attendanceRate) },
-    { key: 'comp', header: 'Assignments done', align: 'end', cell: (t) => pct(t.completionRate) },
-    { key: 'pts', header: 'Points', align: 'end', cell: (t) => t.pointsTotal },
+    { key: 'title', header: 'Track', sortValue: (t) => t.title,
+      cell: (t) => <Link className="font-medium text-brand hover:underline" to={`${linkBase}/${t.trackId}`}>{t.title}</Link> },
+    { key: 'status', header: 'Status', sortValue: (t) => t.status, cell: (t) => <Badge tone={t.status === 'published' ? 'success' : 'neutral'}>{t.status}</Badge> },
+    { key: 'applicants', header: 'Applicants', align: 'end', sortValue: (t) => t.applicants, cell: (t) => t.applicants },
+    { key: 'open', header: 'Open', align: 'end', sortValue: (t) => t.pending, cell: (t) => t.pending },
+    { key: 'students', header: 'Active students', align: 'end', sortValue: (t) => t.activeStudents, cell: (t) => t.activeStudents },
+    { key: 'sessions', header: 'Sessions', align: 'end', sortValue: (t) => t.sessions, cell: (t) => t.sessions },
+    { key: 'att', header: 'Attendance', align: 'end', sortValue: (t) => t.attendanceRate, cell: (t) => pct(t.attendanceRate) },
+    { key: 'comp', header: 'Assignments done', align: 'end', sortValue: (t) => t.completionRate, cell: (t) => pct(t.completionRate) },
+    { key: 'pts', header: 'Points', align: 'end', sortValue: (t) => t.pointsTotal, cell: (t) => t.pointsTotal },
   ]
   return <DataTable columns={columns} rows={rows} rowKey={(t) => t.trackId} caption="Track analytics" loading={loading} emptyTitle="No tracks to show" emptyDescription="Tracks you manage will appear here." />
 }

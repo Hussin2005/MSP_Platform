@@ -66,13 +66,18 @@ export function userFilterSummary(filters: UserFilters, trackTitle: string | nul
   return filters.role ? roleNoun[filters.role] : null
 }
 
-export async function listUsers(search: string, filters: UserFilters, page: number, pageSize: number): Promise<{ users: AdminUser[]; total: number }> {
+/** Which column the Users list is ordered by on the server. */
+export type UserSortKey = 'user' | 'role' | 'active' | 'last_sign_in'
+
+export async function listUsers(search: string, filters: UserFilters, page: number, pageSize: number, sort?: { key: string; direction: 'asc' | 'desc' } | null): Promise<{ users: AdminUser[]; total: number }> {
   const { data, error } = await db().rpc('admin_list_users', {
     _search: search || null,
     _limit: pageSize,
     _offset: (page - 1) * pageSize,
     _role: filters.role,
     _track: filters.trackId,
+    _sort: sort?.key ?? null,
+    _dir: sort?.direction ?? 'asc',
   })
   if (error) throw dbError(error)
   const rows = (data ?? []) as Record<string, unknown>[]

@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ClipboardIcon, PlusIcon } from '@/components/icons'
-import { Badge, Button, Card, CardBody, Checkbox, ConfirmDialog, Dialog, EmptyState, FormField, Input, Select, Skeleton, Textarea, type BadgeTone } from '@/components/ui'
+import { Badge, Button, Card, CardBody, Checkbox, ConfirmDialog, Dialog, EmptyState, FormField, Input, Select, Skeleton, SortSelect, Textarea, type BadgeTone } from '@/components/ui'
 import { toLocalInput } from '@/features/content/TrackContentManager'
 import { useToast } from '@/features/toast/ToastProvider'
 import { useAsyncData } from '@/hooks/useAsyncData'
+import { sortRows } from '@/lib/sort'
 import {
   addAttachment, createAssignment, deleteAssignment, listAssignments, listAttachments, removeAttachment, setAssignmentStatus,
   submissionCounts, updateAssignment, type Assignment, type AssignmentInput,
@@ -58,13 +59,22 @@ export function AssignmentsManager({ trackId, basePath }: { trackId: string; bas
     }
   }
 
-  const items = list.data?.items ?? []
+  const [sortBy, setSortBy] = useState('newest')
+  const items = sortRows(list.data?.items ?? [], {
+    newest: (a) => a.createdAt,
+    deadline: (a) => a.dueAt,
+    title: (a) => a.title,
+    status: (a) => a.status,
+  }, { key: sortBy, direction: sortBy === 'newest' ? 'desc' : 'asc' })
   const counts = list.data?.counts ?? {}
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-fg-muted">Create assignments for the track. A new assignment is published to students straight away unless you save it as a draft.</p>
-        <Button onClick={() => setEditing({ assignment: null })} data-testid="new-assignment"><PlusIcon width={16} height={16} /> New assignment</Button>
+        <div className="flex flex-wrap items-center gap-3">
+          <SortSelect value={sortBy} onChange={setSortBy} options={[{ value: 'newest', label: 'Newest created first' }, { value: 'deadline', label: 'Deadline soonest' }, { value: 'title', label: 'Title A to Z' }, { value: 'status', label: 'Status' }]} />
+          <Button onClick={() => setEditing({ assignment: null })} data-testid="new-assignment"><PlusIcon width={16} height={16} /> New assignment</Button>
+        </div>
       </div>
       {list.error && <p role="alert" className="rounded-md bg-danger-soft px-3 py-2.5 text-sm text-danger">{list.error}</p>}
       {list.loading && !list.data ? <Skeleton className="h-28 w-full" /> : items.length === 0 ? (

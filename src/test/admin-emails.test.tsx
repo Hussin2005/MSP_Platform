@@ -52,14 +52,14 @@ describe('Email delivery page', () => {
     page()
     const filter = await screen.findByLabelText('Account email filter')
     fireEvent.change(filter, { target: { value: 'password_reset' } })
-    await waitFor(() => expect(mocks.listAuthEmails).toHaveBeenLastCalledWith('password_reset', 15, 0))
+    await waitFor(() => expect(mocks.listAuthEmails).toHaveBeenLastCalledWith('password_reset', 15, 0, null))
   })
 
   it('keeps the outbox filter separate from the account filter', async () => {
     page()
     const filter = await screen.findByLabelText('Status filter')
     fireEvent.change(filter, { target: { value: 'failed' } })
-    await waitFor(() => expect(mocks.listEmailDeliveries).toHaveBeenLastCalledWith('failed', 15, 0))
-    expect(mocks.listAuthEmails).toHaveBeenLastCalledWith(null, 15, 0)
+    await waitFor(() => expect(mocks.listEmailDeliveries).toHaveBeenLastCalledWith('failed', 15, 0, null))
+    expect(mocks.listAuthEmails).toHaveBeenLastCalledWith(null, 15, 0, null)
   })
 })

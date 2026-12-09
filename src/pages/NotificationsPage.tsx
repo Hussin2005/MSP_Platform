@@ -12,8 +12,9 @@ export function NotificationsPage() {
   const [page, setPage] = useState(1)
   const [category, setCategory] = useState('')
   const [unreadOnly, setUnreadOnly] = useState(false)
+  const [order, setOrder] = useState('newest')
   const cats = useAsyncData(listPreferences, [])
-  const { data, loading, error, reload } = useAsyncData(() => listNotificationPage(page, PAGE, category || null, unreadOnly), [page, category, unreadOnly])
+  const { data, loading, error, reload } = useAsyncData(() => listNotificationPage(page, PAGE, category || null, unreadOnly, order === 'newest'), [page, category, unreadOnly, order])
   const items = data?.items ?? []
   const unread = items.filter((n) => !n.readAt).length
   return (
@@ -31,6 +32,8 @@ export function NotificationsPage() {
           <label className="flex items-center gap-2 text-sm text-fg-muted">
             <input type="checkbox" checked={unreadOnly} onChange={(e) => { setUnreadOnly(e.target.checked); setPage(1) }} /> Unread only
           </label>
+          <Select aria-label="Sort notifications" className="w-44" value={order} onChange={(e) => { setOrder(e.target.value); setPage(1) }}
+            options={[{ value: 'newest', label: 'Newest first' }, { value: 'oldest', label: 'Oldest first' }]} />
           <Link className="ms-auto text-sm text-brand hover:underline" to="/settings">Notification settings</Link>
         </div>
         {loading && !data ? (

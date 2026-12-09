@@ -10,6 +10,7 @@ import type { Role } from '@/features/auth/types'
 import { useToast } from '@/features/toast/ToastProvider'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import { useFormState } from '@/hooks/useFormState'
+import type { SortState } from '@/lib/sort'
 import {
   accountControls, deleteUserAccount, inviteInstructor, listInvites, listTrackOptions, listUsers, resendInvite, revokeInvite,
   setUserActive, setUserRole, userFilterSummary, type AdminUser, type Invite, type UserFilters,
@@ -37,9 +38,10 @@ function UsersTab() {
   const [roleChange, setRoleChange] = useState<{ user: AdminUser; role: Role } | null>(null)
   const [deleting, setDeleting] = useState<AdminUser | null>(null)
   const [busy, setBusy] = useState(false)
+  const [sort, setSort] = useState<SortState | null>(null)
   const filters: UserFilters = { role: roleFilter || null, trackId: trackFilter || null }
   const tracks = useAsyncData(listTrackOptions, [])
-  const { data, loading, error, reload } = useAsyncData(() => listUsers(query, filters, page, PAGE_SIZE), [query, page, roleFilter, trackFilter])
+  const { data, loading, error, reload } = useAsyncData(() => listUsers(query, filters, page, PAGE_SIZE, sort), [query, page, roleFilter, trackFilter, sort?.key, sort?.direction])
   const trackTitle = tracks.data?.find((t) => t.id === trackFilter)?.title ?? null
   const summary = userFilterSummary(filters, trackTitle)
   const controls = (u: AdminUser) => accountControls(u, { userId: context?.userId, isOwner: context?.isOwner })
@@ -122,12 +124,20 @@ function UsersTab() {
           loading={loading}
           rows={data?.users ?? []}
           rowKey={(u) => u.id}
+          manualSort
+          sort={sort}
+          onSortChange={(next) => {
+            setPage(1)
+            setSort(next)
+          }}
           emptyTitle={summary ? 'No matching accounts' : 'No users found'}
           emptyDescription={summary ? 'No account matches these filters. Clear a filter to see more.' : undefined}
           columns={[
             {
               key: 'user',
               header: 'User',
+              sortValue: (u) => u.username ?? u.fullName,
+              sortLabel: 'User',
               cell: (u) => (
                 <div className="min-w-0">
                   <Link to={`/admin/users/${u.id}`} className="block truncate font-medium text-fg hover:text-brand hover:underline">{u.username ? `@${u.username}` : <span className="text-warning">No username yet</span>}</Link>
@@ -138,6 +148,7 @@ function UsersTab() {
             {
               key: 'role',
               header: 'Role',
+              sortValue: (u) => u.role,
               cell: (u) => (
                 <Select
                   aria-label={`Role for ${u.email}`}
@@ -153,6 +164,7 @@ function UsersTab() {
             {
               key: 'status',
               header: 'Status',
+              sortValue: (u) => u.isActive,
               cell: (u) => (
                 <div className="flex flex-wrap gap-1">
                   {u.isOwner && <Badge tone="brand">Platform owner</Badge>}
@@ -161,7 +173,7 @@ function UsersTab() {
                 </div>
               ),
             },
-            { key: 'seen', header: 'Last sign-in', cell: (u) => (u.lastSignInAt ? formatDate(u.lastSignInAt) : 'Never') },
+            { key: 'seen', header: 'Last sign-in', sortValue: (u) => u.lastSignInAt, sortFirst: 'desc', cell: (u) => (u.lastSignInAt ? formatDate(u.lastSignInAt) : 'Never') },
             {
               key: 'act',
               header: '',
@@ -280,9 +292,9 @@ function InvitesTab() {
           rowKey={(i) => i.id}
           emptyTitle="No invitations yet"
           columns={[
-            { key: 'email', header: 'Email', cell: (i) => <span className="font-medium text-fg">{i.email}</span> },
-            { key: 'status', header: 'Status', cell: (i) => <Badge tone={inviteTone[i.status]} className="capitalize">{i.status}</Badge> },
-            { key: 'exp', header: 'Expires', cell: (i) => (i.status === 'pending' ? formatDate(i.expiresAt) : '') },
+            { key: 'email', header: 'Email', sortValue: (i) => i.email, cell: (i) => <span className="font-medium text-fg">{i.email}</span> },
+            { key: 'status', header: 'Status', sortValue: (i) => i.status, cell: (i) => <Badge tone={inviteTone[i.status]} className="capitalize">{i.status}</Badge> },
+            { key: 'exp', header: 'Expires', sortValue: (i) => (i.status === 'pending' ? i.expiresAt : null), cell: (i) => (i.status === 'pending' ? formatDate(i.expiresAt) : '') },
             { key: 'act', header: '', align: 'end', cell: (i) => (i.status === 'pending' ? (
               <div className="flex justify-end gap-2">
                 <Button size="sm" variant="secondary" loading={resending === i.id} onClick={() => void resend(i)}>Resend email</Button>

@@ -24,8 +24,8 @@ export function StudentApplicationsPage() {
           emptyTitle="No applications yet"
           emptyDescription="Browse tracks and apply to the ones you want to join."
           columns={[
-            { key: 'track', header: 'Track', cell: (r) => <span className="font-medium text-fg">{r.trackTitle}</span> },
-            { key: 'status', header: 'Status', cell: (r) => <Badge tone={statusTone[r.status]}>{STATUS_LABEL[r.status]}</Badge> },
+            { key: 'track', header: 'Track', sortValue: (r) => r.trackTitle, cell: (r) => <span className="font-medium text-fg">{r.trackTitle}</span> },
+            { key: 'status', header: 'Status', sortValue: (r) => STATUS_LABEL[r.status], cell: (r) => <Badge tone={statusTone[r.status]}>{STATUS_LABEL[r.status]}</Badge> },
             {
               key: 'detail',
               header: 'Details',
@@ -40,8 +40,8 @@ export function StudentApplicationsPage() {
                   <span className="text-fg-muted">Waiting for a review.</span>
                 ),
             },
-            { key: 'date', header: 'Applied', cell: (r) => formatDate(r.createdAt) },
-            { key: 'decided', header: 'Decided', cell: (r) => (decidedStatuses.includes(r.status) ? formatDate(r.statusChangedAt) : <span className="text-fg-muted">-</span>) },
+            { key: 'date', header: 'Applied', sortValue: (r) => r.createdAt, sortFirst: 'desc', cell: (r) => formatDate(r.createdAt) },
+            { key: 'decided', header: 'Decided', sortValue: (r) => r.statusChangedAt, sortFirst: 'desc', cell: (r) => (decidedStatuses.includes(r.status) ? formatDate(r.statusChangedAt) : <span className="text-fg-muted">-</span>) },
           ]}
         />
       </Card>

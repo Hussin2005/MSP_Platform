@@ -9,6 +9,7 @@ import { useToast } from '@/features/toast/ToastProvider'
 import { useFormState } from '@/hooks/useFormState'
 import { email, minLength, required } from '@/utils/validators'
 import { cn } from '@/lib/cn'
+import { sortRows, type SortState } from '@/lib/sort'
 
 function Section({ id, title, description, children }: { id: string; title: string; description?: string; children: ReactNode }) {
   return (
@@ -42,6 +43,7 @@ export function DesignSystemPage() {
   const [confirming, setConfirming] = useState(false)
   const [page, setPage] = useState(1)
   const [tableLoading, setTableLoading] = useState(false)
+  const [sort, setSort] = useState<SortState | null>(null)
   const pageSize = 5
 
   const form = useFormState(
@@ -50,12 +52,14 @@ export function DesignSystemPage() {
   )
 
   const columns: Column<DemoRow>[] = [
-    { key: 'name', header: 'Track', cell: (r) => <span className="font-medium">{r.name}</span> },
-    { key: 'track', header: 'Track', cell: (r) => r.track },
-    { key: 'status', header: 'Status', cell: (r) => <Badge tone={statusTone[r.status]}>{r.status}</Badge> },
-    { key: 'learners', header: 'Learners', align: 'end', cell: (r) => r.learners },
+    { key: 'name', header: 'Track', sortValue: (r) => r.name, cell: (r) => <span className="font-medium">{r.name}</span> },
+    { key: 'track', header: 'Track', sortValue: (r) => r.track, cell: (r) => r.track },
+    { key: 'status', header: 'Status', sortValue: (r) => r.status, cell: (r) => <Badge tone={statusTone[r.status]}>{r.status}</Badge> },
+    { key: 'learners', header: 'Learners', align: 'end', sortValue: (r) => r.learners, sortFirst: 'desc', cell: (r) => r.learners },
   ]
-  const rows = demoRows.slice((page - 1) * pageSize, page * pageSize)
+  // Sorting is applied to the whole set before paging, so it holds across pages.
+  const sorted = sortRows(demoRows, { name: (r) => r.name, track: (r) => r.track, status: (r) => r.status, learners: (r) => r.learners }, sort)
+  const rows = sorted.slice((page - 1) * pageSize, page * pageSize)
 
   return (
     <div className="space-y-10">
@@ -176,12 +180,12 @@ export function DesignSystemPage() {
         </Card>
       </Section>
 
-      <Section id="table" title="Table and pagination">
+      <Section id="table" title="Table and pagination" description="Any column with a sort value sorts when its heading is clicked; the arrow shows the direction and empty values stay at the end.">
         <Card>
           <div className="flex items-center justify-end gap-2 border-b border-border px-4 py-3">
             <Button size="sm" variant="secondary" onClick={() => { setTableLoading(true); setTimeout(() => setTableLoading(false), 1200) }}>Simulate loading</Button>
           </div>
-          <DataTable caption="Sample tracks" columns={columns} rows={rows} rowKey={(r) => r.id} loading={tableLoading} />
+          <DataTable caption="Sample tracks" columns={columns} rows={rows} rowKey={(r) => r.id} loading={tableLoading} sort={sort} onSortChange={setSort} />
           <Pagination page={page} pageSize={pageSize} total={demoRows.length} onPageChange={setPage} className="border-t border-border" />
         </Card>
         <Card className="mt-4">

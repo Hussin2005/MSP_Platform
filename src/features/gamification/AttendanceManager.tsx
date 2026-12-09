@@ -83,34 +83,40 @@ export function AttendanceManager({ trackId, studentLink, requireSessionPick }: 
   const sessionOptions = activeSessions.map((s) => ({ value: s.id, label: `Session ${s.sessionNumber} · ${s.title} · ${formatWhen(s)}` }))
 
   const rosterColumns: Column<(typeof rows)[number]>[] = [
-    { key: 'student', header: 'Student', cell: (r) => (studentLink ? <Link className="font-medium text-brand hover:underline" to={studentLink(r.studentId)}>{r.fullName}</Link> : <span className="font-medium text-fg">{r.fullName}</span>) },
+    { key: 'student', header: 'Student', sortValue: (r) => r.fullName,
+      cell: (r) => (studentLink ? <Link className="font-medium text-brand hover:underline" to={studentLink(r.studentId)}>{r.fullName}</Link> : <span className="font-medium text-fg">{r.fullName}</span>) },
     {
-      key: 'status', header: 'Status', cell: (r) => (
+      key: 'status', header: 'Status', sortValue: (r) => r.draftStatus,
+      cell: (r) => (
         <Select aria-label={`Attendance for ${r.fullName}`} className="w-36" value={r.draftStatus ?? ''} placeholder="Not marked"
           options={ATTENDANCE_STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] }))}
           onChange={(e) => setMark(r.studentId, { status: e.target.value as AttendanceStatus })} />
       ),
     },
     {
-      key: 'note', header: 'Note', cell: (r) => (
+      key: 'note', header: 'Note', sortValue: (r) => r.draftNote,
+      cell: (r) => (
         <Input aria-label={`Note for ${r.fullName}`} className="w-56" maxLength={500} placeholder="Optional" value={r.draftNote}
           onChange={(e) => setMark(r.studentId, { note: e.target.value })} />
       ),
     },
     {
-      key: 'points', header: 'Points', align: 'end', cell: (r) => (r.points === 0 ? <span className="text-fg-subtle">—</span> : <Badge tone={r.points > 0 ? 'success' : 'danger'}>{r.points > 0 ? `+${r.points}` : r.points}</Badge>),
+      key: 'points', header: 'Points', align: 'end', sortValue: (r) => r.points, cell: (r) => (r.points === 0 ? <span className="text-fg-subtle">—</span> : <Badge tone={r.points > 0 ? 'success' : 'danger'}>{r.points > 0 ? `+${r.points}` : r.points}</Badge>),
     },
-    { key: 'marked', header: 'Last marked', cell: (r) => <span className="text-fg-muted">{r.markedAt ? `${formatDate(r.markedAt)}${r.markedByName ? ` · ${r.markedByName}` : ''}` : '—'}</span> },
+    { key: 'marked', header: 'Last marked', sortValue: (r) => r.markedAt, sortFirst: 'desc',
+      cell: (r) => <span className="text-fg-muted">{r.markedAt ? `${formatDate(r.markedAt)}${r.markedByName ? ` · ${r.markedByName}` : ''}` : '—'}</span> },
   ]
 
   const studentColumns: Column<TrackStudentRow>[] = [
-    { key: 'name', header: 'Student', cell: (r) => (studentLink ? <Link className="font-medium text-brand hover:underline" to={studentLink(r.studentId)}>{r.fullName}</Link> : <span className="font-medium text-fg">{r.fullName}</span>) },
-    { key: 'present', header: 'Present', align: 'center', cell: (r) => r.present },
-    { key: 'late', header: 'Late', align: 'center', cell: (r) => r.late },
-    { key: 'absent', header: 'Absent', align: 'center', cell: (r) => r.absent },
-    { key: 'excused', header: 'Excused', align: 'center', cell: (r) => r.excused },
-    { key: 'rate', header: 'Rate', align: 'end', cell: (r) => (r.attendanceRate === null ? <span className="text-fg-subtle">—</span> : <Badge tone={r.attendanceRate >= 75 ? 'success' : r.attendanceRate >= 50 ? 'warning' : 'danger'}>{r.attendanceRate}%</Badge>) },
-    { key: 'points', header: 'Track points', align: 'end', cell: (r) => r.points },
+    { key: 'name', header: 'Student', sortValue: (r) => r.fullName,
+      cell: (r) => (studentLink ? <Link className="font-medium text-brand hover:underline" to={studentLink(r.studentId)}>{r.fullName}</Link> : <span className="font-medium text-fg">{r.fullName}</span>) },
+    { key: 'present', header: 'Present', align: 'center', sortValue: (r) => r.present, sortFirst: 'desc', cell: (r) => r.present },
+    { key: 'late', header: 'Late', align: 'center', sortValue: (r) => r.late, sortFirst: 'desc', cell: (r) => r.late },
+    { key: 'absent', header: 'Absent', align: 'center', sortValue: (r) => r.absent, sortFirst: 'desc', cell: (r) => r.absent },
+    { key: 'excused', header: 'Excused', align: 'center', sortValue: (r) => r.excused, sortFirst: 'desc', cell: (r) => r.excused },
+    { key: 'rate', header: 'Rate', align: 'end', sortValue: (r) => r.attendanceRate, sortFirst: 'desc',
+      cell: (r) => (r.attendanceRate === null ? <span className="text-fg-subtle">—</span> : <Badge tone={r.attendanceRate >= 75 ? 'success' : r.attendanceRate >= 50 ? 'warning' : 'danger'}>{r.attendanceRate}%</Badge>) },
+    { key: 'points', header: 'Track points', align: 'end', sortValue: (r) => r.points, sortFirst: 'desc', cell: (r) => r.points },
   ]
 
   if (sessions.loading && !sessions.data) return <Skeleton className="h-64 w-full" />

@@ -37,7 +37,8 @@ export function AdminTrackViewPage() {
             rowKey={(i) => i.instructorId}
             emptyTitle="No instructor assigned"
             columns={[
-              { key: 'n', header: 'Instructor', cell: (i) => <Link className="font-medium text-brand hover:underline" to={`/admin/users/${i.instructorId}`}>{i.name}</Link> },
+              { key: 'n', header: 'Instructor', sortValue: (i) => i.name,
+                cell: (i) => <Link className="font-medium text-brand hover:underline" to={`/admin/users/${i.instructorId}`}>{i.name}</Link> },
             ]}
           />
         </Card>
@@ -50,10 +51,11 @@ export function AdminTrackViewPage() {
             rowKey={(a) => a.id}
             emptyTitle="No applications yet"
             columns={[
-              { key: 's', header: 'Applicant', cell: (a) => <Link className="font-medium text-brand hover:underline" to={`/admin/users/${a.studentId}`}>{a.studentName}</Link> },
-              { key: 'e', header: 'Email', cell: (a) => a.studentEmail },
-              { key: 'st', header: 'Status', cell: (a) => <Badge tone={statusTone[a.status]}>{STATUS_LABEL[a.status]}</Badge> },
-              { key: 'd', header: 'Applied', cell: (a) => formatDate(a.createdAt) },
+              { key: 's', header: 'Applicant', sortValue: (a) => a.studentName,
+                cell: (a) => <Link className="font-medium text-brand hover:underline" to={`/admin/users/${a.studentId}`}>{a.studentName}</Link> },
+              { key: 'e', header: 'Email', sortValue: (a) => a.studentEmail, cell: (a) => a.studentEmail },
+              { key: 'st', header: 'Status', sortValue: (a) => STATUS_LABEL[a.status], cell: (a) => <Badge tone={statusTone[a.status]}>{STATUS_LABEL[a.status]}</Badge> },
+              { key: 'd', header: 'Applied', sortValue: (a) => a.createdAt, sortFirst: 'desc', cell: (a) => formatDate(a.createdAt) },
               { key: 'act', header: '', align: 'end', cell: (a) => <Link className="text-sm text-brand hover:underline" to={`/admin/applications/${a.id}`}>View application</Link> },
             ]}
           />
@@ -67,10 +69,11 @@ export function AdminTrackViewPage() {
             rowKey={(s) => s.studentId}
             emptyTitle="No students enrolled yet"
             columns={[
-              { key: 'n', header: 'Student', cell: (s) => <Link className="font-medium text-brand hover:underline" to={`/admin/users/${s.studentId}`}>{s.fullName}</Link> },
-              { key: 'e', header: 'Email', cell: (s) => s.email },
-              { key: 'st', header: 'Status', cell: (s) => <Badge tone={s.status === 'active' ? 'success' : 'neutral'} className="capitalize">{s.status}</Badge> },
-              { key: 'd', header: 'Enrolled', cell: (s) => formatDate(s.enrolledAt) },
+              { key: 'n', header: 'Student', sortValue: (s) => s.fullName,
+                cell: (s) => <Link className="font-medium text-brand hover:underline" to={`/admin/users/${s.studentId}`}>{s.fullName}</Link> },
+              { key: 'e', header: 'Email', sortValue: (s) => s.email, cell: (s) => s.email },
+              { key: 'st', header: 'Status', sortValue: (s) => s.status, cell: (s) => <Badge tone={s.status === 'active' ? 'success' : 'neutral'} className="capitalize">{s.status}</Badge> },
+              { key: 'd', header: 'Enrolled', sortValue: (s) => s.enrolledAt, sortFirst: 'desc', cell: (s) => formatDate(s.enrolledAt) },
             ]}
           />
         </Card>
