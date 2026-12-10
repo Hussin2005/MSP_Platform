@@ -39,11 +39,15 @@ export interface SignupDetails {
 export interface SignupApplication {
   /** Every track the student picked. The same answers go to each one. */
   trackIds: string[]
-  statement: string
-  experience: string
-  hasPriorActivity: boolean
-  priorActivityDetails: string
-  comments: string
+  /**
+   * The answers. Left out when the student already applied through the MSP form and kept the
+   * answers on file: the database then keeps what the form said instead of overwriting it.
+   */
+  statement?: string
+  experience?: string
+  hasPriorActivity?: boolean
+  priorActivityDetails?: string
+  comments?: string
 }
 
 export interface AuthContextValue {

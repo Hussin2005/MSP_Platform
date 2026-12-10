@@ -15,6 +15,8 @@ vi.mock('@/services/signup', () => ({
     { id: 't-design', title: 'Graphic Design', category: 'Creative', description: 'Make things look good' },
     { id: 't-front', title: 'Front-End', category: 'AC', description: null },
   ]),
+  // These students are not in the imported Google Form list, so the phone lookup finds nothing.
+  lookupLegacyApplication: vi.fn(async () => []),
 }))
 
 // Username availability goes through the app's own client, not the injected fake.

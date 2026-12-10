@@ -1,4 +1,5 @@
 import { db, dbError } from './db'
+import { phoneDigits } from '@/utils/phone'
 
 /** A published track as the public sign-up page sees it (id, title, category, description only). */
 export interface SignupTrack {
@@ -20,5 +21,28 @@ export async function getSignupTracks(): Promise<SignupTrack[]> {
     title: r.title,
     category: r.category,
     description: r.description,
+  }))
+}
+
+/** An imported Google Form application as the sign-up page sees it: which track, and when. */
+export interface LegacySignupApplication {
+  trackId: string
+  trackTitle: string
+  submittedAt: string
+}
+
+/**
+ * Looks a phone number up in the imported Google Form applications. Public: the answer is the
+ * track and the form date only, never a name, an email or the answers. A number too short to be a
+ * phone returns nothing without calling the backend, so typing does not fire a request per digit.
+ */
+export async function lookupLegacyApplication(phone: string): Promise<LegacySignupApplication[]> {
+  if (phoneDigits(phone).length < 10) return []
+  const { data, error } = await db().rpc('legacy_signup_lookup', { _phone: phone })
+  if (error) throw dbError(error)
+  return (data ?? []).map((r: { track_id: string; track_title: string; submitted_at: string }) => ({
+    trackId: r.track_id,
+    trackTitle: r.track_title,
+    submittedAt: r.submitted_at,
   }))
 }

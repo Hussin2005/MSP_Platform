@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { LockIcon, MailIcon, UserIcon, CheckIcon } from '@/components/icons'
 import { Badge, Button, Card, CardBody, CardHeader, FormField, Input, PasswordInput, Select, Textarea } from '@/components/ui'
@@ -7,12 +7,19 @@ import { useAuth } from '@/features/auth/AuthProvider'
 import { useFormState } from '@/hooks/useFormState'
 import { cn } from '@/lib/cn'
 import { ACADEMIC_YEARS, isUsernameAvailable } from '@/services/profile'
-import { getSignupTracks, type SignupTrack } from '@/services/signup'
+import { getSignupTracks, lookupLegacyApplication, type LegacySignupApplication, type SignupTrack } from '@/services/signup'
+import { formatDate } from '@/utils/format'
+import { phoneDigits } from '@/utils/phone'
 import { email, matches, maxLength, minLength, phone, required, strongPassword, username as usernameRule } from '@/utils/validators'
 
 // Committees in the order they were announced; any other category sorts after them alphabetically.
 // Kept local to this page: the sign-up flow must not change how the student catalog behaves.
 const CATEGORY_ORDER = ['OC', 'Creative', 'AC']
+
+/** The imported Google Form applications found for the phone number typed so far. */
+type LegacyLookup =
+  | { status: 'idle' | 'checking' | 'none'; applications: LegacySignupApplication[] }
+  | { status: 'found'; applications: LegacySignupApplication[] }
 
 function groupByCategory(tracks: SignupTrack[]): { category: string | null; tracks: SignupTrack[] }[] {
   const groups = new Map<string | null, SignupTrack[]>()
@@ -49,6 +56,13 @@ export function RegisterPage() {
   const [tracks, setTracks] = useState<SignupTrack[]>([])
   const [tracksUnavailable, setTracksUnavailable] = useState(false)
   const [activeCategory, setActiveCategory] = useState<string | null>(null)
+  // Someone who applied through the old Google Form is recognised by their phone number, so the
+  // page can show the application they already sent and pick the track for them.
+  const [legacy, setLegacy] = useState<LegacyLookup>({ status: 'idle', applications: [] })
+  // Track ids this page selected on the student's behalf, so removing one is not undone on the
+  // next render and changing the phone can take back only what the page added itself.
+  const autoSelected = useRef<string[]>([])
+  const trackIdsRef = useRef('')
 
   // The track list is public (published tracks only) and is loaded before anyone signs in.
   useEffect(() => {
@@ -85,7 +99,16 @@ export function RegisterPage() {
       // The ids of the tracks picked, comma separated. The questions are answered once above.
       trackIds: '',
     },
-    (v) => ({
+    (v) => {
+      // A recognised applicant already answered these questions on the form. Blank keeps the
+      // answers on file; as soon as they write anything, every question is required again so the
+      // set they send is complete and can replace what the form said.
+      const picked = v.trackIds ? v.trackIds.split(',').filter(Boolean) : []
+      const imported = new Set(legacy.applications.map((a) => a.trackId))
+      const alreadyOnFile = legacy.status === 'found' && picked.every((id) => imported.has(id))
+      const startedWriting = [v.statement, v.experience, v.hasPrior, v.comments].some((x) => x.trim() !== '')
+      const answersRequired = !invitedAsInstructor && (!alreadyOnFile || startedWriting)
+      return {
       fullName: [required('Enter your full name'), minLength(2), maxLength(200)],
       username: [required('Choose a username'), usernameRule()],
       email: [required('Enter your email'), email()],
@@ -99,22 +122,73 @@ export function RegisterPage() {
       confirm: [required('Repeat your password'), matches(v.password)],
       // Student sign-up requires every question in the Your application section, whether or not
       // the student chooses a track now. Instructor invites do not show this section.
-      statement: !invitedAsInstructor ? [required('Tell the instructors why you want to join.'), maxLength(1000, 'Keep it under 1000 characters.')] : [],
-      experience: !invitedAsInstructor ? [required('Tell us about your experience.'), maxLength(1000, 'Keep it under 1000 characters.')] : [],
-      hasPrior: !invitedAsInstructor ? [required('Tell us whether you have joined a student activity before.')] : [],
+      statement: answersRequired ? [required('Tell the instructors why you want to join.'), maxLength(1000, 'Keep it under 1000 characters.')] : [maxLength(1000, 'Keep it under 1000 characters.')],
+      experience: answersRequired ? [required('Tell us about your experience.'), maxLength(1000, 'Keep it under 1000 characters.')] : [maxLength(1000, 'Keep it under 1000 characters.')],
+      hasPrior: answersRequired ? [required('Tell us whether you have joined a student activity before.')] : [],
       priorDetails:
         !invitedAsInstructor && v.hasPrior === 'yes'
           ? [required('Tell us a bit about your previous student activity.'), maxLength(1000, 'Keep it under 1000 characters.')]
           : [],
-      comments: !invitedAsInstructor ? [required('Add a comment or question, or enter N/A.'), maxLength(1000, 'Keep it under 1000 characters.')] : [],
-    }),
+      comments: answersRequired ? [required('Add a comment or question, or enter N/A.'), maxLength(1000, 'Keep it under 1000 characters.')] : [maxLength(1000, 'Keep it under 1000 characters.')],
+      }
+    },
   )
+
+  // Look the phone number up once the student pauses: 10 digits are the shortest the claim can
+  // match, so nothing is sent before that. A failed lookup leaves the page exactly as it was.
+  const phoneValue = form.values.phone
+  useEffect(() => {
+    if (invitedAsInstructor) return
+    if (phoneDigits(phoneValue).length < 10) {
+      setLegacy({ status: 'idle', applications: [] })
+      return
+    }
+    let alive = true
+    setLegacy({ status: 'checking', applications: [] })
+    const timer = setTimeout(() => {
+      lookupLegacyApplication(phoneValue)
+        .then((applications) => {
+          if (alive) setLegacy({ status: applications.length > 0 ? 'found' : 'none', applications })
+        })
+        .catch(() => {
+          if (alive) setLegacy({ status: 'none', applications: [] })
+        })
+    }, 500)
+    return () => {
+      alive = false
+      clearTimeout(timer)
+    }
+  }, [phoneValue, invitedAsInstructor])
+
+  trackIdsRef.current = form.values.trackIds
+  const importedKey = legacy.applications.map((a) => a.trackId).join(',')
+
+  // Put the imported track(s) in the picker. Only tracks this page added are ever taken back, so
+  // a track the student picked themselves survives a change of phone number.
+  useEffect(() => {
+    const wanted =
+      legacy.status === 'found' ? legacy.applications.map((a) => a.trackId).filter((id) => tracks.some((t) => t.id === id)) : []
+    const previous = autoSelected.current
+    if (wanted.join(',') === previous.join(',')) return
+    autoSelected.current = wanted
+    const current = trackIdsRef.current ? trackIdsRef.current.split(',').filter(Boolean) : []
+    const kept = current.filter((id) => !previous.includes(id) || wanted.includes(id))
+    const merged = [...new Set([...kept, ...wanted])]
+    form.setValue('trackIds', merged.join(','))
+  }, [legacy.status, importedKey, tracks])
 
   const groups = useMemo(() => groupByCategory(tracks), [tracks])
   const currentGroup = groups.find((g) => g.category === activeCategory) ?? groups[0]
 
   const selectedIds = useMemo(() => (form.values.trackIds ? form.values.trackIds.split(',') : []), [form.values.trackIds])
   const selectedTracks = useMemo(() => tracks.filter((t) => selectedIds.includes(t.id)), [tracks, selectedIds])
+
+  // Mirrors the validation above, so the asterisks match what the form actually asks for: the
+  // questions are optional only while the answers on file are kept as they are.
+  const importedIds = useMemo(() => new Set(legacy.applications.map((a) => a.trackId)), [legacy])
+  const answersOnFile = legacy.status === 'found' && selectedIds.every((id) => importedIds.has(id))
+  const startedWriting = [form.values.statement, form.values.experience, form.values.hasPrior, form.values.comments].some((x) => x.trim() !== '')
+  const questionsRequired = !invitedAsInstructor && (!answersOnFile || startedWriting)
 
   const toggleTrack = (id: string) => {
     const next = selectedIds.includes(id) ? selectedIds.filter((x) => x !== id) : [...selectedIds, id]
@@ -133,6 +207,7 @@ export function RegisterPage() {
       setFormError('Could not check the username right now. Please try again.')
       return
     }
+    const answersTyped = [v.statement, v.experience, v.hasPrior, v.comments].some((x) => x.trim() !== '')
     const res = await signUp({
       email: v.email,
       password: v.password,
@@ -140,15 +215,22 @@ export function RegisterPage() {
       username: handle,
       inviteToken,
       details: invitedAsInstructor ? undefined : { phone: v.phone, university: v.university, academicYear: v.academicYear, department: v.department },
+      // The tracks always go with the sign-up so the confirmation email and the claim know which
+      // ones were picked. The answers go only when the student wrote them; blank means "keep what
+      // my MSP form application already says".
       application:
         !invitedAsInstructor && selectedTracks.length > 0
           ? {
               trackIds: selectedTracks.map((t) => t.id),
-              statement: v.statement,
-              experience: v.experience,
-              hasPriorActivity: v.hasPrior === 'yes',
-              priorActivityDetails: v.hasPrior === 'yes' ? v.priorDetails : '',
-              comments: v.comments,
+              ...(answersTyped
+                ? {
+                    statement: v.statement,
+                    experience: v.experience,
+                    hasPriorActivity: v.hasPrior === 'yes',
+                    priorActivityDetails: v.hasPrior === 'yes' ? v.priorDetails : '',
+                    comments: v.comments,
+                  }
+                : {}),
             }
           : undefined,
     })
@@ -175,6 +257,11 @@ export function RegisterPage() {
             <p className="text-sm text-fg-muted">
               Your answers are saved for <strong className="text-fg">{appliedTo.join(', ')}</strong>. They are sent to the
               instructors of {appliedTo.length > 1 ? 'those tracks' : 'that track'} as soon as you confirm your email.
+            </p>
+          )}
+          {legacy.status === 'found' && (
+            <p className="text-sm text-fg-muted">
+              Your MSP form application moves to your account as soon as you confirm your email. You do not need to apply again.
             </p>
           )}
           {invitedAsInstructor && (
@@ -229,6 +316,23 @@ export function RegisterPage() {
               <FormField label="Phone" hint="Include the country code. Instructors of a track you apply to can see it." error={form.errors.phone} required>
                 <Input type="tel" autoComplete="tel" inputMode="tel" {...form.field('phone')} />
               </FormField>
+              {legacy.status === 'found' && (
+                <div role="status" className="rounded-md border border-border bg-surface-2 px-3 py-2.5 text-sm">
+                  <p className="font-medium text-fg">You already applied through the MSP form</p>
+                  <ul className="mt-1 space-y-0.5 text-fg-muted">
+                    {legacy.applications.map((a) => (
+                      <li key={`${a.trackId}-${a.submittedAt}`}>
+                        {a.trackTitle}, applied {formatDate(a.submittedAt)}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-1 text-fg-muted">
+                    Your {legacy.applications.length > 1 ? 'applications move' : 'application moves'} to your account automatically when you
+                    confirm your email. The {legacy.applications.length > 1 ? 'tracks are' : 'track is'} already selected below; you can add
+                    more or remove {legacy.applications.length > 1 ? 'them' : 'it'}.
+                  </p>
+                </div>
+              )}
               <FormField label="University" error={form.errors.university} required>
                 <Input autoComplete="organization" {...form.field('university')} />
               </FormField>
@@ -314,14 +418,20 @@ export function RegisterPage() {
 
               <div className="border-t border-border pt-4">
                 <h2 className="text-base font-semibold text-fg">Your application</h2>
+                {legacy.status === 'found' && (
+                  <p className="mt-1 text-xs text-fg-muted">
+                    Your answers from the MSP form are already on file and will be kept as they are. Fill any of these in only if you want to
+                    replace them; whatever you write here is what the instructors will see.
+                  </p>
+                )}
               </div>
-              <FormField label="Why do you want to join?" error={form.errors.statement} required hint={`${form.values.statement.trim().length}/1000`}>
+              <FormField label="Why do you want to join?" error={form.errors.statement} required={questionsRequired} hint={`${form.values.statement.trim().length}/1000`}>
                 <Textarea maxLength={1000} rows={5} {...form.field('statement')} />
               </FormField>
-              <FormField label="Experience" error={form.errors.experience} required hint={`${form.values.experience.trim().length}/1000`}>
+              <FormField label="Experience" error={form.errors.experience} required={questionsRequired} hint={`${form.values.experience.trim().length}/1000`}>
                 <Textarea maxLength={1000} rows={4} {...form.field('experience')} />
               </FormField>
-              <FormField label="Have you ever joined a Student Activity before?" error={form.errors.hasPrior} required>
+              <FormField label="Have you ever joined a Student Activity before?" error={form.errors.hasPrior} required={questionsRequired}>
                 <Select
                   placeholder="Select an answer"
                   options={[
@@ -339,7 +449,7 @@ export function RegisterPage() {
               {form.values.hasPrior === 'no' && (
                 <p className="text-xs text-fg-muted">Your answer was No, so this part is saved as N/A.</p>
               )}
-              <FormField label="Any Comments/Question?" error={form.errors.comments} required hint={`Required. Enter N/A if you have no comment or question. ${form.values.comments.trim().length}/1000`}>
+              <FormField label="Any Comments/Question?" error={form.errors.comments} required={questionsRequired} hint={`${questionsRequired ? 'Required. Enter N/A if you have no comment or question. ' : 'Leave this blank to keep the answer from your MSP form. '}${form.values.comments.trim().length}/1000`}>
                 <Textarea maxLength={1000} rows={3} {...form.field('comments')} />
               </FormField>
             </>

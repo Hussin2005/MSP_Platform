@@ -24,7 +24,14 @@ The account cannot act before the email is confirmed, and an application needs a
 
 A sign-up that does not carry valid profile details (an older client, or an account confirmed some other way) keeps the earlier behaviour: the profile stays incomplete and the answers are applied when the student completes it through `complete_profile`, which also calls `apply_signup_applications()`.
 
-The rules are the same as `apply_to_track`: published tracks only, statement and experience 1 to 1000 characters, an answer on prior student activity (details required on Yes, saved as N/A on No), comments up to 1000 characters. A track the student already has an active application for is left alone, so nothing is duplicated and imported answers are never overwritten. A draft or archived track in the list is skipped, and an account that never confirms its email produces no application at all.
+The rules are the same as `apply_to_track`: published tracks only, statement and experience 1 to 1000 characters, an answer on prior student activity (details required on Yes, saved as N/A on No), comments up to 1000 characters. A track the student already has an active application for is left alone, so nothing is duplicated. A draft or archived track in the list is skipped, and an account that never confirms its email produces no application at all.
+
+### Someone who applied through the old Google Form
+The phone number is looked up while the student types it (`legacy_signup_lookup`, public because the page has no session). It answers with the track and the form date only, never a name, an email or the answers, and it matches with `phone_key()`, the same rule the claim uses, so what the page shows and what gets claimed always agree.
+
+When it finds an application, the page shows it under the phone field and preselects that track in the picker (the student can add or remove tracks). The application questions stay visible and start empty: the answers from the form are already on file, so leaving them blank keeps them, and filling them in replaces them.
+
+At confirmation `claim_legacy_applications()` turns the imported rows into real applications with the form's answers. Answers typed on the sign-up page win over the form text, but only for the tracks picked on that page and only when the whole set is valid; otherwise the form answers are kept.
 
 Every value in the metadata is untrusted input. Anything invalid skips that application and never breaks the profile step, so a bad payload just means the student applies later from Browse tracks.
 

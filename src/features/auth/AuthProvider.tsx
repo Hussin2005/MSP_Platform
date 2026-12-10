@@ -199,11 +199,15 @@ export function AuthProvider({ children, client: injected }: AuthProviderProps) 
         }
         if (application) {
           metadata.track_ids = application.trackIds.join(',')
-          metadata.statement = application.statement.trim()
-          metadata.experience = application.experience.trim()
-          metadata.has_prior_activity = application.hasPriorActivity ? 'true' : 'false'
-          metadata.prior_activity_details = application.priorActivityDetails.trim()
-          metadata.comments = application.comments.trim()
+          // No answers means the student kept the ones from their MSP form application; the
+          // database then leaves those alone instead of replacing them with blanks.
+          if (application.statement !== undefined) {
+            metadata.statement = application.statement.trim()
+            metadata.experience = (application.experience ?? '').trim()
+            metadata.has_prior_activity = application.hasPriorActivity ? 'true' : 'false'
+            metadata.prior_activity_details = (application.priorActivityDetails ?? '').trim()
+            metadata.comments = (application.comments ?? '').trim()
+          }
         }
         const { data, error } = await client.auth.signUp({
           email: email.trim(),
