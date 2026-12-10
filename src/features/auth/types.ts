@@ -48,6 +48,12 @@ export interface SignupApplication {
   hasPriorActivity?: boolean
   priorActivityDetails?: string
   comments?: string
+  /**
+   * True when the student changed the answers the sign-up page filled in from their Google Form.
+   * Only a changed set replaces the form text; an untouched set leaves every imported application
+   * with the answers it already has.
+   */
+  answersEdited?: boolean
 }
 
 export interface AuthContextValue {

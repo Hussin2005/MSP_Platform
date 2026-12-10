@@ -207,6 +207,9 @@ export function AuthProvider({ children, client: injected }: AuthProviderProps) 
             metadata.has_prior_activity = application.hasPriorActivity ? 'true' : 'false'
             metadata.prior_activity_details = (application.priorActivityDetails ?? '').trim()
             metadata.comments = (application.comments ?? '').trim()
+            if (application.answersEdited !== undefined) {
+              metadata.answers_edited = application.answersEdited ? 'true' : 'false'
+            }
           }
         }
         const { data, error } = await client.auth.signUp({

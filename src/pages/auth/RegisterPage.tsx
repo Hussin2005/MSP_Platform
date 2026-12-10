@@ -21,6 +21,26 @@ type LegacyLookup =
   | { status: 'idle' | 'checking' | 'none'; applications: LegacySignupApplication[] }
   | { status: 'found'; applications: LegacySignupApplication[] }
 
+/** The application answers, as they sit in the boxes on the page. */
+type FormAnswers = { statement: string; experience: string; hasPrior: string; priorDetails: string; comments: string }
+
+/**
+ * Whether the student changed the answers the page filled in from their Google Form. With nothing
+ * filled in, anything they wrote counts as their own. Only a change replaces the text on file.
+ */
+function answersChanged(values: FormAnswers, prefilled: FormAnswers | null): boolean {
+  if (!prefilled) {
+    return [values.statement, values.experience, values.hasPrior, values.comments].some((x) => x.trim() !== '')
+  }
+  return (
+    values.statement.trim() !== prefilled.statement.trim() ||
+    values.experience.trim() !== prefilled.experience.trim() ||
+    values.hasPrior !== prefilled.hasPrior ||
+    values.comments.trim() !== prefilled.comments.trim() ||
+    (values.hasPrior === 'yes' && values.priorDetails.trim() !== prefilled.priorDetails.trim())
+  )
+}
+
 function groupByCategory(tracks: SignupTrack[]): { category: string | null; tracks: SignupTrack[] }[] {
   const groups = new Map<string | null, SignupTrack[]>()
   for (const t of tracks) {
@@ -63,6 +83,9 @@ export function RegisterPage() {
   // next render and changing the phone can take back only what the page added itself.
   const autoSelected = useRef<string[]>([])
   const trackIdsRef = useRef('')
+  // The answers the Google Form gave, as they were put in the boxes: the baseline that tells an
+  // edit apart from text that was already there.
+  const prefill = useRef<FormAnswers | null>(null)
 
   // The track list is public (published tracks only) and is loaded before anyone signs in.
   useEffect(() => {
@@ -106,8 +129,7 @@ export function RegisterPage() {
       const picked = v.trackIds ? v.trackIds.split(',').filter(Boolean) : []
       const imported = new Set(legacy.applications.map((a) => a.trackId))
       const alreadyOnFile = legacy.status === 'found' && picked.every((id) => imported.has(id))
-      const startedWriting = [v.statement, v.experience, v.hasPrior, v.comments].some((x) => x.trim() !== '')
-      const answersRequired = !invitedAsInstructor && (!alreadyOnFile || startedWriting)
+      const answersRequired = !invitedAsInstructor && (!alreadyOnFile || answersChanged(v, prefill.current))
       return {
       fullName: [required('Enter your full name'), minLength(2), maxLength(200)],
       username: [required('Choose a username'), usernameRule()],
@@ -133,6 +155,9 @@ export function RegisterPage() {
       }
     },
   )
+  // Latest values for the effects below, which must not re-run on every keystroke.
+  const valuesRef = useRef(form.values)
+  valuesRef.current = form.values
 
   // Look the phone number up once the student pauses: 10 digits are the shortest the claim can
   // match, so nothing is sent before that. A failed lookup leaves the page exactly as it was.
@@ -177,6 +202,32 @@ export function RegisterPage() {
     form.setValue('trackIds', merged.join(','))
   }, [legacy.status, importedKey, tracks])
 
+  // A recognised applicant gets the answers they sent on the form put straight into the boxes, so
+  // they see what the instructors already have and only change what they want to. A box they have
+  // typed in themselves is left alone, and changing the phone number fills in the new person's
+  // answers only while nothing has been touched.
+  const prefillKey =
+    legacy.status === 'found' ? legacy.applications.map((a) => `${a.trackId}@${a.submittedAt}`).join('|') : ''
+  useEffect(() => {
+    const first = legacy.status === 'found' ? legacy.applications[0] : undefined
+    if (!first) return
+    const next: FormAnswers = {
+      statement: first.statement,
+      experience: first.experience,
+      hasPrior: first.hasPriorActivity === true ? 'yes' : first.hasPriorActivity === false ? 'no' : '',
+      priorDetails: first.hasPriorActivity === true ? first.priorActivityDetails : '',
+      comments: first.comments,
+    }
+    const current = valuesRef.current
+    const previous = prefill.current
+    const fields: (keyof FormAnswers)[] = ['statement', 'experience', 'hasPrior', 'priorDetails', 'comments']
+    for (const field of fields) {
+      const untouched = !previous || current[field].trim() === previous[field].trim()
+      if (untouched && current[field] !== next[field]) form.setValue(field, next[field])
+    }
+    prefill.current = next
+  }, [prefillKey])
+
   const groups = useMemo(() => groupByCategory(tracks), [tracks])
   const currentGroup = groups.find((g) => g.category === activeCategory) ?? groups[0]
 
@@ -187,8 +238,8 @@ export function RegisterPage() {
   // questions are optional only while the answers on file are kept as they are.
   const importedIds = useMemo(() => new Set(legacy.applications.map((a) => a.trackId)), [legacy])
   const answersOnFile = legacy.status === 'found' && selectedIds.every((id) => importedIds.has(id))
-  const startedWriting = [form.values.statement, form.values.experience, form.values.hasPrior, form.values.comments].some((x) => x.trim() !== '')
-  const questionsRequired = !invitedAsInstructor && (!answersOnFile || startedWriting)
+  const answersEdited = answersChanged(form.values, prefill.current)
+  const questionsRequired = !invitedAsInstructor && (!answersOnFile || answersEdited)
 
   const toggleTrack = (id: string) => {
     const next = selectedIds.includes(id) ? selectedIds.filter((x) => x !== id) : [...selectedIds, id]
@@ -207,7 +258,12 @@ export function RegisterPage() {
       setFormError('Could not check the username right now. Please try again.')
       return
     }
-    const answersTyped = [v.statement, v.experience, v.hasPrior, v.comments].some((x) => x.trim() !== '')
+    // A recognised applicant sends the answers the boxes hold, filled in from the form or edited by
+    // them, because any extra track they pick needs them too. The flag says whether they changed
+    // anything: an untouched set leaves every imported application with its own answers.
+    const sendAnswers =
+      legacy.status === 'found' || [v.statement, v.experience, v.hasPrior, v.comments].some((x) => x.trim() !== '')
+    const answersWereEdited = answersChanged(v, prefill.current)
     const res = await signUp({
       email: v.email,
       password: v.password,
@@ -216,19 +272,20 @@ export function RegisterPage() {
       inviteToken,
       details: invitedAsInstructor ? undefined : { phone: v.phone, university: v.university, academicYear: v.academicYear, department: v.department },
       // The tracks always go with the sign-up so the confirmation email and the claim know which
-      // ones were picked. The answers go only when the student wrote them; blank means "keep what
-      // my MSP form application already says".
+      // ones were picked. The answers go whenever the boxes hold any (typed, or filled in from the
+      // MSP form); answers_edited says whether the student changed them.
       application:
         !invitedAsInstructor && selectedTracks.length > 0
           ? {
               trackIds: selectedTracks.map((t) => t.id),
-              ...(answersTyped
+              ...(sendAnswers
                 ? {
                     statement: v.statement,
                     experience: v.experience,
                     hasPriorActivity: v.hasPrior === 'yes',
                     priorActivityDetails: v.hasPrior === 'yes' ? v.priorDetails : '',
                     comments: v.comments,
+                    answersEdited: answersWereEdited,
                   }
                 : {}),
             }
@@ -329,7 +386,8 @@ export function RegisterPage() {
                   <p className="mt-1 text-fg-muted">
                     Your {legacy.applications.length > 1 ? 'applications move' : 'application moves'} to your account automatically when you
                     confirm your email. The {legacy.applications.length > 1 ? 'tracks are' : 'track is'} already selected below; you can add
-                    more or remove {legacy.applications.length > 1 ? 'them' : 'it'}.
+                    more or remove {legacy.applications.length > 1 ? 'them' : 'it'}. Your answers from the form are filled in below;
+                    change anything you like there and what you send replaces them.
                   </p>
                 </div>
               )}
@@ -420,8 +478,8 @@ export function RegisterPage() {
                 <h2 className="text-base font-semibold text-fg">Your application</h2>
                 {legacy.status === 'found' && (
                   <p className="mt-1 text-xs text-fg-muted">
-                    Your answers from the MSP form are already on file and will be kept as they are. Fill any of these in only if you want to
-                    replace them; whatever you write here is what the instructors will see.
+                    These are the answers you sent on the MSP form, filled in for you. Change anything you like; what you send here
+                    replaces what the form said.
                   </p>
                 )}
               </div>
@@ -449,7 +507,7 @@ export function RegisterPage() {
               {form.values.hasPrior === 'no' && (
                 <p className="text-xs text-fg-muted">Your answer was No, so this part is saved as N/A.</p>
               )}
-              <FormField label="Any Comments/Question?" error={form.errors.comments} required={questionsRequired} hint={`${questionsRequired ? 'Required. Enter N/A if you have no comment or question. ' : 'Leave this blank to keep the answer from your MSP form. '}${form.values.comments.trim().length}/1000`}>
+              <FormField label="Any Comments/Question?" error={form.errors.comments} required={questionsRequired} hint={`${questionsRequired ? 'Required. Enter N/A if you have no comment or question. ' : ''}${form.values.comments.trim().length}/1000`}>
                 <Textarea maxLength={1000} rows={3} {...form.field('comments')} />
               </FormField>
             </>

@@ -29,6 +29,12 @@ export interface LegacySignupApplication {
   trackId: string
   trackTitle: string
   submittedAt: string
+  /** What the person wrote on the Google Form, so the sign-up page can show it filled in. */
+  statement: string
+  experience: string
+  hasPriorActivity: boolean | null
+  priorActivityDetails: string
+  comments: string
 }
 
 /**
@@ -40,9 +46,25 @@ export async function lookupLegacyApplication(phone: string): Promise<LegacySign
   if (phoneDigits(phone).length < 10) return []
   const { data, error } = await db().rpc('legacy_signup_lookup', { _phone: phone })
   if (error) throw dbError(error)
-  return (data ?? []).map((r: { track_id: string; track_title: string; submitted_at: string }) => ({
-    trackId: r.track_id,
-    trackTitle: r.track_title,
-    submittedAt: r.submitted_at,
-  }))
+  return (data ?? []).map(
+    (r: {
+      track_id: string
+      track_title: string
+      submitted_at: string
+      statement: string | null
+      experience: string | null
+      has_prior_activity: boolean | null
+      prior_activity_details: string | null
+      comments: string | null
+    }) => ({
+      trackId: r.track_id,
+      trackTitle: r.track_title,
+      submittedAt: r.submitted_at,
+      statement: r.statement ?? '',
+      experience: r.experience ?? '',
+      hasPriorActivity: r.has_prior_activity ?? null,
+      priorActivityDetails: r.prior_activity_details ?? '',
+      comments: r.comments ?? '',
+    }),
+  )
 }
