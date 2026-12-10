@@ -78,10 +78,10 @@ export function StudentCatalogPage() {
     if (!target) return
     const text = statement.trim()
     if (!text) { setFormErrorField('statement'); setFormError('Tell the instructors why you want to join this track.'); return }
-    if (text.length > 1000) { setFormErrorField('statement'); setFormError('Keep it under 1000 characters.'); return }
+    if (text.length > 2000) { setFormErrorField('statement'); setFormError('Keep it under 2000 characters.'); return }
     const exp = experience.trim()
     if (!exp) { setFormErrorField('experience'); setFormError('Tell us about your experience.'); return }
-    if (exp.length > 1000) { setFormErrorField('experience'); setFormError('Keep it under 1000 characters.'); return }
+    if (exp.length > 2000) { setFormErrorField('experience'); setFormError('Keep it under 2000 characters.'); return }
     if (!hasPrior) { setFormErrorField('prior'); setFormError('Tell us whether you have joined a student activity before.'); return }
     const details = priorDetails.trim()
     if (hasPrior === 'yes' && !details) { setFormErrorField('details'); setFormError('Tell us a bit about your previous student activity.'); return }
@@ -186,11 +186,11 @@ export function StudentCatalogPage() {
         }
       >
         <div className="space-y-4">
-          <FormField label="Why do you want to join?" required error={formErrorField === 'statement' ? formError ?? undefined : undefined} hint={`${statement.trim().length}/1000`}>
-            <Textarea value={statement} maxLength={1000} rows={5} onChange={(e) => setStatement(e.target.value)} data-autofocus />
+          <FormField label="Why do you want to join?" required error={formErrorField === 'statement' ? formError ?? undefined : undefined} hint={`${statement.trim().length}/2000`}>
+            <Textarea value={statement} maxLength={2000} rows={5} onChange={(e) => setStatement(e.target.value)} data-autofocus />
           </FormField>
-          <FormField label="Experience" required error={formErrorField === 'experience' ? formError ?? undefined : undefined} hint={`${experience.trim().length}/1000`}>
-            <Textarea value={experience} maxLength={1000} rows={4} onChange={(e) => setExperience(e.target.value)} />
+          <FormField label="Experience" required error={formErrorField === 'experience' ? formError ?? undefined : undefined} hint={`${experience.trim().length}/2000`}>
+            <Textarea value={experience} maxLength={2000} rows={4} onChange={(e) => setExperience(e.target.value)} />
           </FormField>
           <FormField label="Have you ever joined a Student Activity before?" required error={formErrorField === 'prior' ? formError ?? undefined : undefined}>
             <Select
@@ -201,8 +201,8 @@ export function StudentCatalogPage() {
             />
           </FormField>
           {hasPrior === 'yes' && (
-            <FormField label="If yes, please tell us a bit about it" required error={formErrorField === 'details' ? formError ?? undefined : undefined} hint={`${priorDetails.trim().length}/1000`}>
-              <Textarea value={priorDetails} maxLength={1000} rows={3} onChange={(e) => setPriorDetails(e.target.value)} />
+            <FormField label="If yes, please tell us a bit about it" required error={formErrorField === 'details' ? formError ?? undefined : undefined} hint={`${priorDetails.trim().length}/2000`}>
+              <Textarea value={priorDetails} maxLength={2000} rows={3} onChange={(e) => setPriorDetails(e.target.value)} />
             </FormField>
           )}
           {hasPrior === 'no' && (
@@ -210,8 +210,8 @@ export function StudentCatalogPage() {
               <Textarea value="N/A" rows={1} disabled readOnly />
             </FormField>
           )}
-          <FormField label="Any Comments/Question?" hint={`${comments.trim().length}/1000`}>
-            <Textarea value={comments} maxLength={1000} rows={3} onChange={(e) => setComments(e.target.value)} />
+          <FormField label="Any Comments/Question?" hint={`${comments.trim().length}/2000`}>
+            <Textarea value={comments} maxLength={2000} rows={3} onChange={(e) => setComments(e.target.value)} />
           </FormField>
         </div>
       </Dialog>

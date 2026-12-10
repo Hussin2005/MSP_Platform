@@ -144,14 +144,14 @@ export function RegisterPage() {
       confirm: [required('Repeat your password'), matches(v.password)],
       // Student sign-up requires every question in the Your application section, whether or not
       // the student chooses a track now. Instructor invites do not show this section.
-      statement: answersRequired ? [required('Tell the instructors why you want to join.'), maxLength(1000, 'Keep it under 1000 characters.')] : [maxLength(1000, 'Keep it under 1000 characters.')],
-      experience: answersRequired ? [required('Tell us about your experience.'), maxLength(1000, 'Keep it under 1000 characters.')] : [maxLength(1000, 'Keep it under 1000 characters.')],
+      statement: answersRequired ? [required('Tell the instructors why you want to join.'), maxLength(2000, 'Keep it under 2000 characters.')] : [maxLength(2000, 'Keep it under 2000 characters.')],
+      experience: answersRequired ? [required('Tell us about your experience.'), maxLength(2000, 'Keep it under 2000 characters.')] : [maxLength(2000, 'Keep it under 2000 characters.')],
       hasPrior: answersRequired ? [required('Tell us whether you have joined a student activity before.')] : [],
       priorDetails:
         !invitedAsInstructor && v.hasPrior === 'yes'
-          ? [required('Tell us a bit about your previous student activity.'), maxLength(1000, 'Keep it under 1000 characters.')]
+          ? [required('Tell us a bit about your previous student activity.'), maxLength(2000, 'Keep it under 2000 characters.')]
           : [],
-      comments: answersRequired ? [required('Add a comment or question, or enter N/A.'), maxLength(1000, 'Keep it under 1000 characters.')] : [maxLength(1000, 'Keep it under 1000 characters.')],
+      comments: answersRequired ? [required('Add a comment or question, or enter N/A.'), maxLength(2000, 'Keep it under 2000 characters.')] : [maxLength(2000, 'Keep it under 2000 characters.')],
       }
     },
   )
@@ -483,11 +483,11 @@ export function RegisterPage() {
                   </p>
                 )}
               </div>
-              <FormField label="Why do you want to join?" error={form.errors.statement} required={questionsRequired} hint={`${form.values.statement.trim().length}/1000`}>
-                <Textarea maxLength={1000} rows={5} {...form.field('statement')} />
+              <FormField label="Why do you want to join?" error={form.errors.statement} required={questionsRequired} hint={`${form.values.statement.trim().length}/2000`}>
+                <Textarea maxLength={2000} rows={5} {...form.field('statement')} />
               </FormField>
-              <FormField label="Experience" error={form.errors.experience} required={questionsRequired} hint={`${form.values.experience.trim().length}/1000`}>
-                <Textarea maxLength={1000} rows={4} {...form.field('experience')} />
+              <FormField label="Experience" error={form.errors.experience} required={questionsRequired} hint={`${form.values.experience.trim().length}/2000`}>
+                <Textarea maxLength={2000} rows={4} {...form.field('experience')} />
               </FormField>
               <FormField label="Have you ever joined a Student Activity before?" error={form.errors.hasPrior} required={questionsRequired}>
                 <Select
@@ -500,15 +500,15 @@ export function RegisterPage() {
                 />
               </FormField>
               {form.values.hasPrior === 'yes' && (
-                <FormField label="If yes, please tell us a bit about it" required error={form.errors.priorDetails} hint={`${form.values.priorDetails.trim().length}/1000`}>
-                  <Textarea maxLength={1000} rows={3} {...form.field('priorDetails')} />
+                <FormField label="If yes, please tell us a bit about it" required error={form.errors.priorDetails} hint={`${form.values.priorDetails.trim().length}/2000`}>
+                  <Textarea maxLength={2000} rows={3} {...form.field('priorDetails')} />
                 </FormField>
               )}
               {form.values.hasPrior === 'no' && (
                 <p className="text-xs text-fg-muted">Your answer was No, so this part is saved as N/A.</p>
               )}
-              <FormField label="Any Comments/Question?" error={form.errors.comments} required={questionsRequired} hint={`${questionsRequired ? 'Required. Enter N/A if you have no comment or question. ' : ''}${form.values.comments.trim().length}/1000`}>
-                <Textarea maxLength={1000} rows={3} {...form.field('comments')} />
+              <FormField label="Any Comments/Question?" error={form.errors.comments} required={questionsRequired} hint={`${questionsRequired ? 'Required. Enter N/A if you have no comment or question. ' : ''}${form.values.comments.trim().length}/2000`}>
+                <Textarea maxLength={2000} rows={3} {...form.field('comments')} />
               </FormField>
             </>
           )}

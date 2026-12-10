@@ -114,7 +114,7 @@ Indexes:
 | `track_id` | uuid | no |  | tracks (CASCADE) |
 | `student_id` | uuid | no |  | profiles (CASCADE) |
 | `status` | application_status | no | `'pending'` | pending, interview_scheduled, accepted, rejected |
-| `statement` | text | no |  | 1 to 1000 characters |
+| `statement` | text | no |  | 1 to 2000 characters |
 | `interview_at` | timestamptz | yes |  | required while `interview_scheduled` |
 | `interview_location` | text | yes |  |  |
 | `decided_by` | uuid | yes |  | profiles (SET NULL) |

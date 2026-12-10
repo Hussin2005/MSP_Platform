@@ -7,7 +7,7 @@ Students apply to a track; the track's instructors (or an admin) review, optiona
 
 ## Rules
 - One active application per student and track (`pending`, `interview_scheduled`, `accepted`). A rejected student may apply again; the old row stays as history. An accepted student cannot apply again. If an admin later drops the enrollment, the admin re-enrolls the student with `enroll_student`.
-- Students apply only to published tracks, with a complete profile, an active account and a required statement (max 1000 characters).
+- Students apply only to published tracks, with a complete profile, an active account and a required statement (max 2000 characters).
 - All writes go through SECURITY DEFINER functions: `apply_to_track`, `schedule_interview`, `decide_application`, `add_application_note`. The tables are read-only for app roles. `decide_application` locks the row (`FOR UPDATE`), so the first decision wins and any later one fails with "application already decided".
 - Instructors read and act only on applications of their own track (`can_manage_track`); admins on all. All instructors of a track see the same application and notes. Students see only their own applications, never the notes or history.
 - The reviewer view (`list_applications`) returns the applicant's phone and email, so the track's instructors can call them and agree an interview time. The Applications list shows the number as a call link, with a WhatsApp link when the number already carries a country code. Nothing is exposed to anyone else: a student never sees other applicants, and a number is only readable through this function for tracks the caller manages.
@@ -24,7 +24,7 @@ The account cannot act before the email is confirmed, and an application needs a
 
 A sign-up that does not carry valid profile details (an older client, or an account confirmed some other way) keeps the earlier behaviour: the profile stays incomplete and the answers are applied when the student completes it through `complete_profile`, which also calls `apply_signup_applications()`.
 
-The rules are the same as `apply_to_track`: published tracks only, statement and experience 1 to 1000 characters, an answer on prior student activity (details required on Yes, saved as N/A on No), comments up to 1000 characters. A track the student already has an active application for is left alone, so nothing is duplicated. A draft or archived track in the list is skipped, and an account that never confirms its email produces no application at all.
+The rules are the same as `apply_to_track`: published tracks only, statement and experience 1 to 2000 characters, an answer on prior student activity (details required on Yes, saved as N/A on No), comments up to 2000 characters. A track the student already has an active application for is left alone, so nothing is duplicated. A draft or archived track in the list is skipped, and an account that never confirms its email produces no application at all.
 
 ### Someone who applied through the old Google Form
 The phone number is looked up while the student types it (`legacy_signup_lookup`, public because the page has no session). It answers with the track and the form date only, never a name, an email or the answers, and it matches with `phone_key()`, the same rule the claim uses, so what the page shows and what gets claimed always agree.
