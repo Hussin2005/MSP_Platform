@@ -15,7 +15,7 @@ export function StudentAttendancePage() {
   // A scanned QR opens this page with ?code=..., so the code arrives already typed in.
   const [params] = useSearchParams()
   const scannedCode = normaliseCheckinCode(params.get('code') ?? '')
-  const { data, loading, error } = useAsyncData(async () => {
+  const { data, loading, error, reload } = useAsyncData(async () => {
     const [summary, history] = await Promise.all([getAttendanceSummary(), getAttendanceHistory()])
     return { summary, history }
   }, [])
@@ -42,7 +42,7 @@ export function StudentAttendancePage() {
       <PageHeader title="My attendance" description="Check in to a session with the code your instructor shows, then read what was recorded."
         actions={<Link to="/student/achievements"><Button variant="secondary">Achievements</Button></Link>} />
       <div className="mb-4">
-        <StudentCheckinCard initialCode={scannedCode} />
+        <StudentCheckinCard initialCode={scannedCode} onCheckedIn={() => void reload()} />
       </div>
       {summary.length === 0 ? (
         <Card><EmptyState icon={<CalendarCheckIcon width={24} height={24} />} title="No attendance yet" description="Records appear here after your instructor marks a session." /></Card>

@@ -12,7 +12,7 @@ const STATUS_TEXT: Record<string, string> = { present: 'present', late: 'late', 
  * The student's side of attendance check-in: type the code the instructor shows, or scan its QR. The record is
  * written by the database, which decides present or late and never overwrites a mark the instructor set.
  */
-export function StudentCheckinCard({ initialCode = '' }: { initialCode?: string }) {
+export function StudentCheckinCard({ initialCode = '', onCheckedIn }: { initialCode?: string; onCheckedIn?: () => void }) {
   const { toast } = useToast()
   const [code, setCode] = useState(() => normaliseCheckinCode(initialCode))
   const [busy, setBusy] = useState(false)
@@ -33,6 +33,7 @@ export function StudentCheckinCard({ initialCode = '' }: { initialCode?: string 
     try {
       const record = await checkInWithCode(code)
       setResult(record)
+      onCheckedIn?.()
       toast({
         title: record.already ? 'Your attendance was already recorded' : `You are marked ${STATUS_TEXT[record.status] ?? record.status}`,
         description: `Session ${record.sessionNumber}: ${record.sessionTitle}`,
@@ -52,6 +53,7 @@ export function StudentCheckinCard({ initialCode = '' }: { initialCode?: string 
     void checkInWithCode(scanned)
       .then((record) => {
         setResult(record)
+        onCheckedIn?.()
         toast({
           title: record.already ? 'Your attendance was already recorded' : `You are marked ${STATUS_TEXT[record.status] ?? record.status}`,
           description: `Session ${record.sessionNumber}: ${record.sessionTitle}`,
