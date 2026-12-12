@@ -7,17 +7,23 @@ import { useToast } from '@/features/toast/ToastProvider'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import { ATTENDANCE_STATUSES, getAttendanceRoster, getTrackAttendanceOverview, getTrackStudents, saveAttendance, type AttendanceStatus, type RosterRow, type TrackStudentRow } from '@/services/attendance'
 import { listSessions } from '@/services/content'
-import { formatDate } from '@/utils/format'
+import { formatDate, formatDateTime } from '@/utils/format'
+import { CheckinCodeCard } from '@/features/attendance/CheckinCodeCard'
 
 const STATUS_LABEL: Record<AttendanceStatus, string> = { present: 'Present', late: 'Late', absent: 'Absent', excused: 'Excused' }
+
+/** How often the roster reloads while a check-in code is open, so the instructor sees students arrive. */
+const LIVE_REFRESH_MS = 20000
 
 interface Draft {
   status: AttendanceStatus
   note: string
 }
 
+const isCheckedIn = (status: AttendanceStatus | null) => status === 'present' || status === 'late'
+
 /**
- * Attendance of one track: pick a session, mark the enrolled students, save, and read the track totals.
+ * Attendance of one track: open a check-in code for the session, watch who checks in, and mark the rest by hand.
  * Who may read and write is enforced by the database, never here.
  */
 export function AttendanceManager({ trackId, studentLink, requireSessionPick }: { trackId: string; studentLink?: (studentId: string) => string; requireSessionPick?: boolean }) {
@@ -29,21 +35,35 @@ export function AttendanceManager({ trackId, studentLink, requireSessionPick }: 
   const [draft, setDraft] = useState<Record<string, Draft>>({})
   const [awardPoints, setAwardPoints] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [codeLive, setCodeLive] = useState(false)
 
   const activeSessions = useMemo(() => (sessions.data ?? []).filter((s) => s.status === 'active'), [sessions.data])
   // requireSessionPick: no implicit session — students stay hidden until one is chosen.
   const selected = requireSessionPick ? sessionId : sessionId || activeSessions[0]?.id || ''
+  const selectedSession = activeSessions.find((s) => s.id === selected) ?? null
   const roster = useAsyncData(() => (selected ? getAttendanceRoster(selected) : Promise.resolve([] as RosterRow[])), [selected])
 
   useEffect(() => {
     setDraft({})
   }, [selected])
 
+  // While a code is open, students are checking in on their phones: keep the roster moving without a reload.
+  const reloadRoster = roster.reload
+  useEffect(() => {
+    if (!codeLive || !selected) return
+    const id = window.setInterval(() => {
+      void reloadRoster()
+    }, LIVE_REFRESH_MS)
+    return () => window.clearInterval(id)
+  }, [codeLive, selected, reloadRoster])
+
   const rows = (roster.data ?? []).map((r) => ({
     ...r,
     draftStatus: draft[r.studentId]?.status ?? r.status,
     draftNote: draft[r.studentId]?.note ?? r.note ?? '',
   }))
+  const checkedInRows = rows.filter((r) => isCheckedIn(r.draftStatus))
+  const waitingRows = rows.filter((r) => !isCheckedIn(r.draftStatus))
   const markedCount = rows.filter((r) => r.draftStatus !== null).length
 
   function setMark(studentId: string, patch: Partial<Draft>) {
@@ -60,8 +80,15 @@ export function AttendanceManager({ trackId, studentLink, requireSessionPick }: 
     })
   }
 
-  function markAll(status: AttendanceStatus) {
-    setDraft(Object.fromEntries(rows.map((r) => [r.studentId, { status, note: r.draftNote }])))
+  function markAll(status: AttendanceStatus, only?: string[]) {
+    setDraft((prev) => {
+      const next = { ...prev }
+      for (const r of rows) {
+        if (only && !only.includes(r.studentId)) continue
+        next[r.studentId] = { status, note: prev[r.studentId]?.note ?? r.draftNote }
+      }
+      return next
+    })
   }
 
   async function save() {
@@ -81,28 +108,36 @@ export function AttendanceManager({ trackId, studentLink, requireSessionPick }: 
   }
 
   const sessionOptions = activeSessions.map((s) => ({ value: s.id, label: `Session ${s.sessionNumber} · ${s.title} · ${formatWhen(s)}` }))
+  const studentCell = (r: { studentId: string; fullName: string }) =>
+    studentLink ? <Link className="font-medium text-brand hover:underline" to={studentLink(r.studentId)}>{r.fullName}</Link> : <span className="font-medium text-fg">{r.fullName}</span>
+  const statusCell = (r: { studentId: string; fullName: string; draftStatus: AttendanceStatus | null }) => (
+    <Select aria-label={`Attendance for ${r.fullName}`} className="w-36" value={r.draftStatus ?? ''} placeholder="Not marked"
+      options={ATTENDANCE_STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] }))}
+      onChange={(e) => setMark(r.studentId, { status: e.target.value as AttendanceStatus })} />
+  )
 
-  const rosterColumns: Column<(typeof rows)[number]>[] = [
-    { key: 'student', header: 'Student', sortValue: (r) => r.fullName,
-      cell: (r) => (studentLink ? <Link className="font-medium text-brand hover:underline" to={studentLink(r.studentId)}>{r.fullName}</Link> : <span className="font-medium text-fg">{r.fullName}</span>) },
-    {
-      key: 'status', header: 'Status', sortValue: (r) => r.draftStatus,
-      cell: (r) => (
-        <Select aria-label={`Attendance for ${r.fullName}`} className="w-36" value={r.draftStatus ?? ''} placeholder="Not marked"
-          options={ATTENDANCE_STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] }))}
-          onChange={(e) => setMark(r.studentId, { status: e.target.value as AttendanceStatus })} />
-      ),
-    },
-    {
-      key: 'note', header: 'Note', sortValue: (r) => r.draftNote,
+  const checkedInColumns: Column<(typeof rows)[number]>[] = [
+    { key: 'student', header: 'Student', sortValue: (r) => r.fullName, cell: studentCell },
+    { key: 'status', header: 'Status', sortValue: (r) => r.draftStatus, cell: statusCell },
+    { key: 'checkedIn', header: 'Checked in', sortValue: (r) => r.checkedInAt, sortFirst: 'desc',
+      cell: (r) => (r.checkedInAt ? <span className="whitespace-nowrap text-fg-muted">{formatDateTime(r.checkedInAt)}</span> : <span className="text-fg-subtle">by hand</span>) },
+    { key: 'note', header: 'Note', sortValue: (r) => r.draftNote,
       cell: (r) => (
         <Input aria-label={`Note for ${r.fullName}`} className="w-56" maxLength={500} placeholder="Optional" value={r.draftNote}
           onChange={(e) => setMark(r.studentId, { note: e.target.value })} />
-      ),
-    },
-    {
-      key: 'points', header: 'Points', align: 'end', sortValue: (r) => r.points, cell: (r) => (r.points === 0 ? <span className="text-fg-subtle">—</span> : <Badge tone={r.points > 0 ? 'success' : 'danger'}>{r.points > 0 ? `+${r.points}` : r.points}</Badge>),
-    },
+      ) },
+    { key: 'points', header: 'Points', align: 'end', sortValue: (r) => r.points,
+      cell: (r) => (r.points === 0 ? <span className="text-fg-subtle">—</span> : <Badge tone={r.points > 0 ? 'success' : 'danger'}>{r.points > 0 ? `+${r.points}` : r.points}</Badge>) },
+  ]
+
+  const waitingColumns: Column<(typeof rows)[number]>[] = [
+    { key: 'student', header: 'Student', sortValue: (r) => r.fullName, cell: studentCell },
+    { key: 'status', header: 'Set by hand', sortValue: (r) => r.draftStatus, cell: statusCell },
+    { key: 'note', header: 'Note', sortValue: (r) => r.draftNote,
+      cell: (r) => (
+        <Input aria-label={`Note for ${r.fullName}`} className="w-56" maxLength={500} placeholder="Optional" value={r.draftNote}
+          onChange={(e) => setMark(r.studentId, { note: e.target.value })} />
+      ) },
     { key: 'marked', header: 'Last marked', sortValue: (r) => r.markedAt, sortFirst: 'desc',
       cell: (r) => <span className="text-fg-muted">{r.markedAt ? `${formatDate(r.markedAt)}${r.markedByName ? ` · ${r.markedByName}` : ''}` : '—'}</span> },
   ]
@@ -127,32 +162,67 @@ export function AttendanceManager({ trackId, studentLink, requireSessionPick }: 
       {activeSessions.length === 0 ? (
         <Card><EmptyState icon={<CalendarCheckIcon width={24} height={24} />} title="No active session" description="Create a session in the track content page first, then record attendance here." /></Card>
       ) : (
-        <Card>
-          <CardHeader title="Record attendance" description="One record per student and session. Saving again updates the same record." />
-          <CardBody className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Select aria-label="Session" value={selected} options={sessionOptions} placeholder={requireSessionPick ? 'Choose a session' : undefined} onChange={(e) => setSessionId(e.target.value)} />
-              <div className="flex flex-wrap items-center gap-2">
-                <Button variant="secondary" size="sm" onClick={() => markAll('present')}>Mark all present</Button>
-                <Button variant="ghost" size="sm" onClick={() => setDraft({})}>Clear</Button>
-                <Checkbox label="Award attendance points" checked={awardPoints} onChange={(e) => setAwardPoints(e.target.checked)} />
+        <>
+          <Card>
+            <CardBody className="space-y-3">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Select aria-label="Session" value={selected} options={sessionOptions} placeholder={requireSessionPick ? 'Choose a session' : undefined} onChange={(e) => setSessionId(e.target.value)} />
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button variant="secondary" size="sm" onClick={() => markAll('present')}>Mark all present</Button>
+                  <Button variant="ghost" size="sm" onClick={() => setDraft({})}>Clear</Button>
+                  <Checkbox label="Award attendance points" checked={awardPoints} onChange={(e) => setAwardPoints(e.target.checked)} />
+                </div>
               </div>
-            </div>
-            {roster.error && <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">{roster.error}</p>}
-            {requireSessionPick && !selected ? (
-              <EmptyState icon={<CalendarCheckIcon width={24} height={24} />} title="Choose a session" description="Students appear here once you pick the open session above." />
-            ) : (
-              <>
-                <DataTable columns={rosterColumns} rows={rows} rowKey={(r) => r.studentId} caption="Session roster" loading={roster.loading && !roster.data}
-                  emptyTitle="Nobody is enrolled in this track yet" emptyDescription="Students appear here once they are enrolled." />
+              {requireSessionPick && !selected && <p className="text-sm text-fg-muted">Choose a session to open its check-in code and see its roster.</p>}
+            </CardBody>
+          </Card>
+
+          {selected && (
+            <CheckinCodeCard
+              sessionId={selected}
+              sessionStartsAt={selectedSession?.startsAt ?? null}
+              onLiveChange={setCodeLive}
+              onChanged={() => void roster.reload()}
+            />
+          )}
+
+          {requireSessionPick && !selected ? null : (
+            <Card>
+              <CardHeader
+                title="Session roster"
+                description="Students who check in with the code appear here. Everyone else is below, for you to set by hand. One record per student and session: saving again updates the same record."
+                action={<Button variant="secondary" size="sm" onClick={() => void roster.reload()} loading={roster.loading}>Refresh</Button>}
+              />
+              <CardBody className="space-y-5">
+                {roster.error && <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">{roster.error}</p>}
+
+                <div className="space-y-2">
+                  <h4 className="text-sm font-semibold text-fg">Checked in ({checkedInRows.length})</h4>
+                  <DataTable columns={checkedInColumns} rows={checkedInRows} rowKey={(r) => r.studentId} caption="Students checked in to this session"
+                    loading={roster.loading && !roster.data}
+                    emptyTitle="Nobody checked in yet" emptyDescription="Open the check-in code above, or mark students by hand below." />
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="text-sm font-semibold text-fg">Not checked in ({waitingRows.length})</h4>
+                    <div className="flex flex-wrap gap-2">
+                      <Button variant="ghost" size="sm" disabled={waitingRows.length === 0} onClick={() => markAll('absent', waitingRows.map((r) => r.studentId))}>Mark the rest absent</Button>
+                      <Button variant="ghost" size="sm" disabled={waitingRows.length === 0} onClick={() => markAll('present', waitingRows.map((r) => r.studentId))}>Mark the rest present</Button>
+                    </div>
+                  </div>
+                  <DataTable columns={waitingColumns} rows={waitingRows} rowKey={(r) => r.studentId} caption="Students who have not checked in"
+                    emptyTitle="Everyone is accounted for" emptyDescription="Every enrolled student checked in or was marked by hand." />
+                </div>
+
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <p className="text-sm text-fg-muted">{markedCount} of {rows.length} student(s) marked</p>
                   <Button onClick={() => void save()} loading={saving} data-testid="save-attendance">Save attendance</Button>
                 </div>
-              </>
-            )}
-          </CardBody>
-        </Card>
+              </CardBody>
+            </Card>
+          )}
+        </>
       )}
 
       {(!requireSessionPick || selected) && (

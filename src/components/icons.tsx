@@ -60,3 +60,6 @@ export const ShieldIcon = (p: IconProps) => <Svg {...p}><path d="M12 3 4.5 6v5.5
 export const SortIcon = (p: IconProps) => <Svg {...p}><path d="m8 9 4-4 4 4" /><path d="m8 15 4 4 4-4" /></Svg>
 export const SortAscIcon = (p: IconProps) => <Svg {...p}><path d="m7 14 5-5 5 5" /></Svg>
 export const SortDescIcon = (p: IconProps) => <Svg {...p}><path d="m7 10 5 5 5-5" /></Svg>
+
+export const QrCodeIcon = (p: IconProps) => <Svg {...p}><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3" /></Svg>
+export const CameraIcon = (p: IconProps) => <Svg {...p}><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z" /><circle cx="12" cy="13" r="3.5" /></Svg>

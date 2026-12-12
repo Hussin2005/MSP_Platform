@@ -12,6 +12,8 @@ export interface RosterRow {
   markedAt: string | null
   markedByName: string | null
   points: number
+  /** When the student checked in with a code. Null for a mark the staff set by hand. */
+  checkedInAt: string | null
 }
 
 export interface AttendanceMark {
@@ -90,6 +92,7 @@ export async function getAttendanceRoster(sessionId: string): Promise<RosterRow[
     markedAt: s(r.marked_at),
     markedByName: s(r.marked_by_name),
     points: n(r.points),
+    checkedInAt: s(r.checked_in_at),
   }))
 }
 

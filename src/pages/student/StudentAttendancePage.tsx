@@ -1,15 +1,20 @@
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { CalendarCheckIcon } from '@/components/icons'
 import { PageHeader } from '@/components/PageHeader'
 import { Badge, Button, Card, CardBody, CardHeader, DataTable, EmptyState, Skeleton, type BadgeTone, type Column } from '@/components/ui'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import { getAttendanceHistory, getAttendanceSummary, type AttendanceHistoryRow, type AttendanceSummaryRow } from '@/services/attendance'
+import { StudentCheckinCard } from '@/features/attendance/StudentCheckinCard'
+import { normaliseCheckinCode } from '@/services/checkin'
 import { formatDateTime } from '@/utils/format'
 
 const tone: Record<string, BadgeTone> = { present: 'success', late: 'warning', absent: 'danger', excused: 'neutral' }
 
 /** The signed-in student's own attendance: totals per track and the full record history. */
 export function StudentAttendancePage() {
+  // A scanned QR opens this page with ?code=..., so the code arrives already typed in.
+  const [params] = useSearchParams()
+  const scannedCode = normaliseCheckinCode(params.get('code') ?? '')
   const { data, loading, error } = useAsyncData(async () => {
     const [summary, history] = await Promise.all([getAttendanceSummary(), getAttendanceHistory()])
     return { summary, history }
@@ -34,8 +39,11 @@ export function StudentAttendancePage() {
 
   return (
     <>
-      <PageHeader title="My attendance" description="What your instructors recorded, session by session."
+      <PageHeader title="My attendance" description="Check in to a session with the code your instructor shows, then read what was recorded."
         actions={<Link to="/student/achievements"><Button variant="secondary">Achievements</Button></Link>} />
+      <div className="mb-4">
+        <StudentCheckinCard initialCode={scannedCode} />
+      </div>
       {summary.length === 0 ? (
         <Card><EmptyState icon={<CalendarCheckIcon width={24} height={24} />} title="No attendance yet" description="Records appear here after your instructor marks a session." /></Card>
       ) : (
