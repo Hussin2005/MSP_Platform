@@ -10,6 +10,11 @@ A record is one student in one session: `attendance_records(session_id, student_
 
 Statuses: `present`, `late`, `absent`, `excused`.
 
+Students can also record their own attendance for one session by redeeming the code (or scanning the QR) the
+instructor opens for it: `checked_in_at` and `checkin_code_id` mark those rows. See
+[Attendance check-in by code or QR](ATTENDANCE_CHECKIN.md) for the code lifetime, the late rule and the
+permissions.
+
 | Who | What they can do |
 | --- | --- |
 | Admin | View and mark attendance in any track, read any student's history |
