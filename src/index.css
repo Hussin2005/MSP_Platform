@@ -13,11 +13,14 @@
   --fg-muted: 82 94 110;
   --fg-subtle: 112 124 140;
 
-  --brand: 15 108 189;
-  --brand-hover: 17 94 163;
-  --brand-active: 12 82 144;
-  --brand-soft: 232 242 252;
-  --brand-soft-fg: 10 74 133;
+  /* Brand blue comes from the MSP-CU logo (#0AA3F0). That value is too light to carry white text
+     (2.8:1) or to be read as link text on white (2.8:1), so the light theme uses the same hue
+     darkened to #0774AB: 5.1:1 with white text and 5.1:1 as text on white (4.7:1 on surface-2). */
+  --brand: 7 116 171;
+  --brand-hover: 6 101 149;
+  --brand-active: 5 85 125;
+  --brand-soft: 234 247 253;
+  --brand-soft-fg: 7 86 126;
   --brand-fg: 255 255 255;
 
   --success: 16 124 16;
@@ -27,8 +30,8 @@
   --danger: 196 43 28;
   --danger-hover: 168 34 22;
   --danger-soft: 253 231 233;
-  --info: 15 108 189;
-  --info-soft: 232 242 252;
+  --info: 7 116 171;
+  --info-soft: 234 247 253;
   color-scheme: light;
 }
 
@@ -42,11 +45,13 @@
   --fg-muted: 168 178 191;
   --fg-subtle: 134 145 160;
 
-  --brand: 71 158 245;
-  --brand-hover: 96 173 248;
-  --brand-active: 120 186 250;
-  --brand-soft: 17 40 66;
-  --brand-soft-fg: 144 200 252;
+  /* On the dark theme the logo blue itself works: 6.8:1 as link text on the page background,
+     and 6.6:1 for the dark label it carries as a filled button. */
+  --brand: 10 163 240;
+  --brand-hover: 69 188 247;
+  --brand-active: 118 205 249;
+  --brand-soft: 18 48 63;
+  --brand-soft-fg: 142 211 246;
   --brand-fg: 6 20 36;
 
   --success: 84 181 84;
@@ -56,8 +61,8 @@
   --danger: 255 120 108;
   --danger-hover: 255 146 136;
   --danger-soft: 66 22 20;
-  --info: 71 158 245;
-  --info-soft: 17 40 66;
+  --info: 10 163 240;
+  --info-soft: 18 48 63;
   color-scheme: dark;
 }
 

@@ -11,7 +11,22 @@ The MSP-CU logo is the real mark (supplied Dec 12, 2026). The files live in `pub
 
 The source artwork is a JPEG on a flat navy `#101624` background. It is used as a **tile**: the mark is not cut out to transparency, because the dark areas inside it (the hole of the donut, the gaps between the nodes) are part of the design and would turn light on a light theme. Instead the tile is drawn with rounded corners and a hairline ring (`ring-black/10` on light, `ring-white/15` on dark) so it reads as one deliberate mark on both themes. The small icons are generated from the same artwork (cropped to the mark, flat colours snapped to the brand palette, then downsampled), never by letting the browser shrink the 200px JPEG.
 
-The brand blue in the UI (`#0F6CBD`) is still separate from the logo's own palette; change it in `src/index.css`.
+### Brand blue in the UI
+
+The interface blue is taken from the logo. The mark's palette is navy `#101624`, blue `#0AA3F0`, green `#85B109` and orange `#F55023`. Only the blue drives the UI; the green and orange stay in the artwork, because status colours (`success`, `warning`, `danger`) already own those jobs and adding the logo's green and orange to controls would turn the interface multicoloured.
+
+The logo blue `#0AA3F0` is too light to be used as-is on a white page: white text on it measures 2.8:1, and as link text on white it measures 2.8:1, both under the 4.5:1 needed for normal-size text. So the light theme uses the same hue darkened to `#0774AB` for both filled buttons and link text. The dark theme uses the logo blue itself, because there it is the light element: links read at 6.8:1 on the page background and the dark navy label `#061424` on a filled button reads at 6.6:1.
+
+| Token | Light | Dark | Notes |
+| --- | --- | --- | --- |
+| `--brand` | `#0774AB` | `#0AA3F0` | 5.1:1 with white text and 5.1:1 as text on white (4.7:1 on `surface-2`) in light; the logo blue itself in dark |
+| `--brand-hover` | `#066595` | `#45BCF7` | darker on light, lighter on dark |
+| `--brand-active` | `#05557D` | `#76CDF9` | pressed state, same direction |
+| `--brand-soft` | `#EAF7FD` | `#12303F` | subtle background: active nav item, brand badge |
+| `--brand-soft-fg` | `#07567E` | `#8ED3F6` | text on `brand-soft`; 7.3:1 light, 8.4:1 dark |
+| `--brand-fg` | `#FFFFFF` | `#061424` | label on a filled brand button |
+
+`--info` and `--info-soft` follow the brand values. All of these live in `src/index.css`; change them there, never in components.
 
 ## Tokens
 Defined in `src/index.css` as RGB channel CSS variables (`--brand`, `--bg`, `--surface`, `--surface-2`, `--border`, `--fg`, `--fg-muted`, `--brand-soft`, `--success`, `--warning`, `--danger`, ...), with a `.dark` override. `tailwind.config.js` maps them to utilities (`bg-surface`, `text-fg-muted`, `border-border`, `bg-brand/10` etc). Never hardcode hex colors in components.
