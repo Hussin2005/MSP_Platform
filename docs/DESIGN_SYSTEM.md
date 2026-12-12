@@ -5,8 +5,13 @@ Live reference: run the app and open `/design-system`.
 ## Principles
 Microsoft-inspired (Fluent-like): calm blue brand, neutral surfaces, clear hierarchy, minimal decoration, keyboard and screen-reader friendly.
 
-## Status of branding
-The brand blue (about `#0F6CBD`) and the "M" mark are **placeholders**. Final logo and colors have not been provided. Changing them means editing the CSS variables in `src/index.css` and `src/layouts/Logo.tsx`.
+## Branding
+The MSP-CU logo is the real mark (supplied Dec 12, 2026). The files live in `public/`:
+`brand/mark.png` (mark only, 200px, used in the header/sidebar at 32px), `brand/logo.png` (mark plus the MSP-CU wordmark, shown large on the sign-in and sign-up pages), `favicon.ico` plus `icons/favicon-16/32/48.png`, and the home-screen icons `icons/apple-touch-icon.png` (180px), `icons/icon-192.png`, `icons/icon-512.png` and `icons/icon-512-maskable.png` (declared in `public/manifest.webmanifest`).
+
+The source artwork is a JPEG on a flat navy `#101624` background. It is used as a **tile**: the mark is not cut out to transparency, because the dark areas inside it (the hole of the donut, the gaps between the nodes) are part of the design and would turn light on a light theme. Instead the tile is drawn with rounded corners and a hairline ring (`ring-black/10` on light, `ring-white/15` on dark) so it reads as one deliberate mark on both themes. The small icons are generated from the same artwork (cropped to the mark, flat colours snapped to the brand palette, then downsampled), never by letting the browser shrink the 200px JPEG.
+
+The brand blue in the UI (`#0F6CBD`) is still separate from the logo's own palette; change it in `src/index.css`.
 
 ## Tokens
 Defined in `src/index.css` as RGB channel CSS variables (`--brand`, `--bg`, `--surface`, `--surface-2`, `--border`, `--fg`, `--fg-muted`, `--brand-soft`, `--success`, `--warning`, `--danger`, ...), with a `.dark` override. `tailwind.config.js` maps them to utilities (`bg-surface`, `text-fg-muted`, `border-border`, `bg-brand/10` etc). Never hardcode hex colors in components.

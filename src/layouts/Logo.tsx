@@ -1,14 +1,22 @@
 import { cn } from '@/lib/cn'
 
-/** Placeholder wordmark until branding is provided. */
+/**
+ * The MSP-CU mark, as supplied (a tile with its own dark background), plus the wordmark.
+ * The tile is drawn with rounded corners and a hairline ring so it reads as one deliberate
+ * mark on both themes instead of a dark square sitting in the bar. The supplied image is
+ * 200px, so it stays sharp at the 32px header size.
+ */
 export function Logo({ collapsed = false, className }: { collapsed?: boolean; className?: string }) {
   return (
     <span className={cn('inline-flex items-center gap-2.5', className)}>
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand text-brand-fg" aria-hidden="true">
-        <svg viewBox="0 0 32 32" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M7 22V10l5 7 5-7v12M23 10v12" />
-        </svg>
-      </span>
+      <img
+        src="/brand/mark.png"
+        alt=""
+        width={32}
+        height={32}
+        aria-hidden="true"
+        className="h-8 w-8 shrink-0 rounded-lg object-cover ring-1 ring-black/10 dark:ring-white/15"
+      />
       {!collapsed && (
         <span className="text-base font-semibold tracking-tight text-fg">
           MSP <span className="font-normal text-fg-muted">Platform</span>
