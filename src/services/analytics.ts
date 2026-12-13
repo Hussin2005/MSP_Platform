@@ -1,4 +1,6 @@
 import { toCsv } from '@/utils/csv'
+import { buildWorkbook, sheetDate, type ReportSheet } from '@/utils/xlsx'
+import { STATUS_LABEL, type ApplicationStatus } from './applications'
 import { db, dbError } from './db'
 
 export interface AppCounts { total: number; pending: number; interview_scheduled: number; waiting: number; accepted: number; rejected: number }
@@ -152,10 +154,10 @@ const PAGE = 500
 const MAX_ROWS = 50000
 
 /**
- * Builds one report as CSV text, one page at a time (never the whole table in a single request).
+ * Collects one report one page at a time (never the whole table in a single request).
  * `trackId === null` means every track: admin only, and the sheet starts with a Track column.
  */
-export async function buildReportCsv(kind: ReportKind, trackId: string | null): Promise<{ csv: string; rows: number }> {
+async function collectReport(kind: ReportKind, trackId: string | null): Promise<{ headers: string[]; rows: unknown[][] }> {
   const def = REPORTS[kind]
   const out: unknown[][] = []
   for (let offset = 0; offset < MAX_ROWS; offset += PAGE) {
@@ -168,7 +170,110 @@ export async function buildReportCsv(kind: ReportKind, trackId: string | null): 
     const total = rows.length ? Number(rows[0].total_count) : 0
     if (rows.length < PAGE || out.length >= total) break
   }
-  return { csv: toCsv(trackId ? def.headers : ['Track', ...def.headers], out), rows: out.length }
+  return { headers: trackId ? def.headers : ['Track', ...def.headers], rows: out }
+}
+
+/** Builds one report as CSV text (every report except Applications, which downloads as an Excel workbook). */
+export async function buildReportCsv(kind: ReportKind, trackId: string | null): Promise<{ csv: string; rows: number }> {
+  const { headers, rows } = await collectReport(kind, trackId)
+  return { csv: toCsv(headers, rows), rows: rows.length }
+}
+
+// ---- Applications report: Excel workbook, second sheet for the old Google Form ------------------------
+
+/** One person who applied through the old Google Form, as the report shows them (reviewers only; checked in the database). */
+export interface LegacyReportRow {
+  fullName: string
+  phone: string
+  whatsapp: string | null
+  university: string | null
+  academicYear: string | null
+  trackTitle: string
+  submittedAt: string
+  signedUp: boolean
+  signedUpAt: string | null
+  applicationStatus: ApplicationStatus | null
+  applicationCreatedAt: string | null
+}
+
+const digits = (s: string | null): string => (s ?? '').replace(/\D/g, '')
+/** The same last-10-digits rule the database uses (phone_key), so 01062687810 and +20 106 268 7810 match. */
+const phoneKey = (s: string | null): string => { const d = digits(s); return d.length >= 10 ? d.slice(-10) : d }
+
+/** Every imported Google Form application the caller may review, one page at a time. */
+export async function listLegacyReportRows(trackId: string | null): Promise<LegacyReportRow[]> {
+  const out: LegacyReportRow[] = []
+  for (let offset = 0; offset < MAX_ROWS; offset += PAGE) {
+    const { data, error } = await db().rpc('report_legacy_applications', { _track: trackId, _limit: PAGE, _offset: offset })
+    if (error) throw dbError(error)
+    const rows = (data ?? []) as Record<string, unknown>[]
+    for (const r of rows) {
+      out.push({
+        fullName: r.full_name as string,
+        phone: r.phone as string,
+        whatsapp: (r.whatsapp as string | null) ?? null,
+        university: (r.university as string | null) ?? null,
+        academicYear: (r.academic_year as string | null) ?? null,
+        trackTitle: r.track_title as string,
+        submittedAt: r.submitted_at as string,
+        signedUp: r.signed_up === true,
+        signedUpAt: (r.signed_up_at as string | null) ?? null,
+        applicationStatus: (r.application_status as ApplicationStatus | null) ?? null,
+        applicationCreatedAt: (r.application_created_at as string | null) ?? null,
+      })
+    }
+    const total = rows.length ? Number(rows[0].total_count) : 0
+    if (rows.length < PAGE || out.length >= total) break
+  }
+  return out
+}
+
+/**
+ * The Google Form sheet: who they are and which track they picked first, then what the platform knows about
+ * them since: their profile details, whether the account was claimed, and where the application stands.
+ */
+export const LEGACY_SHEET_HEADERS = [
+  'Name', 'Phone', 'Track', 'WhatsApp (if different)', 'University', 'Academic year',
+  'Form submitted', 'Signed up', 'Signed up on', 'Application status', 'Application submitted',
+]
+
+export function legacySheetRows(rows: LegacyReportRow[]): unknown[][] {
+  return rows.map((r) => [
+    r.fullName,
+    r.phone,
+    r.trackTitle,
+    // Only shown when it is a different number: the form asked for it separately from the phone.
+    r.whatsapp && phoneKey(r.whatsapp) !== phoneKey(r.phone) ? r.whatsapp : null,
+    r.university,
+    r.academicYear,
+    sheetDate(r.submittedAt),
+    r.signedUp ? 'Yes' : 'No',
+    sheetDate(r.signedUpAt),
+    r.applicationStatus ? STATUS_LABEL[r.applicationStatus] ?? r.applicationStatus : null,
+    sheetDate(r.applicationCreatedAt),
+  ])
+}
+
+/**
+ * The Applications report as an Excel workbook: the sheet it has always been, plus a second sheet listing
+ * everyone who came in through the old Google Form. Same rows and permissions as before; the database decides
+ * which tracks the caller may see.
+ */
+export async function buildApplicationsWorkbook(trackId: string | null): Promise<{ blob: Blob; rows: number; legacyRows: number }> {
+  const main = await collectReport('applications', trackId)
+  const legacy = await listLegacyReportRows(trackId)
+  const sheets: ReportSheet[] = [
+    { name: 'Applications', headers: main.headers, rows: main.rows, textColumns: [main.headers.indexOf('Phone') + 1] },
+    {
+      name: 'Google Form respondents',
+      headers: LEGACY_SHEET_HEADERS,
+      rows: legacySheetRows(legacy),
+      textColumns: [2, 4],
+      dateColumns: [7, 9, 11],
+    },
+  ]
+  const blob = await buildWorkbook(sheets)
+  return { blob, rows: main.rows.length, legacyRows: legacy.length }
 }
 
 export function trackSummariesCsv(rows: TrackSummary[]): string {

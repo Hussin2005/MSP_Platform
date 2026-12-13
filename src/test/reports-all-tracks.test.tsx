@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const state = vi.hoisted(() => ({ role: 'admin' as string }))
 const rpc = vi.hoisted(() => vi.fn())
 const downloadCsv = vi.hoisted(() => vi.fn())
+const downloadWorkbook = vi.hoisted(() => vi.fn())
 
 vi.mock('@/services/db', () => ({
   db: () => ({ rpc }),
@@ -15,6 +16,7 @@ vi.mock('@/services/db', () => ({
 vi.mock('@/features/auth/AuthProvider', () => ({ useAuth: () => ({ context: { role: state.role } }) }))
 vi.mock('@/features/toast/ToastProvider', () => ({ useToast: () => ({ toast: vi.fn() }) }))
 vi.mock('@/utils/csv', async (orig) => ({ ...(await orig<typeof import('@/utils/csv')>()), downloadCsv }))
+vi.mock('@/utils/xlsx', async (orig) => ({ ...(await orig<typeof import('@/utils/xlsx')>()), downloadWorkbook }))
 vi.mock('@/services/analytics', async (orig) => ({
   ...(await orig<typeof import('@/services/analytics')>()),
   listTrackSummaries: vi.fn(async () => [
@@ -32,6 +34,7 @@ beforeEach(() => {
   state.role = 'admin'
   rpc.mockReset()
   downloadCsv.mockReset()
+  downloadWorkbook.mockReset()
 })
 
 describe('buildReportCsv', () => {
@@ -53,14 +56,20 @@ describe('buildReportCsv', () => {
 
 describe('Reports page', () => {
   it('offers All tracks to an admin and exports every track from it', async () => {
-    rpc.mockResolvedValue({ data: [row({ track_title: 'AI Track', student_name: 'Haneen', phone: '01203268749', status: 'pending', applied_at: '2026-11-21T15:51:57Z', interview_at: null })], error: null })
+    rpc.mockImplementation(async (fn: string) =>
+      fn === 'report_legacy_applications'
+        ? { data: [row({ full_name: 'Habiba', phone: '01023405176', whatsapp: null, university: 'Cairo', academic_year: 'Year 2', track_title: 'AI Track', submitted_at: '2026-11-21T10:00:00Z', signed_up: false, signed_up_at: null, application_status: null, application_created_at: null })], error: null }
+        : { data: [row({ track_title: 'AI Track', student_name: 'Haneen', phone: '01203268749', status: 'pending', applied_at: '2026-11-21T15:51:57Z', interview_at: null })], error: null })
     render(<MemoryRouter><ReportsPage /></MemoryRouter>)
     const select = await screen.findByLabelText('Track')
     await waitFor(() => expect(select).toHaveValue('__all__'))
     expect(screen.getByRole('option', { name: 'All tracks' })).toBeInTheDocument()
     await userEvent.click(screen.getByTestId('report-applications'))
     await waitFor(() => expect(rpc).toHaveBeenCalledWith('report_all_applications', { _limit: 500, _offset: 0 }))
-    expect(downloadCsv).toHaveBeenCalledWith('all-tracks-applications.csv', expect.stringContaining('Track,Student,Phone,Status'))
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith('report_legacy_applications', { _track: null, _limit: 500, _offset: 0 }))
+    // The applications report is an Excel workbook (two sheets), not a CSV.
+    await waitFor(() => expect(downloadWorkbook).toHaveBeenCalledWith('all-tracks-applications.xlsx', expect.anything()))
+    expect(downloadCsv).not.toHaveBeenCalled()
   })
 
   it('gives an instructor no All tracks option and keeps their track report', async () => {
