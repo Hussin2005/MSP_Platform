@@ -83,6 +83,7 @@ No rule exists for `absent` or `excused`, so those statuses award nothing by def
 - A track badge is defined by an admin or an instructor of that track.
 - `criteria` holds the rule in words; the platform does not evaluate it automatically.
 - `is_repeatable` allows more than one award of the same badge to the same student.
+- `delete_badge(_badge)` removes a badge definition: an admin can delete any badge, an instructor only a badge of a track they manage. The badge's awards go with it (`student_badges.badge_id` cascades) and the function returns how many were removed, which the delete dialog shows before confirming. Badge definitions are written to the audit log.
 - `code` is required, unique and lowercase (`^[a-z0-9_]{2,60}$`), and it is generated from the name: lowercase, accents removed, spaces and other runs become one underscore, a numbered suffix (`_2`, `_3`, ...) when the code is taken, and a `badge_<hash>` when the name has no Latin letters or digits. The badge form does not ask for it and an edited badge keeps the code it already has. Awards and the student dashboard use the badge id, so the code is only a label the admin list shows under the name.
 
 `student_badges(student_id, badge_id, awarded_by, awarded_at, note)`. A unique index on `(student_id, badge_id)` for non-repeatable badges prevents a duplicate award; `set_badge_repeatable` maintains the index when a badge flips between the two modes.

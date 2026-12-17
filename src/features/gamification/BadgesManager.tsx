@@ -5,7 +5,7 @@ import { useToast } from '@/features/toast/ToastProvider'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import { getTrackStudents } from '@/services/attendance'
 import {
-  awardBadge, listBadgeAwards, listBadges, revokeBadge, saveBadge, searchStudents, type Badge as BadgeRow, type BadgeAward,
+  awardBadge, deleteBadge, listBadgeAwards, listBadges, revokeBadge, saveBadge, searchStudents, type Badge as BadgeRow, type BadgeAward,
 } from '@/services/gamification'
 import { formatDate } from '@/utils/format'
 
@@ -18,6 +18,7 @@ export function BadgesManager({ isAdmin, tracks, defaultTrackId }: { isAdmin: bo
   const [editing, setEditing] = useState<{ badge: BadgeRow | null } | null>(null)
   const [awarding, setAwarding] = useState<BadgeRow | null>(null)
   const [revoking, setRevoking] = useState<BadgeAward | null>(null)
+  const [deleting, setDeleting] = useState<BadgeRow | null>(null)
 
   const columns: Column<BadgeRow>[] = [
     {
@@ -42,6 +43,7 @@ export function BadgesManager({ isAdmin, tracks, defaultTrackId }: { isAdmin: bo
         <div className="flex justify-end gap-1">
           <Button size="sm" variant="ghost" onClick={() => setEditing({ badge: b })}>Edit</Button>
           <Button size="sm" variant="secondary" disabled={!b.isActive} onClick={() => setAwarding(b)}>Award</Button>
+          <Button size="sm" variant="ghost" onClick={() => setDeleting(b)}>Delete</Button>
         </div>
       ),
     },
@@ -84,6 +86,8 @@ export function BadgesManager({ isAdmin, tracks, defaultTrackId }: { isAdmin: bo
         onClose={() => setEditing(null)} onDone={async () => { setEditing(null); await badges.reload() }} />}
       {awarding && <AwardBadgeDialog badge={awarding} isAdmin={isAdmin} tracks={tracks}
         onClose={() => setAwarding(null)} onDone={async () => { setAwarding(null); await Promise.all([awards.reload(), badges.reload()]) }} />}
+      {deleting && <DeleteBadgeDialog badge={deleting} onClose={() => setDeleting(null)}
+        onDone={async () => { setDeleting(null); await Promise.all([badges.reload(), awards.reload()]) }} />}
       {revoking && <RevokeDialog award={revoking} onClose={() => setRevoking(null)} onDone={async () => { setRevoking(null); await Promise.all([awards.reload(), badges.reload()]) }} />}
     </div>
   )
@@ -126,7 +130,7 @@ function BadgeDialog({ badge, isAdmin, tracks, defaultTrackId, onClose, onDone }
       footer={<><Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button><Button onClick={() => void save()} loading={busy}>{badge ? 'Save' : 'Create badge'}</Button></>}>
       <div className="space-y-4">
         {error && <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>}
-        <FormField label="Name" required hint="The badge code is made from the name.">
+        <FormField label="Name" required>
           <Input aria-label="Badge name" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
         </FormField>
         <FormField label="Description"><Textarea aria-label="Badge description" rows={2} maxLength={300} value={description} onChange={(e) => setDescription(e.target.value)} /></FormField>
@@ -151,6 +155,44 @@ function BadgeDialog({ badge, isAdmin, tracks, defaultTrackId, onClose, onDone }
             <Checkbox label="Active" checked={active} onChange={(e) => setActive(e.target.checked)} />
           </div>
         </div>
+      </div>
+    </Dialog>
+  )
+}
+
+function DeleteBadgeDialog({ badge, onClose, onDone }: { badge: BadgeRow; onClose: () => void; onDone: () => Promise<void> }) {
+  const { toast } = useToast()
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  async function submit() {
+    setError(null)
+    setBusy(true)
+    try {
+      const removed = await deleteBadge(badge.id)
+      toast({
+        title: `${badge.name} deleted`,
+        description: removed > 0 ? `${removed} award${removed === 1 ? '' : 's'} removed with it.` : undefined,
+        tone: 'success',
+      })
+      await onDone()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not delete the badge')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Dialog open onClose={onClose} dismissible={!busy} size="sm" title={`Delete ${badge.name}?`}
+      footer={<><Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button><Button variant="danger" onClick={() => void submit()} loading={busy} data-testid="confirm-delete-badge">Delete badge</Button></>}>
+      <div className="space-y-3">
+        {error && <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>}
+        <p className="text-sm text-fg-muted">
+          {badge.awards > 0
+            ? `The badge and its ${badge.awards} award${badge.awards === 1 ? '' : 's'} are removed from the students who earned it. This cannot be undone.`
+            : 'The badge is removed for good. No student has been awarded it.'}
+        </p>
       </div>
     </Dialog>
   )

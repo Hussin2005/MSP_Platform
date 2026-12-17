@@ -256,6 +256,13 @@ export async function listBadges(): Promise<Badge[]> {
   })
 }
 
+/** Delete a badge definition. Returns how many awards were removed with it. */
+export async function deleteBadge(id: string): Promise<number> {
+  const { data, error } = await db().rpc('delete_badge', { _id: id })
+  if (error) throw dbError(error)
+  return Number(data ?? 0)
+}
+
 export interface BadgeInput {
   id?: string | null
   /** The code of a badge being edited, kept as it is. A new badge leaves it out and gets one from its name. */
