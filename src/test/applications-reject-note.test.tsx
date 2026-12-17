@@ -80,29 +80,29 @@ async function openRejectDialog() {
 const decideCalls = () => rpc.mock.calls.filter((c) => c[0] === 'decide_application')
 
 describe('Rejecting an application', () => {
-  it('asks for an internal note and sends nothing when it is empty', async () => {
+  it('asks for an interview note and sends nothing when it is empty', async () => {
     const { user, confirm } = await openRejectDialog()
 
     await user.click(confirm)
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Write an internal note before rejecting this application.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Write an interview note before rejecting this application.')
     expect(decideCalls()).toHaveLength(0)
   })
 
-  it('treats a note of only spaces as empty', async () => {
+  it('treats an interview note of only spaces as empty', async () => {
     const { user, confirm } = await openRejectDialog()
 
-    await user.type(screen.getByLabelText(/Internal note/), '   ')
+    await user.type(screen.getByLabelText(/Interview note/), '   ')
     await user.click(confirm)
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Write an internal note before rejecting this application.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Write an interview note before rejecting this application.')
     expect(decideCalls()).toHaveLength(0)
   })
 
-  it('rejects with the internal note and no message to the student', async () => {
+  it('rejects with the interview note and no message to the student', async () => {
     const { user, confirm } = await openRejectDialog()
 
-    await user.type(screen.getByLabelText(/Internal note/), 'Did not answer the technical questions')
+    await user.type(screen.getByLabelText(/Interview note/), 'Did not answer the technical questions')
     await user.click(confirm)
 
     await waitFor(() => expect(decideCalls()).toHaveLength(1))
@@ -114,10 +114,10 @@ describe('Rejecting an application', () => {
     })
   })
 
-  it('rejects with both the internal note and a message to the student', async () => {
+  it('rejects with both the interview note and a message to the student', async () => {
     const { user, confirm } = await openRejectDialog()
 
-    await user.type(screen.getByLabelText(/Internal note/), 'No show for the interview')
+    await user.type(screen.getByLabelText(/Interview note/), 'No show for the interview')
     await user.type(screen.getByLabelText(/Note to the student/), 'We could not reach you for the interview.')
     await user.click(confirm)
 
@@ -131,7 +131,7 @@ describe('Rejecting an application', () => {
 })
 
 describe('Accepting an application', () => {
-  it('asks for an internal note and sends nothing when it is empty', async () => {
+  it('asks for an interview note and sends nothing when it is empty', async () => {
     const user = userEvent.setup()
     page()
 
@@ -139,16 +139,16 @@ describe('Accepting an application', () => {
     const accepts = screen.getAllByRole('button', { name: 'Accept' })
     await user.click(accepts[accepts.length - 1])
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Write an internal note before accepting this application.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Write an interview note before accepting this application.')
     expect(decideCalls()).toHaveLength(0)
   })
 
-  it('accepts with the internal note', async () => {
+  it('accepts with the interview note', async () => {
     const user = userEvent.setup()
     page()
 
     await user.click(await screen.findByRole('button', { name: 'Accept' }))
-    await user.type(screen.getByLabelText(/Internal note/), 'Strong answers, joins the OC team')
+    await user.type(screen.getByLabelText(/Interview note/), 'Strong answers, joins the OC team')
     const accepts = screen.getAllByRole('button', { name: 'Accept' })
     await user.click(accepts[accepts.length - 1])
 

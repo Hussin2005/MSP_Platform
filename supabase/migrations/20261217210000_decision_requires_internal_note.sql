@@ -21,7 +21,7 @@ begin
     raise exception 'application already decided' using errcode = 'check_violation'; end if;
   body := left(btrim(coalesce(_internal_note, '')), 2000);
   if body = '' then
-    raise exception 'write an internal note before accepting or rejecting this application' using errcode = 'check_violation'; end if;
+    raise exception 'write an interview note before accepting or rejecting this application' using errcode = 'check_violation'; end if;
   update public.track_applications
      set status = case when _accept then 'accepted'::public.application_status else 'rejected'::public.application_status end,
          decision_note = nullif(left(btrim(coalesce(_note, '')), 2000), '')

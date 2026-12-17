@@ -177,7 +177,7 @@ export function ApplicationDetailPage({ backTo }: { backTo: string }) {
               onClick={async () => {
                 if (!decision) return
                 if (!internalNote.trim()) {
-                  setNoteError(`Write an internal note before ${decision.accept ? 'accepting' : 'rejecting'} this application.`)
+                  setNoteError(`Write an interview note before ${decision.accept ? 'accepting' : 'rejecting'} this application.`)
                   return
                 }
                 await run(() => decideApplication(a.id, decision.accept, decisionNote, internalNote), decision.accept ? 'Applicant accepted' : 'Applicant rejected')
@@ -191,7 +191,7 @@ export function ApplicationDetailPage({ backTo }: { backTo: string }) {
       >
         <div className="space-y-4">
           <FormField
-            label="Internal note"
+            label="Interview note"
             required
             hint="Only this track's instructors and admins see it. The student never sees this note."
             error={noteError || undefined}
