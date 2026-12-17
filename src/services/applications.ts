@@ -178,8 +178,18 @@ export async function scheduleInterview(applicationId: string, at: Date, locatio
   if (error) throw dbError(error)
 }
 
-export async function decideApplication(applicationId: string, accept: boolean, note: string): Promise<void> {
-  const { error } = await db().rpc('decide_application', { _application: applicationId, _accept: accept, _note: note || null })
+/**
+ * Accept or reject an application. Rejecting also needs an internal note (`internalNote`): it is
+ * stored with the application's staff-only notes and the student never sees it. `note` is the
+ * separate message to the student and stays optional.
+ */
+export async function decideApplication(applicationId: string, accept: boolean, note: string, internalNote = ''): Promise<void> {
+  const { error } = await db().rpc('decide_application', {
+    _application: applicationId,
+    _accept: accept,
+    _note: note || null,
+    _internal_note: internalNote.trim() || null,
+  })
   if (error) throw dbError(error)
 }
 

@@ -1,0 +1,158 @@
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+/** The review page reads one application, its notes and its history; every call goes through `rpc` or a table read. */
+const rpc = vi.hoisted(() => vi.fn())
+
+/** Chainable, awaitable stand-in for a supabase table read that returns no rows. */
+const emptyRead: Record<string, unknown> = {}
+emptyRead.select = () => emptyRead
+emptyRead.eq = () => emptyRead
+emptyRead.order = () => emptyRead
+emptyRead.then = (resolve: (v: { data: unknown[]; error: null }) => unknown) => resolve({ data: [], error: null })
+
+vi.mock('@/services/db', () => ({
+  db: () => ({ rpc, from: () => emptyRead }),
+  dbError: (e: { message?: string }) => new Error(e?.message ?? 'failed'),
+}))
+
+const { ApplicationDetailPage } = await import('@/pages/applications/ApplicationDetailPage')
+const { ToastProvider } = await import('@/features/toast/ToastProvider')
+
+/** One pending application on a track the reviewer manages. */
+const pending = {
+  id: 'a1',
+  track_id: 't1',
+  track_title: 'AI Track',
+  student_id: 's1',
+  student_name: 'haneen',
+  student_email: 'haneen@example.com',
+  student_phone: '01203268749',
+  university: 'Cairo University',
+  department: 'CS',
+  statement: 'I want to join',
+  status: 'pending',
+  interview_at: null,
+  interview_location: null,
+  decided_by: null,
+  decided_by_name: null,
+  decided_at: null,
+  decision_note: null,
+  created_at: '2026-12-01T10:00:00Z',
+  has_prior_activity: false,
+  prior_activity_details: null,
+  comments: 'N/A',
+  academic_year: 'Second year',
+  experience: 'A student activity',
+  status_changed_at: '2026-12-01T10:00:00Z',
+}
+
+beforeEach(() => {
+  rpc.mockReset()
+  rpc.mockImplementation(async (name: string) =>
+    name === 'list_applications' ? { data: [pending], error: null } : { data: null, error: null },
+  )
+})
+
+const page = () =>
+  render(
+    <ToastProvider>
+      <MemoryRouter initialEntries={['/admin/applications/a1']}>
+        <Routes>
+          <Route path="/admin/applications/:id" element={<ApplicationDetailPage backTo="/admin/applications" />} />
+        </Routes>
+      </MemoryRouter>
+    </ToastProvider>,
+  )
+
+/** Opens the reject dialog from the decision card and returns the dialog's own Reject button. */
+async function openRejectDialog() {
+  const user = userEvent.setup()
+  page()
+  const cardReject = (await screen.findAllByRole('button', { name: 'Reject' }))[0]
+  await user.click(cardReject)
+  const buttons = screen.getAllByRole('button', { name: 'Reject' })
+  return { user, confirm: buttons[buttons.length - 1] }
+}
+
+const decideCalls = () => rpc.mock.calls.filter((c) => c[0] === 'decide_application')
+
+describe('Rejecting an application', () => {
+  it('asks for an internal note and sends nothing when it is empty', async () => {
+    const { user, confirm } = await openRejectDialog()
+
+    await user.click(confirm)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Write an internal note before rejecting this application.')
+    expect(decideCalls()).toHaveLength(0)
+  })
+
+  it('treats a note of only spaces as empty', async () => {
+    const { user, confirm } = await openRejectDialog()
+
+    await user.type(screen.getByLabelText(/Internal note/), '   ')
+    await user.click(confirm)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Write an internal note before rejecting this application.')
+    expect(decideCalls()).toHaveLength(0)
+  })
+
+  it('rejects with the internal note and no message to the student', async () => {
+    const { user, confirm } = await openRejectDialog()
+
+    await user.type(screen.getByLabelText(/Internal note/), 'Did not answer the technical questions')
+    await user.click(confirm)
+
+    await waitFor(() => expect(decideCalls()).toHaveLength(1))
+    expect(decideCalls()[0][1]).toEqual({
+      _application: 'a1',
+      _accept: false,
+      _note: null,
+      _internal_note: 'Did not answer the technical questions',
+    })
+  })
+
+  it('rejects with both the internal note and a message to the student', async () => {
+    const { user, confirm } = await openRejectDialog()
+
+    await user.type(screen.getByLabelText(/Internal note/), 'No show for the interview')
+    await user.type(screen.getByLabelText(/Note to the student/), 'We could not reach you for the interview.')
+    await user.click(confirm)
+
+    await waitFor(() => expect(decideCalls()).toHaveLength(1))
+    expect(decideCalls()[0][1]).toMatchObject({
+      _accept: false,
+      _note: 'We could not reach you for the interview.',
+      _internal_note: 'No show for the interview',
+    })
+  })
+})
+
+describe('Accepting an application', () => {
+  it('asks for an internal note and sends nothing when it is empty', async () => {
+    const user = userEvent.setup()
+    page()
+
+    await user.click(await screen.findByRole('button', { name: 'Accept' }))
+    const accepts = screen.getAllByRole('button', { name: 'Accept' })
+    await user.click(accepts[accepts.length - 1])
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Write an internal note before accepting this application.')
+    expect(decideCalls()).toHaveLength(0)
+  })
+
+  it('accepts with the internal note', async () => {
+    const user = userEvent.setup()
+    page()
+
+    await user.click(await screen.findByRole('button', { name: 'Accept' }))
+    await user.type(screen.getByLabelText(/Internal note/), 'Strong answers, joins the OC team')
+    const accepts = screen.getAllByRole('button', { name: 'Accept' })
+    await user.click(accepts[accepts.length - 1])
+
+    await waitFor(() => expect(decideCalls()).toHaveLength(1))
+    expect(decideCalls()[0][1]).toMatchObject({ _application: 'a1', _accept: true, _note: null, _internal_note: 'Strong answers, joins the OC team' })
+  })
+})

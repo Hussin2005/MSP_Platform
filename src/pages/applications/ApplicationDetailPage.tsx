@@ -30,6 +30,8 @@ export function ApplicationDetailPage({ backTo }: { backTo: string }) {
   const [where, setWhere] = useState('')
   const [decision, setDecision] = useState<{ accept: boolean } | null>(null)
   const [decisionNote, setDecisionNote] = useState('')
+  const [internalNote, setInternalNote] = useState('')
+  const [noteError, setNoteError] = useState('')
   const [busy, setBusy] = useState(false)
 
   async function run(action: () => Promise<void>, success: string) {
@@ -120,8 +122,8 @@ export function ApplicationDetailPage({ backTo }: { backTo: string }) {
                 </Button>
                 {a.status === 'waiting' && <p className="text-sm text-fg-muted">Waiting: no decision yet. The student has not been told. Accept, reject or schedule an interview when you are ready.</p>}
                 <div className="flex flex-wrap gap-2 border-t border-border pt-4">
-                  <Button disabled={busy} onClick={() => { setDecisionNote(''); setDecision({ accept: true }) }}>Accept</Button>
-                  <Button variant="danger" disabled={busy} onClick={() => { setDecisionNote(''); setDecision({ accept: false }) }}>Reject</Button>
+                  <Button disabled={busy} onClick={() => { setDecisionNote(''); setInternalNote(''); setNoteError(''); setDecision({ accept: true }) }}>Accept</Button>
+                  <Button variant="danger" disabled={busy} onClick={() => { setDecisionNote(''); setInternalNote(''); setNoteError(''); setDecision({ accept: false }) }}>Reject</Button>
                   {a.status !== 'pending' && <Button variant="warning" disabled={busy} onClick={() => void run(() => setApplicationPending(a.id), 'Moved back to pending')}>Back to pending</Button>}
                   {a.status !== 'waiting' && <Button variant="secondary" disabled={busy} onClick={() => void run(() => setApplicationWaiting(a.id, ''), 'Moved to waiting')}>Mark as waiting</Button>}
                 </div>
@@ -174,7 +176,11 @@ export function ApplicationDetailPage({ backTo }: { backTo: string }) {
               loading={busy}
               onClick={async () => {
                 if (!decision) return
-                await run(() => decideApplication(a.id, decision.accept, decisionNote), decision.accept ? 'Applicant accepted' : 'Applicant rejected')
+                if (!internalNote.trim()) {
+                  setNoteError(`Write an internal note before ${decision.accept ? 'accepting' : 'rejecting'} this application.`)
+                  return
+                }
+                await run(() => decideApplication(a.id, decision.accept, decisionNote, internalNote), decision.accept ? 'Applicant accepted' : 'Applicant rejected')
                 setDecision(null)
               }}
             >
@@ -183,7 +189,17 @@ export function ApplicationDetailPage({ backTo }: { backTo: string }) {
           </>
         }
       >
-        <FormField label="Note to the student (optional)"><Textarea rows={3} value={decisionNote} maxLength={2000} onChange={(e) => setDecisionNote(e.target.value)} /></FormField>
+        <div className="space-y-4">
+          <FormField
+            label="Internal note"
+            required
+            hint="Only this track's instructors and admins see it. The student never sees this note."
+            error={noteError || undefined}
+          >
+            <Textarea rows={3} value={internalNote} maxLength={2000} onChange={(e) => { setInternalNote(e.target.value); if (noteError) setNoteError('') }} />
+          </FormField>
+          <FormField label="Note to the student (optional)"><Textarea rows={3} value={decisionNote} maxLength={2000} onChange={(e) => setDecisionNote(e.target.value)} /></FormField>
+        </div>
       </Dialog>
     </>
   )

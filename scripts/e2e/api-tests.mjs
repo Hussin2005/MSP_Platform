@@ -124,7 +124,7 @@ r = await rest('GET', `application_notes?application_id=eq.${reqId}&select=body`
 r = await rpc('schedule_interview', I.access_token, { _application: reqId, _at: new Date(Date.now() + 2 * 86400e3).toISOString(), _location: 'Teams' }); ok('instructor schedules an interview', r.status < 300, JSON.stringify(r))
 r = await rest('GET', 'notifications?select=type', S.access_token); ok('the student was notified about the interview', r.json.some((n) => n.type === 'application_interview_scheduled'), JSON.stringify(r.json))
 r = await rest('GET', 'track_sessions?select=id', S.access_token); ok('an interview gives NO access to track content', r.json.length === 0)
-r = await rpc('decide_application', I.access_token, { _application: reqId, _accept: true, _note: 'Welcome' }); ok('instructor accepts the application', r.status < 300, JSON.stringify(r))
+r = await rpc('decide_application', I.access_token, { _application: reqId, _accept: true, _note: 'Welcome', _internal_note: 'Strong interview, joins the team' }); ok('instructor accepts the application', r.status < 300, JSON.stringify(r))
 r = await rpc('decide_application', I.access_token, { _application: reqId, _accept: false }); ok('a second, conflicting decision is rejected', denied(r), JSON.stringify(r))
 r = await rpc('decide_application', A.access_token, { _application: reqId, _accept: true }); ok('even an admin cannot decide it twice', denied(r))
 r = await rest('GET', 'track_enrollments?select=status', S.access_token); ok('exactly one active enrollment was created by the acceptance', r.json.length === 1 && r.json[0].status === 'active', JSON.stringify(r.json))
@@ -137,7 +137,7 @@ r = await rest('GET', 'track_sessions?select=title', O.access_token); ok('a diff
 r = await rpc('apply_to_track', O.access_token, { _track: 'e2e10000-0000-0000-0000-000000000001', _statement: 'Please let me in' }); ok('another student applies', r.status === 200, JSON.stringify(r))
 const oReq = r.json
 r = await rpc('decide_application', O.access_token, { _application: oReq, _accept: true }); ok('applicant cannot accept themselves', denied(r))
-r = await rpc('decide_application', I.access_token, { _application: oReq, _accept: false, _note: 'Not this round' }); ok('instructor rejects', r.status < 300, JSON.stringify(r))
+r = await rpc('decide_application', I.access_token, { _application: oReq, _accept: false, _note: 'Not this round', _internal_note: 'Missed the interview twice' }); ok('instructor rejects', r.status < 300, JSON.stringify(r))
 r = await rest('GET', 'track_sessions?select=id', O.access_token); ok('a rejected applicant gets no access', r.json.length === 0)
 r = await rest('GET', 'track_enrollments?select=id', O.access_token); ok('rejection created no enrollment', r.json.length === 0)
 r = await rest('GET', 'notifications?select=type,body', O.access_token); ok('the rejected student was notified', r.json.some((n) => n.type === 'application_rejected' && n.body === 'Not this round'), JSON.stringify(r.json))

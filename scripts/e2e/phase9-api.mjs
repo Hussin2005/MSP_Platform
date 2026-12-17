@@ -112,7 +112,7 @@ r = await ins.rpc('schedule_interview', { _application: APP, _at: new Date(Date.
 rows = (await deliveries()).filter((d) => d.application_id === APP)
 check('rescheduling keeps one interview email (no duplicates)', rows.filter((d) => d.kind === 'interview_scheduled').length === 1, JSON.stringify(rows.map((d) => d.kind)))
 check('interview notification reached the student', (await notes(s4, 'application_interview_scheduled')).length >= 1)
-r = await ins.rpc('decide_application', { _application: APP, _accept: true, _note: null })
+r = await ins.rpc('decide_application', { _application: APP, _accept: true, _note: null, _internal_note: 'e2e acceptance note' })
 check('instructor accepts the application', !r.error, r.error?.message)
 n = await notes(s4)
 check('accepted student has the acceptance notification', n.some((x) => x.type === 'application_accepted'))
