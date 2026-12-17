@@ -52,6 +52,9 @@ export function ApplicationDetailPage({ backTo }: { backTo: string }) {
 
   const a = app.data
   const open = a !== null && (a.status === 'pending' || a.status === 'interview_scheduled' || a.status === 'waiting')
+  // decide_application inserts its required note in the same transaction as the status update;
+  // both timestamps use the transaction time, while earlier interview notes remain separate.
+  const decisionInterviewNote = a?.decidedAt ? notes.data?.find((n) => n.createdAt === a.decidedAt) : undefined
 
   if (app.loading && !a) return <Skeleton className="h-48 w-full" />
   if (app.error) return <p role="alert" className="rounded-md bg-danger-soft px-3 py-2.5 text-sm text-danger">{app.error}</p>
@@ -107,10 +110,28 @@ export function ApplicationDetailPage({ backTo }: { backTo: string }) {
           <CardBody>
             {a.interviewAt && <p className="mb-3 text-sm text-fg">Interview: {new Date(a.interviewAt).toLocaleString()}{a.interviewLocation ? ` · ${a.interviewLocation}` : ''}</p>}
             {!open ? (
-              <p className="text-sm text-fg">
-                {STATUS_LABEL[a.status]} by {a.decidedByName || 'an instructor'}{a.decidedAt ? ` on ${new Date(a.decidedAt).toLocaleString()}` : ''}.
-                {a.decisionNote ? ` Note: ${a.decisionNote}` : ''}
-              </p>
+              <div className="space-y-3">
+                <p className="text-sm text-fg">
+                  {STATUS_LABEL[a.status]} by {a.decidedByName || 'an instructor'}{a.decidedAt ? ` on ${new Date(a.decidedAt).toLocaleString()}` : ''}.
+                </p>
+                <section aria-label="Interview note, staff only" className="rounded-lg border border-warning bg-warning-soft p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-semibold text-fg">Interview note</h3>
+                    <Badge tone="warning">Staff only</Badge>
+                  </div>
+                  <p className="mt-2 whitespace-pre-wrap text-sm text-fg">
+                    {notes.loading ? 'Loading interview note…' : decisionInterviewNote?.body || 'No interview note was recorded with this decision.'}
+                  </p>
+                  <p className="mt-2 text-xs text-fg-muted">Only this track's instructors and admins can see it. The student never sees this note.</p>
+                </section>
+                <section aria-label="Note to the student, shown to the student" className="rounded-lg border border-brand bg-brand-soft p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-semibold text-fg">Note to the student</h3>
+                    <Badge tone="brand">Shown to the student</Badge>
+                  </div>
+                  <p className="mt-2 whitespace-pre-wrap text-sm text-fg">{a.decisionNote || 'No note was sent to the student.'}</p>
+                </section>
+              </div>
             ) : (
               <div className="space-y-4">
                 <div className="grid gap-3 sm:grid-cols-2">

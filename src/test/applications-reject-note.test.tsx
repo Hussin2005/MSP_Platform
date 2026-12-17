@@ -1,20 +1,29 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 /** The review page reads one application, its notes and its history; every call goes through `rpc` or a table read. */
 const rpc = vi.hoisted(() => vi.fn())
+const mockApplicationNotes = vi.hoisted(() => ({ rows: [] as Record<string, unknown>[] }))
 
-/** Chainable, awaitable stand-in for a supabase table read that returns no rows. */
-const emptyRead: Record<string, unknown> = {}
-emptyRead.select = () => emptyRead
-emptyRead.eq = () => emptyRead
-emptyRead.order = () => emptyRead
-emptyRead.then = (resolve: (v: { data: unknown[]; error: null }) => unknown) => resolve({ data: [], error: null })
+/** Chainable, awaitable stand-in for Supabase table reads. */
+const makeRead = (rows: () => unknown[]) => {
+  const read: Record<string, unknown> = {}
+  read.select = () => read
+  read.eq = () => read
+  read.order = () => read
+  read.then = (resolve: (v: { data: unknown[]; error: null }) => unknown) => resolve({ data: rows() as unknown[], error: null })
+  return read
+}
+const emptyRead = makeRead(() => [])
+const notesRead = makeRead(() => mockApplicationNotes.rows)
 
 vi.mock('@/services/db', () => ({
-  db: () => ({ rpc, from: () => emptyRead }),
+  db: () => ({
+    rpc,
+    from: (table: string) => table === 'application_notes' ? notesRead : emptyRead,
+  }),
   dbError: (e: { message?: string }) => new Error(e?.message ?? 'failed'),
 }))
 
@@ -51,6 +60,7 @@ const pending = {
 
 beforeEach(() => {
   rpc.mockReset()
+  mockApplicationNotes.rows.length = 0
   rpc.mockImplementation(async (name: string) =>
     name === 'list_applications' ? { data: [pending], error: null } : { data: null, error: null },
   )
@@ -154,5 +164,69 @@ describe('Accepting an application', () => {
 
     await waitFor(() => expect(decideCalls()).toHaveLength(1))
     expect(decideCalls()[0][1]).toMatchObject({ _application: 'a1', _accept: true, _note: null, _internal_note: 'Strong answers, joins the OC team' })
+  })
+})
+
+describe('Decision card notes', () => {
+  it.each([
+    ['accepted', 'Welcome to the track.'],
+    ['rejected', 'We are unable to accept this application.'],
+  ] as const)('shows the staff interview note separately from the student note for %s', async (status, studentNote) => {
+    const decidedAt = '2026-12-17T20:00:00.000Z'
+    const decidedApplication = {
+      ...pending,
+      status,
+      decided_at: decidedAt,
+      decided_by_name: 'reviewer',
+      decision_note: studentNote,
+    }
+    rpc.mockImplementation(async (name: string) =>
+      name === 'list_applications' ? { data: [decidedApplication], error: null } : { data: null, error: null },
+    )
+    mockApplicationNotes.rows.push({
+      id: 'decision-note',
+      author_id: 'reviewer-id',
+      body: 'Strong interview answers and good fit.',
+      created_at: decidedAt,
+    })
+
+    page()
+
+    const interviewRegion = await screen.findByRole('region', { name: 'Interview note, staff only' })
+    expect(within(interviewRegion).getByText('Staff only')).toBeInTheDocument()
+    expect(within(interviewRegion).getByText('Strong interview answers and good fit.')).toBeInTheDocument()
+    expect(within(interviewRegion).getByText("Only this track's instructors and admins can see it. The student never sees this note.")).toBeInTheDocument()
+
+    const studentRegion = screen.getByRole('region', { name: 'Note to the student, shown to the student' })
+    expect(within(studentRegion).getByText('Shown to the student')).toBeInTheDocument()
+    expect(within(studentRegion).getByText(studentNote)).toBeInTheDocument()
+  })
+
+  it('does not mislabel an earlier interview note as the decision note', async () => {
+    const decidedAt = '2026-12-17T20:00:00.000Z'
+    const decidedApplication = {
+      ...pending,
+      status: 'rejected',
+      decided_at: decidedAt,
+      decision_note: null,
+    }
+    rpc.mockImplementation(async (name: string) =>
+      name === 'list_applications' ? { data: [decidedApplication], error: null } : { data: null, error: null },
+    )
+    mockApplicationNotes.rows.push({
+      id: 'earlier-note',
+      author_id: 'reviewer-id',
+      body: 'Earlier interview notes, not the rejection decision note.',
+      created_at: '2026-12-16T20:00:00.000Z',
+    })
+
+    page()
+
+    const interviewRegion = await screen.findByRole('region', { name: 'Interview note, staff only' })
+    expect(within(interviewRegion).getByText('No interview note was recorded with this decision.')).toBeInTheDocument()
+    expect(within(interviewRegion).queryByText('Earlier interview notes, not the rejection decision note.')).not.toBeInTheDocument()
+
+    const studentRegion = screen.getByRole('region', { name: 'Note to the student, shown to the student' })
+    expect(within(studentRegion).getByText('No note was sent to the student.')).toBeInTheDocument()
   })
 })
