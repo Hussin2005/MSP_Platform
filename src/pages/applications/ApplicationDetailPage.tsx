@@ -117,7 +117,7 @@ export function ApplicationDetailPage({ backTo }: { backTo: string }) {
                 <section aria-label="Interview note, staff only" className="rounded-lg border border-warning bg-warning-soft p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-sm font-semibold text-fg">Interview note</h3>
-                    <Badge tone="warning">Staff only</Badge>
+                    <Badge tone="warning">Instructors and admins only</Badge>
                   </div>
                   <p className="mt-2 whitespace-pre-wrap text-sm text-fg">
                     {notes.loading ? 'Loading interview note…' : decisionInterviewNote?.body || 'No interview note was recorded with this decision.'}

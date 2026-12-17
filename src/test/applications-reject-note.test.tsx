@@ -193,7 +193,7 @@ describe('Decision card notes', () => {
     page()
 
     const interviewRegion = await screen.findByRole('region', { name: 'Interview note, staff only' })
-    expect(within(interviewRegion).getByText('Staff only')).toBeInTheDocument()
+    expect(within(interviewRegion).getByText('Instructors and admins only')).toBeInTheDocument()
     expect(within(interviewRegion).getByText('Strong interview answers and good fit.')).toBeInTheDocument()
     expect(within(interviewRegion).getByText("Only this track's instructors and admins can see it. The student never sees this note.")).toBeInTheDocument()
 
