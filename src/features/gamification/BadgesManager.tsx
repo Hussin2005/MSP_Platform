@@ -93,7 +93,6 @@ function BadgeDialog({ badge, isAdmin, tracks, defaultTrackId, onClose, onDone }
   badge: BadgeRow | null; isAdmin: boolean; tracks: { id: string; title: string }[]; defaultTrackId?: string
   onClose: () => void; onDone: () => Promise<void>
 }) {
-  const [code, setCode] = useState(badge?.code ?? '')
   const [name, setName] = useState(badge?.name ?? '')
   const [description, setDescription] = useState(badge?.description ?? '')
   const [criteria, setCriteria] = useState(badge?.criteria ?? '')
@@ -105,14 +104,13 @@ function BadgeDialog({ badge, isAdmin, tracks, defaultTrackId, onClose, onDone }
   const [busy, setBusy] = useState(false)
 
   async function save() {
-    if (!/^[a-z0-9_]{2,60}$/.test(code.trim().toLowerCase())) return setError('The code must be lowercase letters, digits or underscores.')
     if (!name.trim()) return setError('Give the badge a name.')
     if (scope !== 'platform' && !tracks.some((t) => t.id === scope)) return setError('Choose the track this badge belongs to.')
     setError(null)
     setBusy(true)
     try {
       await saveBadge({
-        id: badge?.id ?? null, code, name, description, icon, criteria,
+        id: badge?.id ?? null, code: badge?.code ?? null, name, description, icon, criteria,
         trackId: scope === 'platform' ? null : scope, isActive: active, isRepeatable: repeatable,
       })
       await onDone()
@@ -128,10 +126,9 @@ function BadgeDialog({ badge, isAdmin, tracks, defaultTrackId, onClose, onDone }
       footer={<><Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button><Button onClick={() => void save()} loading={busy}>{badge ? 'Save' : 'Create badge'}</Button></>}>
       <div className="space-y-4">
         {error && <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>}
-        <div className="grid gap-4 sm:grid-cols-2">
-          <FormField label="Name" required><Input aria-label="Badge name" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} /></FormField>
-          <FormField label="Code" required hint="Lowercase, digits and underscores."><Input aria-label="Badge code" value={code} onChange={(e) => setCode(e.target.value)} /></FormField>
-        </div>
+        <FormField label="Name" required hint="The badge code is made from the name.">
+          <Input aria-label="Badge name" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
+        </FormField>
         <FormField label="Description"><Textarea aria-label="Badge description" rows={2} maxLength={300} value={description} onChange={(e) => setDescription(e.target.value)} /></FormField>
         <FormField label="Criteria" hint="How a student earns it."><Input aria-label="Badge criteria" value={criteria} maxLength={300} onChange={(e) => setCriteria(e.target.value)} /></FormField>
         <FormField label="Icon">

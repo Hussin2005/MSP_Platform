@@ -258,7 +258,8 @@ export async function listBadges(): Promise<Badge[]> {
 
 export interface BadgeInput {
   id?: string | null
-  code: string
+  /** The code of a badge being edited, kept as it is. A new badge leaves it out and gets one from its name. */
+  code?: string | null
   name: string
   description: string
   icon: string
@@ -268,14 +269,73 @@ export interface BadgeInput {
   isRepeatable: boolean
 }
 
+const BADGE_CODE_RE = /^[a-z0-9_]{2,60}$/
+
+/** A short, stable hash, used to build a code for a name with no Latin letters or digits. */
+function shortHash(text: string): string {
+  let h = 0x811c9dc5
+  for (const ch of text) {
+    h ^= ch.codePointAt(0) ?? 0
+    h = Math.imul(h, 0x01000193) >>> 0
+  }
+  return h.toString(36).padStart(6, '0').slice(0, 6)
+}
+
+/** The code a badge gets from its name: lowercase, accents removed, runs of other characters become one underscore. */
+export function badgeCodeFromName(name: string): string {
+  const slug = name
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+  if (slug.length >= 2) return slug.slice(0, 60)
+  // An Arabic name, an emoji or a single letter still needs a code, so fall back to a hash of the name.
+  return `badge_${shortHash(name.trim() || 'badge')}`
+}
+
+/** The first code at or after `base` that nothing else uses: base, base_2, base_3, ... */
+export function uniqueBadgeCode(base: string, taken: Iterable<string>): string {
+  const used = new Set(Array.from(taken, (code) => code.toLowerCase()))
+  const root = base.slice(0, 60)
+  if (!used.has(root)) return root
+  for (let n = 2; n <= 999; n++) {
+    const suffix = `_${n}`
+    const candidate = `${root.slice(0, 60 - suffix.length)}${suffix}`
+    if (!used.has(candidate)) return candidate
+  }
+  throw new Error('Could not create a unique badge code. Please try again.')
+}
+
+async function badgeCodesInUse(): Promise<string[]> {
+  const { data, error } = await db().from('badges').select('code')
+  if (error) throw dbError(error)
+  return ((data ?? []) as { code: string }[]).map((row) => String(row.code))
+}
+
 export async function saveBadge(input: BadgeInput): Promise<string> {
-  const { data, error } = await db().rpc('save_badge', {
-    _id: input.id ?? null, _code: input.code.trim().toLowerCase(), _name: input.name.trim(),
+  const params = (code: string) => ({
+    _id: input.id ?? null, _code: code, _name: input.name.trim(),
     _description: input.description.trim() || null, _icon: input.icon.trim() || null,
     _criteria: input.criteria.trim() || null, _track: input.trackId, _is_active: input.isActive, _is_repeatable: input.isRepeatable,
   })
-  if (error) throw dbError(error)
-  return data as string
+  // An edited badge keeps the code it already has; only a new one has a code generated for it.
+  const kept = input.code?.trim().toLowerCase()
+  if (kept && BADGE_CODE_RE.test(kept)) {
+    const { data, error } = await db().rpc('save_badge', params(kept))
+    if (error) throw dbError(error)
+    return data as string
+  }
+  let taken = await badgeCodesInUse()
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const code = uniqueBadgeCode(badgeCodeFromName(input.name.trim()), taken)
+    const { data, error } = await db().rpc('save_badge', params(code))
+    if (!error) return data as string
+    // Another badge took the code between the read and the insert: re-read and take the next free one.
+    if (error.code !== '23505') throw dbError(error)
+    taken = Array.from(new Set([...(await badgeCodesInUse()), code]))
+  }
+  throw new Error('Could not create a unique badge code. Please try again.')
 }
 
 export async function awardBadge(studentId: string, badgeId: string, note: string): Promise<string> {
