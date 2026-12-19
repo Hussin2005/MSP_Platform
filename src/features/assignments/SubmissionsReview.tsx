@@ -4,6 +4,7 @@ import { ClipboardIcon } from '@/components/icons'
 import { Badge, Button, Card, CardBody, CardHeader, EmptyState, FormField, Input, Select, Skeleton, Textarea } from '@/components/ui'
 import { useToast } from '@/features/toast/ToastProvider'
 import { useAsyncData } from '@/hooks/useAsyncData'
+import { usePersistedState } from '@/hooks/usePersistedState'
 import { sortRows, type SortState } from '@/lib/sort'
 import { evaluateSubmission, getFileUrl, listGradeHistory, listSubmissions, type Assignment, type Submission } from '@/services/assignments'
 import { pointsForScore } from '@/utils/assignments'
@@ -13,9 +14,10 @@ import { formatBytes } from '@/utils/materials'
 /** Submissions of one assignment: filter, open files, grade, give feedback, see the grading history. */
 export function SubmissionsReview({ assignment, studentLink }: { assignment: Assignment; studentLink?: (studentId: string) => string }) {
   const list = useAsyncData(() => listSubmissions(assignment.id), [assignment.id])
-  const [filter, setFilter] = useState('all')
-  const [search, setSearch] = useState('')
-  const [sortBy, setSortBy] = useState('newest')
+  // Remembered per assignment, so a refresh or a look at one submission keeps the filter.
+  const [filter, setFilter] = usePersistedState(`submissions.${assignment.id}.filter`, 'all')
+  const [search, setSearch] = usePersistedState(`submissions.${assignment.id}.search`, '')
+  const [sortBy, setSortBy] = usePersistedState(`submissions.${assignment.id}.sort`, 'newest')
   const sort: SortState = { key: sortBy.startsWith('grade') ? 'grade' : sortBy, direction: sortBy === 'newest' || sortBy.endsWith('-desc') ? 'desc' : 'asc' }
   const rows = useMemo(() => sortRows((list.data ?? []).filter((s) => {
     if (filter === 'submitted' && s.evaluationStatus !== 'submitted') return false

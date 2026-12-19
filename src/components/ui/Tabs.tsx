@@ -8,10 +8,21 @@ export interface TabItem {
   disabled?: boolean
 }
 
-/** Accessible tabs: roving tabindex, Arrow/Home/End keys, aria-selected / aria-controls. */
-export function Tabs({ items, defaultId, className }: { items: TabItem[]; defaultId?: string; className?: string }) {
+/**
+ * Accessible tabs: roving tabindex, Arrow/Home/End keys, aria-selected / aria-controls.
+ * Uncontrolled by default. Pass activeId with onChange to keep the open tab somewhere (a remembered tab).
+ */
+export function Tabs({ items, defaultId, activeId, onChange, className }: { items: TabItem[]; defaultId?: string; activeId?: string; onChange?: (id: string) => void; className?: string }) {
   const base = useId()
-  const [active, setActive] = useState(defaultId ?? items.find((i) => !i.disabled)?.id ?? items[0]?.id)
+  const fallback = defaultId ?? items.find((i) => !i.disabled)?.id ?? items[0]?.id
+  const [internal, setInternal] = useState(fallback)
+  const wanted = activeId ?? internal
+  // A remembered tab that is not on the page any more (no imported applicants, a category with no tracks) falls back.
+  const active = items.some((i) => i.id === wanted && !i.disabled) ? wanted : fallback
+  const select = (id: string) => {
+    setInternal(id)
+    onChange?.(id)
+  }
   const refs = useRef<Record<string, HTMLButtonElement | null>>({})
   const enabled = items.filter((i) => !i.disabled)
 
@@ -26,7 +37,7 @@ export function Tabs({ items, defaultId, className }: { items: TabItem[]; defaul
     else return
     e.preventDefault()
     const id = enabled[next].id
-    setActive(id)
+    select(id)
     refs.current[id]?.focus()
   }
 
@@ -47,7 +58,7 @@ export function Tabs({ items, defaultId, className }: { items: TabItem[]; defaul
               aria-controls={`${base}-panel-${t.id}`}
               tabIndex={selected ? 0 : -1}
               disabled={t.disabled}
-              onClick={() => setActive(t.id)}
+              onClick={() => select(t.id)}
               className={cn(
                 '-mb-px whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium transition-colors disabled:opacity-50',
                 selected ? 'border-brand text-brand-soft-fg dark:text-brand' : 'border-transparent text-fg-muted hover:text-fg',

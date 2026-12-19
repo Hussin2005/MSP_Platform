@@ -9,7 +9,7 @@ src/
   layouts/                 AppLayout, Sidebar, MobileNav, Topbar, Logo
   pages/                   route pages (Overview, module pages, Notifications, Settings, DesignSystem, NotFound)
   features/                feature modules: theme, toast, navigation (navConfig)
-  hooks/                   useDisclosure, useLocalStorage, useMediaQuery, useOnClickOutside, useFormState
+  hooks/                   useDisclosure, useLocalStorage, usePersistedState (remembered filters), useMediaQuery, useOnClickOutside, useFormState
   services/                supabase.ts (lazy client, anon key only)
   lib/                     cn (class merge), env (typed env access)
   types/                   shared types
@@ -22,6 +22,7 @@ src/
 - Pages compose layouts and components; data access goes through `services/` and `features/` (from Phase 4).
 - Navigation is data-driven from `features/navigation/navConfig.ts`; add a route there and in `App.tsx`.
 - Breadcrumbs come from each route's `handle.crumb`.
+- List filters, searches, sorts and open tabs use `usePersistedState`, so they survive a refresh and coming back from a detail page (see ADR-013).
 - Only the Supabase URL and **anon** key are used in the browser (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`). Never put a service role key in frontend code or env.
 
 ## Routes

@@ -1,16 +1,16 @@
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BookIcon } from '@/components/icons'
 import { PageHeader } from '@/components/PageHeader'
 import { Button, Card, CardBody, CardHeader, EmptyState, Skeleton, SortSelect } from '@/components/ui'
 import { useAsyncData } from '@/hooks/useAsyncData'
+import { usePersistedState } from '@/hooks/usePersistedState'
 import { sortRows } from '@/lib/sort'
 import { listMyActiveTracks } from '@/services/content'
 import { trackImageUrl } from '@/services/tracks'
 
 export function StudentTracksPage() {
   const { data, loading, error } = useAsyncData(listMyActiveTracks, [])
-  const [sortBy, setSortBy] = useState('')
+  const [sortBy, setSortBy] = usePersistedState('student.tracks.sort', '')
   const tracks = sortRows(data ?? [], { title: (t) => t.title }, sortBy ? { key: 'title', direction: sortBy === 'title-desc' ? 'desc' : 'asc' } : null)
   return (
     <>

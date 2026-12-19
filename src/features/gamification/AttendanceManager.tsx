@@ -5,6 +5,7 @@ import { Badge, Button, Card, CardBody, CardHeader, Checkbox, DataTable, EmptySt
 import { formatWhen } from '@/features/content/TrackContentManager'
 import { useToast } from '@/features/toast/ToastProvider'
 import { useAsyncData } from '@/hooks/useAsyncData'
+import { usePersistedState } from '@/hooks/usePersistedState'
 import { ATTENDANCE_STATUSES, getAttendanceRoster, getTrackAttendanceOverview, getTrackStudents, saveAttendance, type AttendanceStatus, type RosterRow, type TrackStudentRow } from '@/services/attendance'
 import { listSessions } from '@/services/content'
 import { formatDate, formatDateTime } from '@/utils/format'
@@ -31,15 +32,17 @@ export function AttendanceManager({ trackId, studentLink, requireSessionPick }: 
   const sessions = useAsyncData(() => listSessions(trackId), [trackId])
   const overview = useAsyncData(() => getTrackAttendanceOverview(trackId), [trackId])
   const students = useAsyncData(() => getTrackStudents(trackId), [trackId])
-  const [sessionId, setSessionId] = useState('')
+  const [sessionId, setSessionId] = usePersistedState(`attendance.session.${trackId}`, '')
   const [draft, setDraft] = useState<Record<string, Draft>>({})
   const [awardPoints, setAwardPoints] = useState(true)
   const [saving, setSaving] = useState(false)
   const [codeLive, setCodeLive] = useState(false)
 
   const activeSessions = useMemo(() => (sessions.data ?? []).filter((s) => s.status === 'active'), [sessions.data])
+  // A remembered session that is no longer active is ignored rather than shown as an empty roster.
+  const rememberedSession = activeSessions.some((s) => s.id === sessionId) ? sessionId : ''
   // requireSessionPick: no implicit session — students stay hidden until one is chosen.
-  const selected = requireSessionPick ? sessionId : sessionId || activeSessions[0]?.id || ''
+  const selected = requireSessionPick ? rememberedSession : rememberedSession || activeSessions[0]?.id || ''
   const selectedSession = activeSessions.find((s) => s.id === selected) ?? null
   const roster = useAsyncData(() => (selected ? getAttendanceRoster(selected) : Promise.resolve([] as RosterRow[])), [selected])
 

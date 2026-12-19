@@ -4,6 +4,7 @@ import { Badge, Button, Card, CardHeader, DataTable, Pagination, Select, type Co
 import { StatCard } from '@/features/analytics/widgets'
 import { useToast } from '@/features/toast/ToastProvider'
 import { useAsyncData } from '@/hooks/useAsyncData'
+import { usePersistedState } from '@/hooks/usePersistedState'
 import type { SortState } from '@/lib/sort'
 import { getEmailSummary, listAuthEmails, listEmailDeliveries, retryEmail, type AuthEmail, type EmailDelivery } from '@/services/analytics'
 
@@ -22,12 +23,13 @@ const accountTone = (r: AuthEmail) => (r.status === 'waiting' ? 'warning' : 'suc
 /** Delivery of platform emails: the application/invitation queue, then the account emails the auth server sends. */
 export function AdminEmailsPage() {
   const { toast } = useToast()
-  const [status, setStatus] = useState('')
+  // Filters and sorts are remembered for this browser tab, so a refresh or a detour keeps them.
+  const [status, setStatus] = usePersistedState('admin.emails.status', '')
   const [page, setPage] = useState(1)
-  const [kind, setKind] = useState('')
+  const [kind, setKind] = usePersistedState('admin.emails.kind', '')
   const [accountPage, setAccountPage] = useState(1)
-  const [sort, setSort] = useState<SortState | null>(null)
-  const [accountSort, setAccountSort] = useState<SortState | null>(null)
+  const [sort, setSort] = usePersistedState<SortState | null>('admin.emails.sort', null)
+  const [accountSort, setAccountSort] = usePersistedState<SortState | null>('admin.emails.accountSort', null)
   const summary = useAsyncData(getEmailSummary, [])
   const list = useAsyncData(() => listEmailDeliveries(status || null, PAGE, (page - 1) * PAGE, sort), [status, page, sort?.key, sort?.direction])
   const account = useAsyncData(() => listAuthEmails(kind || null, PAGE, (accountPage - 1) * PAGE, accountSort), [kind, accountPage, accountSort?.key, accountSort?.direction])

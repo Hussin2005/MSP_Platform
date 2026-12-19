@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { ClipboardIcon } from '@/components/icons'
 import { PageHeader } from '@/components/PageHeader'
 import { Badge, Card, CardBody, EmptyState, FormField, Select, Skeleton, type BadgeTone } from '@/components/ui'
 import { useAsyncData } from '@/hooks/useAsyncData'
+import { usePersistedState } from '@/hooks/usePersistedState'
 import { sortRows, type SortDirection } from '@/lib/sort'
 import { listMyAssignments } from '@/services/assignments'
 import { STUDENT_STATE_LABEL, studentState, type StudentState } from '@/utils/assignments'
@@ -22,9 +23,9 @@ const SORTS: Record<string, { key: string; direction: SortDirection }> = {
 
 export function StudentAssignmentsPage() {
   const { data, loading, error } = useAsyncData(listMyAssignments, [])
-  const [track, setTrack] = useState('all')
-  const [status, setStatus] = useState('all')
-  const [sortBy, setSortBy] = useState('deadline')
+  const [track, setTrack] = usePersistedState('student.assignments.track', 'all')
+  const [status, setStatus] = usePersistedState('student.assignments.status', 'all')
+  const [sortBy, setSortBy] = usePersistedState('student.assignments.sort', 'deadline')
   const items = useMemo(() => (data ?? []).map((x) => ({ ...x, state: studentState(x.assignment, x.submission) })), [data])
   const tracks = useMemo(() => [...new Map(items.map((x) => [x.assignment.trackId, x.assignment.trackTitle])).entries()], [items])
   const matching = items.filter((x) => (track === 'all' || x.assignment.trackId === track) && (status === 'all' || x.state === status))

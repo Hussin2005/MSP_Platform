@@ -2,7 +2,11 @@ import '@testing-library/jest-dom/vitest'
 import { afterEach, vi } from 'vitest'
 import { cleanup } from '@testing-library/react'
 
-afterEach(() => cleanup())
+afterEach(() => {
+  cleanup()
+  // Remembered filters (sessionStorage) must not leak from one test case into the next.
+  window.sessionStorage.clear()
+})
 
 if (!window.matchMedia) {
   window.matchMedia = vi.fn().mockImplementation((query: string) => ({

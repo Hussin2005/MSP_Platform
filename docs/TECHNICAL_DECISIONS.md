@@ -81,3 +81,10 @@ Architecture Decision Records (ADR style). Each records the decision, the altern
 **Decision:** Notifications are rows in `notifications`; the bell polls on navigation. Supabase Realtime subscription is a later enhancement.
 **Rationale:** keeps Phase-early scope small; Realtime adds connection management complexity.
 **Consequence:** The notification module is built so Realtime can be added without changing the table or UI contract.
+
+## ADR-013: List filters are remembered per browser tab
+
+**Decision:** Filters, searches, sorts, open tabs and the picked session/track on list pages are kept in `sessionStorage` through `usePersistedState` (`src/hooks/usePersistedState.ts`). Signing out clears them.
+**Alternatives:** URL query parameters (shareable, but an in-app "Back to ..." link or the sidebar would still drop them); `localStorage` (survives for days, so a filter set once can quietly hide records later); React state only (what it replaced).
+**Rationale:** the owner asked that a filter he set is still there after a refresh and after opening an application and coming back. A per-tab store covers refresh and every way of navigating back without changing any link.
+**Consequence:** The filter control always shows the remembered value and the list keeps its "X of Y" count, so a restored filter is visible, not silent. Paging restarts at the first page. A remembered track or session that no longer exists falls back to the first one, and a remembered tab that is not on the page falls back to the first tab.

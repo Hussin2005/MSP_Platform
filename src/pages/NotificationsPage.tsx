@@ -4,15 +4,16 @@ import { PageHeader } from '@/components/PageHeader'
 import { BellIcon } from '@/components/icons'
 import { Button, Card, EmptyState, Pagination, Select, Skeleton } from '@/components/ui'
 import { useAsyncData } from '@/hooks/useAsyncData'
+import { usePersistedState } from '@/hooks/usePersistedState'
 import { listNotificationPage, listPreferences, markAllRead, markRead } from '@/services/notifications'
 
 const PAGE = 15
 
 export function NotificationsPage() {
   const [page, setPage] = useState(1)
-  const [category, setCategory] = useState('')
-  const [unreadOnly, setUnreadOnly] = useState(false)
-  const [order, setOrder] = useState('newest')
+  const [category, setCategory] = usePersistedState('notifications.category', '')
+  const [unreadOnly, setUnreadOnly] = usePersistedState('notifications.unreadOnly', false)
+  const [order, setOrder] = usePersistedState('notifications.order', 'newest')
   const cats = useAsyncData(listPreferences, [])
   const { data, loading, error, reload } = useAsyncData(() => listNotificationPage(page, PAGE, category || null, unreadOnly, order === 'newest'), [page, category, unreadOnly, order])
   const items = data?.items ?? []

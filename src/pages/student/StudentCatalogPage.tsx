@@ -4,6 +4,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { Badge, Button, Card, CardBody, CardHeader, Dialog, EmptyState, FormField, Select, Skeleton, SortSelect, Tabs, Textarea } from '@/components/ui'
 import { useToast } from '@/features/toast/ToastProvider'
 import { useAsyncData } from '@/hooks/useAsyncData'
+import { usePersistedState } from '@/hooks/usePersistedState'
 import { sortRows } from '@/lib/sort'
 import { applyToTrack, getMyApplications, STATUS_LABEL } from '@/services/applications'
 import { getCatalog, getMyEnrolledTrackIds, type CatalogTrack } from '@/services/learning'
@@ -39,12 +40,14 @@ function groupByCategory(tracks: CatalogTrack[]): { category: string | null; tra
 }
 
 /** One tab per committee so a student sees one category of tracks at a time, not the whole catalog at once. */
-function CatalogCategoryTabs({ groups, renderTrack }: { groups: { category: string | null; tracks: CatalogTrack[] }[]; renderTrack: (t: CatalogTrack) => ReactNode }) {
+function CatalogCategoryTabs({ groups, renderTrack, activeId, onChange }: { groups: { category: string | null; tracks: CatalogTrack[] }[]; renderTrack: (t: CatalogTrack) => ReactNode; activeId?: string; onChange?: (id: string) => void }) {
   if (groups.length === 1) {
     return <div className="grid gap-4 md:grid-cols-2">{groups[0].tracks.map(renderTrack)}</div>
   }
   return (
     <Tabs
+      activeId={activeId}
+      onChange={onChange}
       items={groups.map((g) => ({
         id: g.category ?? 'other',
         label: g.category ?? 'Other',
@@ -56,7 +59,8 @@ function CatalogCategoryTabs({ groups, renderTrack }: { groups: { category: stri
 
 export function StudentCatalogPage() {
     const { toast } = useToast()
-  const [sortBy, setSortBy] = useState('')
+  const [sortBy, setSortBy] = usePersistedState('student.catalog.sort', '')
+  const [category, setCategory] = usePersistedState('student.catalog.category', '')
   const [target, setTarget] = useState<CatalogTrack | null>(null)
   const [details, setDetails] = useState<CatalogTrack | null>(null)
   const [busy, setBusy] = useState(false)
@@ -124,7 +128,7 @@ export function StudentCatalogPage() {
         <div className="mb-3 flex justify-end">
           <SortSelect value={sortBy} onChange={setSortBy} options={[{ value: '', label: 'As listed' }, { value: 'title', label: 'Track name A to Z' }, { value: 'title-desc', label: 'Track name Z to A' }]} />
         </div>
-        <CatalogCategoryTabs groups={groupByCategory(sortRows(data.catalog, { title: (t) => t.title }, sortBy ? { key: 'title', direction: sortBy === 'title-desc' ? 'desc' : 'asc' } : null))} renderTrack={(t) => (
+        <CatalogCategoryTabs activeId={category} onChange={setCategory} groups={groupByCategory(sortRows(data.catalog, { title: (t) => t.title }, sortBy ? { key: 'title', direction: sortBy === 'title-desc' ? 'desc' : 'asc' } : null))} renderTrack={(t) => (
             <Card key={t.id}>
               {t.imagePath && (
                 <img src={trackImageUrl(t.imagePath)} alt="" className="h-36 w-full rounded-t-lg object-cover" />

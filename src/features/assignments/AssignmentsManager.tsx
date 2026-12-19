@@ -5,6 +5,7 @@ import { Badge, Button, Card, CardBody, Checkbox, ConfirmDialog, Dialog, EmptySt
 import { toLocalInput } from '@/features/content/TrackContentManager'
 import { useToast } from '@/features/toast/ToastProvider'
 import { useAsyncData } from '@/hooks/useAsyncData'
+import { usePersistedState } from '@/hooks/usePersistedState'
 import { sortRows } from '@/lib/sort'
 import {
   addAttachment, createAssignment, deleteAssignment, listAssignments, listAttachments, removeAttachment, setAssignmentStatus,
@@ -59,7 +60,7 @@ export function AssignmentsManager({ trackId, basePath }: { trackId: string; bas
     }
   }
 
-  const [sortBy, setSortBy] = useState('newest')
+  const [sortBy, setSortBy] = usePersistedState('assignments.sort', 'newest')
   const items = sortRows(list.data?.items ?? [], {
     newest: (a) => a.createdAt,
     deadline: (a) => a.dueAt,

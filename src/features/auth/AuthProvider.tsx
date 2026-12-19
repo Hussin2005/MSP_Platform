@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { getSupabase } from '@/services/supabase'
+import { clearPersistedState } from '@/hooks/usePersistedState'
 import type { AuthContextValue, AuthNotice, AuthResult, AuthStatus, Role, UserContext } from './types'
 
 export const AuthContext = createContext<AuthContextValue | null>(null)
@@ -232,6 +233,7 @@ export function AuthProvider({ children, client: injected }: AuthProviderProps) 
       },
       async signOut() {
         intentionalSignOut.current = true
+        clearPersistedState()
         setNotice('signed-out')
         if (client) await client.auth.signOut()
         setContext(null)

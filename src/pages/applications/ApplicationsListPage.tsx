@@ -4,6 +4,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { ContactPhone } from '@/components/ContactPhone'
 import { Badge, Card, DataTable, Pagination, Select, SortSelect, Tabs } from '@/components/ui'
 import { useAsyncData } from '@/hooks/useAsyncData'
+import { usePersistedState } from '@/hooks/usePersistedState'
 import { sortRows, type SortState } from '@/lib/sort'
 import { listApplications, listLegacyApplications, STATUS_LABEL, type ApplicationStatus } from '@/services/applications'
 import { formatDate, formatDateTime } from '@/utils/format'
@@ -23,15 +24,19 @@ const legacySortOptions = [
 
 /** Shared by instructors (their track only) and admins (all tracks). The database decides what each role can see. */
 export function ApplicationsListPage({ basePath }: { basePath: '/instructor/applications' | '/admin/applications' }) {
-  const [status, setStatus] = useState<ApplicationStatus | ''>('')
+  // The filter, both searches, both sorts and the open tab are remembered for this browser tab, so they
+  // survive a refresh and coming back from an application. Paging starts again at the first page.
+  const scope = basePath.startsWith('/admin') ? 'admin' : 'instructor'
+  const [status, setStatus] = usePersistedState<ApplicationStatus | ''>(`${scope}.applications.status`, '')
   const { data, loading, error } = useAsyncData(() => listApplications(status || undefined), [status])
   const legacy = useAsyncData(() => listLegacyApplications(), [])
-  const [q, setQ] = useState('')
-  const [appQ, setAppQ] = useState('')
+  const [q, setQ] = usePersistedState(`${scope}.applications.legacySearch`, '')
+  const [appQ, setAppQ] = usePersistedState(`${scope}.applications.search`, '')
   const [appPage, setAppPage] = useState(1)
   const [legacyPage, setLegacyPage] = useState(1)
-  const [appSort, setAppSort] = useState<SortState | null>(null)
-  const [legacySort, setLegacySort] = useState('')
+  const [appSort, setAppSort] = usePersistedState<SortState | null>(`${scope}.applications.sort`, null)
+  const [legacySort, setLegacySort] = usePersistedState(`${scope}.applications.legacySort`, '')
+  const [tab, setTab] = usePersistedState(`${scope}.applications.tab`, 'applications')
   const appNeedle = appQ.trim().toLowerCase().replace(/^@/, '')
   const appDigits = appNeedle.replace(/\D/g, '')
   // studentName is the @username (falls back to full name for accounts without one).
@@ -94,6 +99,8 @@ export function ApplicationsListPage({ basePath }: { basePath: '/instructor/appl
       />
       {error && <p role="alert" className="mb-4 rounded-md bg-danger-soft px-3 py-2.5 text-sm text-danger">{error}</p>}
       <Tabs
+        activeId={tab}
+        onChange={setTab}
         items={[
           { id: 'applications', label: `Applications (${(data ?? []).length})`, content: (
       <Card>

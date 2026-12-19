@@ -3,6 +3,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { Badge, Card, CardBody, CardHeader, DataTable, Pagination, Select, Skeleton, type Column } from '@/components/ui'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { useAsyncData } from '@/hooks/useAsyncData'
+import { usePersistedState } from '@/hooks/usePersistedState'
 import { getLeaderboard, getMyRank, type LeaderboardRow } from '@/services/gamification'
 import { listTrackOptions } from '@/services/tracks'
 
@@ -17,9 +18,11 @@ export function LeaderboardPage() {
   const { context } = useAuth()
   const role = context?.role ?? null
   const tracks = useAsyncData(() => listTrackOptions(), [role])
-  const [scope, setScope] = useState('global')
+  const [scope, setScope] = usePersistedState('leaderboard.scope', 'global')
   const [page, setPage] = useState(1)
-  const trackId = scope === 'global' ? null : scope
+  // A remembered track that is gone (or not visible to this account any more) falls back to All tracks.
+  const knownScope = scope === 'global' || (tracks.data ?? []).some((t) => t.id === scope) ? scope : 'global'
+  const trackId = knownScope === 'global' ? null : knownScope
   const rows = useAsyncData(() => getLeaderboard(trackId, PAGE_SIZE, (page - 1) * PAGE_SIZE), [scope, page])
   const mine = useAsyncData(() => getMyRank(trackId), [scope])
 
@@ -41,7 +44,7 @@ export function LeaderboardPage() {
 
   return (
     <>
-      <PageHeader title="Leaderboard" description={scope === 'global' ? 'Every active student, ranked by all points earned. Each student shows the track they are in.' : 'Students enrolled in this track, ranked by the points earned in it.'} />
+      <PageHeader title="Leaderboard" description={knownScope === 'global' ? 'Every active student, ranked by all points earned. Each student shows the track they are in.' : 'Students enrolled in this track, ranked by the points earned in it.'} />
       <div className="mb-4 grid gap-3 sm:grid-cols-3">
         <Card>
           <CardHeader title="Your rank" />
@@ -63,7 +66,7 @@ export function LeaderboardPage() {
       <Card>
         <CardHeader title="Ranking" description={trackId ? 'Track points only, so a student in several tracks is ranked once per track.' : 'All points, counted once per transaction.'}
           action={
-            <Select aria-label="Filter by track" className="w-64" value={scope} onChange={(e) => { setScope(e.target.value); setPage(1) }}
+            <Select aria-label="Filter by track" className="w-64" value={knownScope} onChange={(e) => { setScope(e.target.value); setPage(1) }}
               options={[{ value: 'global', label: 'All tracks' }, ...(tracks.data ?? []).map((t) => ({ value: t.id, label: t.title }))]} />
           } />
         <CardBody>

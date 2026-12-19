@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { PageHeader } from '@/components/PageHeader'
 import { Button, Card, CardBody, CardHeader, EmptyState, Select } from '@/components/ui'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { useToast } from '@/features/toast/ToastProvider'
 import { useAsyncData } from '@/hooks/useAsyncData'
+import { usePersistedState } from '@/hooks/usePersistedState'
 import { REPORT_LABELS, buildApplicationsWorkbook, buildReportCsv, listTrackSummaries, type ReportKind } from '@/services/analytics'
 import { downloadCsv, safeFileName } from '@/utils/csv'
 import { downloadWorkbook } from '@/utils/xlsx'
@@ -29,7 +30,12 @@ export function ReportsPage() {
   const [params] = useSearchParams()
   const tracks = useAsyncData(listTrackSummaries, [])
   const isAdmin = context?.role === 'admin'
-  const [picked, setPicked] = useState(params.get('track') ?? '')
+  const [picked, setPicked] = usePersistedState('reports.track', params.get('track') ?? '')
+  // A ?track= link still wins over the remembered track.
+  const linkedTrack = params.get('track')
+  useEffect(() => {
+    if (linkedTrack) setPicked(linkedTrack)
+  }, [linkedTrack, setPicked])
   const [busy, setBusy] = useState<ReportKind | null>(null)
   const list = tracks.data ?? []
   const options = [...(isAdmin ? [{ value: ALL_TRACKS, label: 'All tracks' }] : []), ...list.map((t) => ({ value: t.trackId, label: t.title }))]

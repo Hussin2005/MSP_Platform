@@ -9,6 +9,7 @@ import { useAuth } from '@/features/auth/AuthProvider'
 import type { Role } from '@/features/auth/types'
 import { useToast } from '@/features/toast/ToastProvider'
 import { useAsyncData } from '@/hooks/useAsyncData'
+import { usePersistedState } from '@/hooks/usePersistedState'
 import { useFormState } from '@/hooks/useFormState'
 import type { SortState } from '@/lib/sort'
 import {
@@ -29,16 +30,18 @@ const inviteTone: Record<Invite['status'], BadgeTone> = { pending: 'warning', ac
 function UsersTab() {
   const { context } = useAuth()
   const { toast } = useToast()
-  const [search, setSearch] = useState('')
-  const [query, setQuery] = useState('')
-  const [roleFilter, setRoleFilter] = useState<Role | ''>('')
-  const [trackFilter, setTrackFilter] = useState('')
+  // The filters, the applied search and the sort are remembered for this browser tab, so they survive a
+  // refresh and coming back from a user's page. The search box starts with the search that is applied.
+  const [query, setQuery] = usePersistedState('admin.users.query', '')
+  const [search, setSearch] = useState(query)
+  const [roleFilter, setRoleFilter] = usePersistedState<Role | ''>('admin.users.role', '')
+  const [trackFilter, setTrackFilter] = usePersistedState('admin.users.track', '')
   const [page, setPage] = useState(1)
   const [toggle, setToggle] = useState<AdminUser | null>(null)
   const [roleChange, setRoleChange] = useState<{ user: AdminUser; role: Role } | null>(null)
   const [deleting, setDeleting] = useState<AdminUser | null>(null)
   const [busy, setBusy] = useState(false)
-  const [sort, setSort] = useState<SortState | null>(null)
+  const [sort, setSort] = usePersistedState<SortState | null>('admin.users.sort', null)
   const filters: UserFilters = { role: roleFilter || null, trackId: trackFilter || null }
   const tracks = useAsyncData(listTrackOptions, [])
   const { data, loading, error, reload } = useAsyncData(() => listUsers(query, filters, page, PAGE_SIZE, sort), [query, page, roleFilter, trackFilter, sort?.key, sort?.direction])
@@ -329,10 +332,13 @@ function InvitesTab() {
 }
 
 export function AdminUsersPage() {
+  const [tab, setTab] = usePersistedState('admin.users.tab', 'users')
   return (
     <>
       <PageHeader title="Users" description="View accounts, manage roles and activate or deactivate access. Filter by role, or pick a track to see only its instructors and students. The platform owner account is protected: no other admin can deactivate it or change its role." />
       <Tabs
+        activeId={tab}
+        onChange={setTab}
         items={[
           { id: 'users', label: 'Users', content: <UsersTab /> },
           { id: 'invites', label: 'Instructor invitations', content: <InvitesTab /> },
