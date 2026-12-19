@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 /**
  * State that outlives a page: a list filter, a search, a sort or an open tab is remembered in the
@@ -29,6 +29,37 @@ export function clearPersistedState() {
   } catch {
     /* storage unavailable (private mode, blocked cookies) - nothing to clear */
   }
+}
+
+/**
+ * The page number of a paged list, remembered for this browser tab like the filters are: it is still
+ * there after a refresh and after opening a record and coming back. Use with `useClampPage` so a
+ * remembered page is pulled back into range when the list got shorter.
+ */
+export function usePersistedPage(key: string) {
+  const [page, setPage] = usePersistedState<number>(key, 1)
+  const safe = Number.isInteger(page) && page >= 1 ? page : 1
+  return [safe, setPage] as const
+}
+
+/**
+ * Keep a remembered page inside the list's real range. The size is only known once the list has loaded,
+ * so nothing happens before `ready`; after that an out-of-range page is corrected to the last real page
+ * instead of showing an empty list. Returns the page to render and to ask the database for.
+ */
+export function useClampPage(
+  page: number,
+  setPage: (page: number) => void,
+  total: number,
+  pageSize: number,
+  ready = true,
+): number {
+  const pages = Math.max(1, Math.ceil(total / pageSize))
+  const safe = Math.min(page, pages)
+  useEffect(() => {
+    if (ready && page > pages) setPage(pages)
+  }, [ready, page, pages, setPage])
+  return ready ? safe : page
 }
 
 export function usePersistedState<T>(key: string, initial: T) {

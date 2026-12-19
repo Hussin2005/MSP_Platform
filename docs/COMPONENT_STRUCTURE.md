@@ -9,7 +9,7 @@ src/
   layouts/                 AppLayout, Sidebar, MobileNav, Topbar, Logo
   pages/                   route pages (Overview, module pages, Notifications, Settings, DesignSystem, NotFound)
   features/                feature modules: theme, toast, navigation (navConfig)
-  hooks/                   useDisclosure, useLocalStorage, usePersistedState (remembered filters), useMediaQuery, useOnClickOutside, useFormState
+  hooks/                   useDisclosure, useLocalStorage, usePersistedState / usePersistedPage / useClampPage (remembered filters and pages), useMediaQuery, useOnClickOutside, useFormState
   services/                supabase.ts (lazy client, anon key only)
   lib/                     cn (class merge), env (typed env access)
   types/                   shared types

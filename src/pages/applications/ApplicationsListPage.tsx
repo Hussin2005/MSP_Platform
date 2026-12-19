@@ -1,10 +1,9 @@
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PageHeader } from '@/components/PageHeader'
 import { ContactPhone } from '@/components/ContactPhone'
 import { Badge, Card, DataTable, Pagination, Select, SortSelect, Tabs } from '@/components/ui'
 import { useAsyncData } from '@/hooks/useAsyncData'
-import { usePersistedState } from '@/hooks/usePersistedState'
+import { useClampPage, usePersistedPage, usePersistedState } from '@/hooks/usePersistedState'
 import { sortRows, type SortState } from '@/lib/sort'
 import { listApplications, listLegacyApplications, STATUS_LABEL, type ApplicationStatus } from '@/services/applications'
 import { formatDate, formatDateTime } from '@/utils/format'
@@ -24,16 +23,17 @@ const legacySortOptions = [
 
 /** Shared by instructors (their track only) and admins (all tracks). The database decides what each role can see. */
 export function ApplicationsListPage({ basePath }: { basePath: '/instructor/applications' | '/admin/applications' }) {
-  // The filter, both searches, both sorts and the open tab are remembered for this browser tab, so they
-  // survive a refresh and coming back from an application. Paging starts again at the first page.
+  // The filter, both searches, both sorts, the open tab and the page of each tab are remembered for this
+  // browser tab, so they survive a refresh and coming back from an application. Changing a filter or a
+  // search starts paging again at the first page.
   const scope = basePath.startsWith('/admin') ? 'admin' : 'instructor'
   const [status, setStatus] = usePersistedState<ApplicationStatus | ''>(`${scope}.applications.status`, '')
   const { data, loading, error } = useAsyncData(() => listApplications(status || undefined), [status])
   const legacy = useAsyncData(() => listLegacyApplications(), [])
   const [q, setQ] = usePersistedState(`${scope}.applications.legacySearch`, '')
   const [appQ, setAppQ] = usePersistedState(`${scope}.applications.search`, '')
-  const [appPage, setAppPage] = useState(1)
-  const [legacyPage, setLegacyPage] = useState(1)
+  const [appPage, setAppPage] = usePersistedPage(`${scope}.applications.page`)
+  const [legacyPage, setLegacyPage] = usePersistedPage(`${scope}.applications.legacyPage`)
   const [appSort, setAppSort] = usePersistedState<SortState | null>(`${scope}.applications.sort`, null)
   const [legacySort, setLegacySort] = usePersistedState(`${scope}.applications.legacySort`, '')
   const [tab, setTab] = usePersistedState(`${scope}.applications.tab`, 'applications')
@@ -77,8 +77,12 @@ export function ApplicationsListPage({ basePath }: { basePath: '/instructor/appl
     },
     appSort,
   )
-  const appPageRows = sortedAppRows.slice((appPage - 1) * PAGE_SIZE, appPage * PAGE_SIZE)
-  const legacyPageRows = legacyRows.slice((legacyPage - 1) * PAGE_SIZE, legacyPage * PAGE_SIZE)
+  // A remembered page is pulled back into range once the list has loaded, so a shorter list never opens
+  // on an empty page.
+  const appPageSafe = useClampPage(appPage, setAppPage, sortedAppRows.length, PAGE_SIZE, !loading)
+  const legacyPageSafe = useClampPage(legacyPage, setLegacyPage, legacyRows.length, PAGE_SIZE, !legacy.loading)
+  const appPageRows = sortedAppRows.slice((appPageSafe - 1) * PAGE_SIZE, appPageSafe * PAGE_SIZE)
+  const legacyPageRows = legacyRows.slice((legacyPageSafe - 1) * PAGE_SIZE, legacyPageSafe * PAGE_SIZE)
   const legacyTotal = (legacy.data ?? []).length
   return (
     <>
@@ -150,7 +154,7 @@ export function ApplicationsListPage({ basePath }: { basePath: '/instructor/appl
             },
           ]}
         />
-        <Pagination page={appPage} pageSize={PAGE_SIZE} total={appRows.length} onPageChange={setAppPage} className="border-t border-border px-4 py-3" />
+        <Pagination page={appPageSafe} pageSize={PAGE_SIZE} total={appRows.length} onPageChange={setAppPage} className="border-t border-border px-4 py-3" />
       </Card>
           ) },
           ...(legacyTotal > 0 ? [{ id: 'imported', label: `Imported, not signed up (${legacyTotal})`, content: (
@@ -202,7 +206,7 @@ export function ApplicationsListPage({ basePath }: { basePath: '/instructor/appl
               </li>
             ))}
           </ul>
-          <Pagination page={legacyPage} pageSize={PAGE_SIZE} total={legacyRows.length} onPageChange={setLegacyPage} className="border-t border-border px-4 py-3" />
+          <Pagination page={legacyPageSafe} pageSize={PAGE_SIZE} total={legacyRows.length} onPageChange={setLegacyPage} className="border-t border-border px-4 py-3" />
         </Card>
           ) }] : []),
         ]}

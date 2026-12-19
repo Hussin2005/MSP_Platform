@@ -1,9 +1,9 @@
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PageHeader } from '@/components/PageHeader'
 import { Button, DataTable, Pagination, Skeleton, type Column } from '@/components/ui'
 import { BarList, SectionCard, StatCard, TrackSummaryTable, TrendBars, pct } from '@/features/analytics/widgets'
 import { useAsyncData } from '@/hooks/useAsyncData'
+import { useClampPage, usePersistedPage } from '@/hooks/usePersistedState'
 import { adminStats } from '@/services/admin'
 import { getActivity, getAdminOverview, getApplicationTrend, getEnrollmentDistribution, listTrackSummaries, trackSummariesCsv, type ActivityRow } from '@/services/analytics'
 import { downloadCsv } from '@/utils/csv'
@@ -23,8 +23,10 @@ export function AdminDashboardPage() {
   const trend = useAsyncData(() => getApplicationTrend(null, 30), [])
   const dist = useAsyncData(getEnrollmentDistribution, [])
   const tracks = useAsyncData(listTrackSummaries, [])
-  const [page, setPage] = useState(1)
+  const [page, setPage] = usePersistedPage('admin.dashboard.activityPage')
   const act = useAsyncData(() => getActivity(ACT_PAGE, (page - 1) * ACT_PAGE), [page])
+  const activityTotal = act.data?.[0]?.totalCount ?? 0
+  const pageSafe = useClampPage(page, setPage, activityTotal, ACT_PAGE, !act.loading)
   const d = o.data
   const failed = o.error ?? trend.error ?? dist.error ?? tracks.error ?? act.error
 
@@ -78,7 +80,7 @@ export function AdminDashboardPage() {
         </SectionCard>
         <SectionCard title="Recent activity" description="Who changed what, newest first." action={<Link className="text-sm text-brand hover:underline" to="/reports">Reports</Link>}>
           <DataTable columns={actColumns} rows={act.data ?? []} rowKey={(r) => r.id} caption="Recent platform activity" loading={act.loading && !act.data} emptyTitle="No activity yet" />
-          {(act.data?.[0]?.totalCount ?? 0) > ACT_PAGE && <Pagination page={page} pageSize={ACT_PAGE} total={act.data?.[0]?.totalCount ?? 0} onPageChange={setPage} />}
+          {activityTotal > ACT_PAGE && <Pagination page={pageSafe} pageSize={ACT_PAGE} total={activityTotal} onPageChange={setPage} />}
         </SectionCard>
       </div>
     </>

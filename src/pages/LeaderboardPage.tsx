@@ -1,9 +1,8 @@
-import { useState } from 'react'
 import { PageHeader } from '@/components/PageHeader'
 import { Badge, Card, CardBody, CardHeader, DataTable, Pagination, Select, Skeleton, type Column } from '@/components/ui'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { useAsyncData } from '@/hooks/useAsyncData'
-import { usePersistedState } from '@/hooks/usePersistedState'
+import { useClampPage, usePersistedPage, usePersistedState } from '@/hooks/usePersistedState'
 import { getLeaderboard, getMyRank, type LeaderboardRow } from '@/services/gamification'
 import { listTrackOptions } from '@/services/tracks'
 
@@ -19,7 +18,7 @@ export function LeaderboardPage() {
   const role = context?.role ?? null
   const tracks = useAsyncData(() => listTrackOptions(), [role])
   const [scope, setScope] = usePersistedState('leaderboard.scope', 'global')
-  const [page, setPage] = useState(1)
+  const [page, setPage] = usePersistedPage('leaderboard.page')
   // A remembered track that is gone (or not visible to this account any more) falls back to All tracks.
   const knownScope = scope === 'global' || (tracks.data ?? []).some((t) => t.id === scope) ? scope : 'global'
   const trackId = knownScope === 'global' ? null : knownScope
@@ -28,6 +27,7 @@ export function LeaderboardPage() {
 
   const list = rows.data ?? []
   const total = list[0]?.totalCount ?? 0
+  const pageSafe = useClampPage(page, setPage, total, PAGE_SIZE, !rows.loading)
 
   const columns: Column<LeaderboardRow>[] = [
     { key: 'rank', header: 'Rank', cell: (r) => <Badge tone={r.rank <= 3 ? 'brand' : 'neutral'}>#{r.rank}</Badge> },
@@ -73,7 +73,7 @@ export function LeaderboardPage() {
           {rows.error && <p role="alert" className="mb-3 rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">{rows.error}</p>}
           <DataTable columns={columns} rows={list} rowKey={(r) => r.studentId} caption="Leaderboard" loading={rows.loading && !rows.data}
             emptyTitle="Nobody is ranked yet" emptyDescription="Points from assignments, attendance and awards show up here." />
-          {total > PAGE_SIZE && <Pagination page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} />}
+          {total > PAGE_SIZE && <Pagination page={pageSafe} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} />}
         </CardBody>
       </Card>
     </>

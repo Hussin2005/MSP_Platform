@@ -9,7 +9,7 @@ import { useAuth } from '@/features/auth/AuthProvider'
 import type { Role } from '@/features/auth/types'
 import { useToast } from '@/features/toast/ToastProvider'
 import { useAsyncData } from '@/hooks/useAsyncData'
-import { usePersistedState } from '@/hooks/usePersistedState'
+import { useClampPage, usePersistedPage, usePersistedState } from '@/hooks/usePersistedState'
 import { useFormState } from '@/hooks/useFormState'
 import type { SortState } from '@/lib/sort'
 import {
@@ -30,13 +30,13 @@ const inviteTone: Record<Invite['status'], BadgeTone> = { pending: 'warning', ac
 function UsersTab() {
   const { context } = useAuth()
   const { toast } = useToast()
-  // The filters, the applied search and the sort are remembered for this browser tab, so they survive a
-  // refresh and coming back from a user's page. The search box starts with the search that is applied.
+  // The filters, the applied search, the sort and the page are remembered for this browser tab, so they
+  // survive a refresh and coming back from a user's page. The search box starts with the search that is applied.
   const [query, setQuery] = usePersistedState('admin.users.query', '')
   const [search, setSearch] = useState(query)
   const [roleFilter, setRoleFilter] = usePersistedState<Role | ''>('admin.users.role', '')
   const [trackFilter, setTrackFilter] = usePersistedState('admin.users.track', '')
-  const [page, setPage] = useState(1)
+  const [page, setPage] = usePersistedPage('admin.users.page')
   const [toggle, setToggle] = useState<AdminUser | null>(null)
   const [roleChange, setRoleChange] = useState<{ user: AdminUser; role: Role } | null>(null)
   const [deleting, setDeleting] = useState<AdminUser | null>(null)
@@ -45,6 +45,7 @@ function UsersTab() {
   const filters: UserFilters = { role: roleFilter || null, trackId: trackFilter || null }
   const tracks = useAsyncData(listTrackOptions, [])
   const { data, loading, error, reload } = useAsyncData(() => listUsers(query, filters, page, PAGE_SIZE, sort), [query, page, roleFilter, trackFilter, sort?.key, sort?.direction])
+  const pageSafe = useClampPage(page, setPage, data?.total ?? 0, PAGE_SIZE, !loading)
   const trackTitle = tracks.data?.find((t) => t.id === trackFilter)?.title ?? null
   const summary = userFilterSummary(filters, trackTitle)
   const controls = (u: AdminUser) => accountControls(u, { userId: context?.userId, isOwner: context?.isOwner })
@@ -207,7 +208,7 @@ function UsersTab() {
             },
           ]}
         />
-        <Pagination page={page} pageSize={PAGE_SIZE} total={data?.total ?? 0} onPageChange={setPage} className="border-t border-border px-4 py-3" />
+        <Pagination page={pageSafe} pageSize={PAGE_SIZE} total={data?.total ?? 0} onPageChange={setPage} className="border-t border-border px-4 py-3" />
       </Card>
 
       <ConfirmDialog

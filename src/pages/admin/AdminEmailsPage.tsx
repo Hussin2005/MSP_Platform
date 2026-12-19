@@ -1,10 +1,9 @@
-import { useState } from 'react'
 import { PageHeader } from '@/components/PageHeader'
 import { Badge, Button, Card, CardHeader, DataTable, Pagination, Select, type Column } from '@/components/ui'
 import { StatCard } from '@/features/analytics/widgets'
 import { useToast } from '@/features/toast/ToastProvider'
 import { useAsyncData } from '@/hooks/useAsyncData'
-import { usePersistedState } from '@/hooks/usePersistedState'
+import { useClampPage, usePersistedPage, usePersistedState } from '@/hooks/usePersistedState'
 import type { SortState } from '@/lib/sort'
 import { getEmailSummary, listAuthEmails, listEmailDeliveries, retryEmail, type AuthEmail, type EmailDelivery } from '@/services/analytics'
 
@@ -23,11 +22,12 @@ const accountTone = (r: AuthEmail) => (r.status === 'waiting' ? 'warning' : 'suc
 /** Delivery of platform emails: the application/invitation queue, then the account emails the auth server sends. */
 export function AdminEmailsPage() {
   const { toast } = useToast()
-  // Filters and sorts are remembered for this browser tab, so a refresh or a detour keeps them.
+  // Filters, sorts and the page of each list are remembered for this browser tab, so a refresh or a
+  // detour keeps them.
   const [status, setStatus] = usePersistedState('admin.emails.status', '')
-  const [page, setPage] = useState(1)
+  const [page, setPage] = usePersistedPage('admin.emails.page')
   const [kind, setKind] = usePersistedState('admin.emails.kind', '')
-  const [accountPage, setAccountPage] = useState(1)
+  const [accountPage, setAccountPage] = usePersistedPage('admin.emails.accountPage')
   const [sort, setSort] = usePersistedState<SortState | null>('admin.emails.sort', null)
   const [accountSort, setAccountSort] = usePersistedState<SortState | null>('admin.emails.accountSort', null)
   const summary = useAsyncData(getEmailSummary, [])
@@ -37,6 +37,8 @@ export function AdminEmailsPage() {
   const total = rows[0]?.totalCount ?? 0
   const accountRows = account.data ?? []
   const accountTotal = accountRows[0]?.totalCount ?? 0
+  const pageSafe = useClampPage(page, setPage, total, PAGE, !list.loading)
+  const accountPageSafe = useClampPage(accountPage, setAccountPage, accountTotal, PAGE, !account.loading)
 
   async function retry(id: string) {
     try { await retryEmail(id); toast({ title: 'Email queued again', tone: 'success' }); void list.reload(); void summary.reload() }
@@ -79,7 +81,7 @@ export function AdminEmailsPage() {
           }
         />
         <DataTable columns={columns} rows={rows} rowKey={(r) => r.id} caption="Email deliveries" manualSort sort={sort} onSortChange={(next) => { setPage(1); setSort(next) }} loading={list.loading && !list.data} emptyTitle="No emails yet" emptyDescription="Application emails appear here once they are queued." />
-        {total > PAGE && <Pagination page={page} pageSize={PAGE} total={total} onPageChange={setPage} />}
+        {total > PAGE && <Pagination page={pageSafe} pageSize={PAGE} total={total} onPageChange={setPage} />}
       </Card>
 
       <div className="mb-4 grid gap-4 sm:grid-cols-3">
@@ -98,7 +100,7 @@ export function AdminEmailsPage() {
           }
         />
         <DataTable columns={accountColumns} rows={accountRows} rowKey={(r) => r.id} caption="Account emails" manualSort sort={accountSort} onSortChange={(next) => { setAccountPage(1); setAccountSort(next) }} loading={account.loading && !account.data} emptyTitle="No account emails yet" emptyDescription="Confirmation and password-reset emails appear here once Supabase Auth sends one." />
-        {accountTotal > PAGE && <Pagination page={accountPage} pageSize={PAGE} total={accountTotal} onPageChange={setAccountPage} />}
+        {accountTotal > PAGE && <Pagination page={accountPageSafe} pageSize={PAGE} total={accountTotal} onPageChange={setAccountPage} />}
       </Card>
     </>
   )

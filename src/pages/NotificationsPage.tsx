@@ -1,16 +1,15 @@
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PageHeader } from '@/components/PageHeader'
 import { BellIcon } from '@/components/icons'
 import { Button, Card, EmptyState, Pagination, Select, Skeleton } from '@/components/ui'
 import { useAsyncData } from '@/hooks/useAsyncData'
-import { usePersistedState } from '@/hooks/usePersistedState'
+import { useClampPage, usePersistedPage, usePersistedState } from '@/hooks/usePersistedState'
 import { listNotificationPage, listPreferences, markAllRead, markRead } from '@/services/notifications'
 
 const PAGE = 15
 
 export function NotificationsPage() {
-  const [page, setPage] = useState(1)
+  const [page, setPage] = usePersistedPage('notifications.page')
   const [category, setCategory] = usePersistedState('notifications.category', '')
   const [unreadOnly, setUnreadOnly] = usePersistedState('notifications.unreadOnly', false)
   const [order, setOrder] = usePersistedState('notifications.order', 'newest')
@@ -18,6 +17,7 @@ export function NotificationsPage() {
   const { data, loading, error, reload } = useAsyncData(() => listNotificationPage(page, PAGE, category || null, unreadOnly, order === 'newest'), [page, category, unreadOnly, order])
   const items = data?.items ?? []
   const unread = items.filter((n) => !n.readAt).length
+  const pageSafe = useClampPage(page, setPage, data?.total ?? 0, PAGE, !loading)
   return (
     <>
       <PageHeader
@@ -58,7 +58,7 @@ export function NotificationsPage() {
             ))}
           </ul>
         )}
-        {(data?.total ?? 0) > PAGE && <Pagination page={page} pageSize={PAGE} total={data?.total ?? 0} onPageChange={setPage} />}
+        {(data?.total ?? 0) > PAGE && <Pagination page={pageSafe} pageSize={PAGE} total={data?.total ?? 0} onPageChange={setPage} />}
       </Card>
     </>
   )
