@@ -27,6 +27,10 @@ vi.mock('@/services/db', () => ({
   dbError: (e: { message?: string }) => new Error(e?.message ?? 'failed'),
 }))
 
+/** The reviewer signed in: an instructor of the track unless a test says otherwise. */
+const auth = vi.hoisted(() => ({ role: 'instructor' as 'admin' | 'instructor' }))
+vi.mock('@/features/auth/AuthProvider', () => ({ useAuth: () => ({ context: { userId: 'i1', isOwner: false, role: auth.role } }) }))
+
 const { ApplicationDetailPage } = await import('@/pages/applications/ApplicationDetailPage')
 const { ToastProvider } = await import('@/features/toast/ToastProvider')
 
@@ -60,6 +64,7 @@ const pending = {
 
 beforeEach(() => {
   rpc.mockReset()
+  auth.role = 'instructor'
   mockApplicationNotes.rows.length = 0
   rpc.mockImplementation(async (name: string) =>
     name === 'list_applications' ? { data: [pending], error: null } : { data: null, error: null },

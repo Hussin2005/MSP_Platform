@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ContactPhone } from '@/components/ContactPhone'
 import { PageHeader } from '@/components/PageHeader'
-import { Badge, Button, Card, CardBody, CardHeader, Dialog, EmptyState, FormField, Input, Skeleton, Textarea } from '@/components/ui'
+import { Badge, Button, Card, CardBody, CardHeader, ConfirmDialog, Dialog, EmptyState, FormField, Input, Skeleton, Textarea } from '@/components/ui'
+import { useAuth } from '@/features/auth/AuthProvider'
 import { useToast } from '@/features/toast/ToastProvider'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import {
@@ -21,6 +22,10 @@ function Row({ label, value }: { label: string; value: string | null }) {
 
 export function ApplicationDetailPage({ backTo }: { backTo: string }) {
   const { id = '' } = useParams()
+  const { context } = useAuth()
+  // Reopening a decided application is an administrator's call; instructors can still take back an
+  // interview or a "waiting" on the open statuses.
+  const isAdmin = context?.role === 'admin'
   const { toast } = useToast()
   const app = useAsyncData(() => getApplication(id), [id])
   const notes = useAsyncData(() => listNotes(id), [id])
@@ -29,6 +34,7 @@ export function ApplicationDetailPage({ backTo }: { backTo: string }) {
   const [when, setWhen] = useState('')
   const [where, setWhere] = useState('')
   const [decision, setDecision] = useState<{ accept: boolean } | null>(null)
+  const [reopen, setReopen] = useState(false)
   const [decisionNote, setDecisionNote] = useState('')
   const [internalNote, setInternalNote] = useState('')
   const [noteError, setNoteError] = useState('')
@@ -131,6 +137,11 @@ export function ApplicationDetailPage({ backTo }: { backTo: string }) {
                   </div>
                   <p className="mt-2 whitespace-pre-wrap text-sm text-fg">{a.decisionNote || 'No note was sent to the student.'}</p>
                 </section>
+                {isAdmin && (
+                  <div className="flex flex-wrap gap-2 border-t border-border pt-4">
+                    <Button variant="warning" disabled={busy} onClick={() => setReopen(true)}>Reopen as pending</Button>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="space-y-4">
@@ -186,7 +197,7 @@ export function ApplicationDetailPage({ backTo }: { backTo: string }) {
         open={decision !== null}
         onClose={() => setDecision(null)}
         title={decision?.accept ? 'Accept this applicant?' : 'Reject this applicant?'}
-        description={decision?.accept ? `${a.studentName} is enrolled in ${a.trackTitle} right away. This cannot be undone here.` : `${a.studentName} will be told the application was not accepted, and will not be able to apply to ${a.trackTitle} again. This cannot be undone.`}
+        description={decision?.accept ? `${a.studentName} is enrolled in ${a.trackTitle} right away. Only an administrator can reopen this later.` : `${a.studentName} will be told the application was not accepted, and will not be able to apply to ${a.trackTitle} again. Only an administrator can reopen this later.`}
         size="sm"
         dismissible={!busy}
         footer={
@@ -222,6 +233,22 @@ export function ApplicationDetailPage({ backTo }: { backTo: string }) {
           <FormField label="Note to the student (optional)"><Textarea rows={3} value={decisionNote} maxLength={2000} onChange={(e) => setDecisionNote(e.target.value)} /></FormField>
         </div>
       </Dialog>
+      <ConfirmDialog
+        open={reopen}
+        title="Reopen this application?"
+        description={
+          a.status === 'accepted'
+            ? `${a.studentName} goes back to pending and their enrollment in ${a.trackTitle} ends, so they lose access to the track. Their attendance and points stay on record.`
+            : `${a.studentName} goes back to pending, the rejection is undone and the track is open to them again.`
+        }
+        confirmLabel="Reopen as pending"
+        destructive
+        loading={busy}
+        onCancel={() => setReopen(false)}
+        onConfirm={async () => {
+          if (await run(() => setApplicationPending(a.id), 'Application reopened')) setReopen(false)
+        }}
+      />
     </>
   )
 }
