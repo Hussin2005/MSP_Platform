@@ -35,7 +35,10 @@ export function StudentApplicationsPage() {
                 ) : r.status === 'accepted' ? (
                   <span>You now have access to this track.</span>
                 ) : r.status === 'rejected' ? (
-                  <span>{r.decisionNote || 'Not accepted this time. You can apply again.'}</span>
+                  <span>
+                    {r.decisionNote || 'Not accepted this time.'}{' '}
+                    <span className="text-fg-muted">You cannot apply to this track again.</span>
+                  </span>
                 ) : (
                   <span className="text-fg-muted">Waiting for a review.</span>
                 ),

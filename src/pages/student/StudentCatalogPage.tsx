@@ -75,7 +75,10 @@ export function StudentCatalogPage() {
     const [catalog, applications, enrolled] = await Promise.all([getCatalog(), getMyApplications(), getMyEnrolledTrackIds()])
     // the newest application per track that is still open (pending, interview scheduled or waiting)
     const open = new Map(applications.filter((a) => a.status === 'pending' || a.status === 'interview_scheduled' || a.status === 'waiting').map((a) => [a.trackId, a.status]))
-    return { catalog, open, enrolled: new Set(enrolled) }
+    // Tracks that already rejected this student. The track stays in the catalog, but it cannot be
+    // applied to again: the database refuses it too, this only saves the student the attempt.
+    const rejected = new Set(applications.filter((a) => a.status === 'rejected').map((a) => a.trackId))
+    return { catalog, open, rejected, enrolled: new Set(enrolled) }
   }, [])
 
   async function submit() {
@@ -146,6 +149,8 @@ export function StudentCatalogPage() {
                       <Badge tone="success">Enrolled</Badge>
                     ) : data.open.has(t.id) ? (
                       <Badge tone="warning">{STATUS_LABEL[data.open.get(t.id)!]}</Badge>
+                    ) : data.rejected.has(t.id) ? (
+                      <Badge tone="danger" title="You were not accepted in this track, so you cannot apply to it again.">Not accepted</Badge>
                     ) : (
                       <Button size="sm" variant="secondary" onClick={() => { setStatement(''); setFormError(null); setTarget(t) }}>
                         Apply

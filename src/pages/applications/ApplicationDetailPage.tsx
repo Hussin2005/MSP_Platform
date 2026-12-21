@@ -186,7 +186,7 @@ export function ApplicationDetailPage({ backTo }: { backTo: string }) {
         open={decision !== null}
         onClose={() => setDecision(null)}
         title={decision?.accept ? 'Accept this applicant?' : 'Reject this applicant?'}
-        description={decision?.accept ? `${a.studentName} is enrolled in ${a.trackTitle} right away. This cannot be undone here.` : `${a.studentName} will be told the application was not accepted. This cannot be undone.`}
+        description={decision?.accept ? `${a.studentName} is enrolled in ${a.trackTitle} right away. This cannot be undone here.` : `${a.studentName} will be told the application was not accepted, and will not be able to apply to ${a.trackTitle} again. This cannot be undone.`}
         size="sm"
         dismissible={!busy}
         footer={
