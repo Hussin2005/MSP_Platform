@@ -153,7 +153,7 @@ select tests.count_is('acceptance created the enrollment', $q$select 1 from publ
 select tests.as_user('a0000000-0000-0000-0000-000000000001');
 select tests.works('admin rejects the instructor-less application', $q$select public.decide_application(tests.app('app2'), false, 'not this time')$q$);
 select tests.as_owner();
-select tests.ok('rejection email carries the note and the re-apply hint', (select body like '%not this time%' and body like '%apply again%' from public.notification_outbox where application_id=tests.app('app2') and kind='application_rejected'));
+select tests.ok('rejection email carries the note and says other tracks are still open', (select body like '%not this time%' and body like '%You cannot apply to this track again, but you can apply to other tracks%' from public.notification_outbox where application_id=tests.app('app2') and kind='application_rejected'));
 
 -- ---------- report ----------
 select n, case when ok then 'PASS' else 'FAIL' end as result, name, coalesce(detail,'') as detail from tests.results order by n;
