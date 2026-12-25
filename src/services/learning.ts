@@ -1,4 +1,5 @@
 import { db, dbError } from './db'
+import type { TrackStatus } from './tracks'
 
 export interface CatalogInstructor {
   id: string
@@ -12,6 +13,8 @@ export interface CatalogTrack {
   requirements: string
   imagePath: string | null
   category: string | null
+  /** published tracks take applications; a closed one is shown in the catalog without an Apply button. */
+  status: Exclude<TrackStatus, 'draft' | 'archived'>
   instructors: CatalogInstructor[]
 }
 
@@ -26,6 +29,7 @@ export async function getCatalog(): Promise<CatalogTrack[]> {
     requirements: (t.requirements as string) ?? '',
     imagePath: (t.image_path as string | null) ?? null,
     category: (t.category as string | null) ?? null,
+    status: (t.status as CatalogTrack['status']) ?? 'published',
     instructors: ((t.instructors as CatalogInstructor[]) ?? []).map((i) => ({ id: i.id, name: i.name })),
   }))
 }

@@ -242,6 +242,8 @@ export function RegisterPage() {
   const questionsRequired = !invitedAsInstructor && (!answersOnFile || answersEdited)
 
   const toggleTrack = (id: string) => {
+    // A closed track can only be taken out, never added: it is not taking new applications.
+    if (!selectedIds.includes(id) && tracks.find((t) => t.id === id)?.status === 'closed') return
     const next = selectedIds.includes(id) ? selectedIds.filter((x) => x !== id) : [...selectedIds, id]
     form.setValue('trackIds', next.join(','))
   }
@@ -422,7 +424,7 @@ export function RegisterPage() {
                   The track list could not be loaded right now. You can still create your account and apply from Browse tracks afterwards.
                 </p>
               ) : tracks.length === 0 ? (
-                <p className="rounded-md bg-surface-2 px-3 py-2.5 text-sm text-fg-muted">No published tracks right now.</p>
+                <p className="rounded-md bg-surface-2 px-3 py-2.5 text-sm text-fg-muted">No tracks right now.</p>
               ) : (
                 <div className="space-y-3">
                   {groups.length > 1 && (
@@ -456,10 +458,24 @@ export function RegisterPage() {
                           <CardHeader title={t.title} description={t.description || undefined} />
                           <CardBody>
                             <div className="flex items-center justify-between gap-2">
-                              {added ? <Badge tone="success">Added</Badge> : <span className="text-xs text-fg-muted">{t.category ?? 'Track'}</span>}
-                              <Button type="button" size="sm" variant={added ? 'ghost' : 'secondary'} onClick={() => toggleTrack(t.id)}>
-                                {added ? 'Remove' : 'Apply'}
-                              </Button>
+                              {added ? (
+                                <Badge tone="success">Added</Badge>
+                              ) : t.status === 'closed' ? (
+                                <Badge tone="danger">Closed</Badge>
+                              ) : (
+                                <span className="text-xs text-fg-muted">{t.category ?? 'Track'}</span>
+                              )}
+                              {added ? (
+                                <Button type="button" size="sm" variant="ghost" onClick={() => toggleTrack(t.id)}>
+                                  Remove
+                                </Button>
+                              ) : t.status === 'closed' ? (
+                                <span className="text-xs text-fg-muted">Not taking applications</span>
+                              ) : (
+                                <Button type="button" size="sm" variant="secondary" onClick={() => toggleTrack(t.id)}>
+                                  Apply
+                                </Button>
+                              )}
                             </div>
                           </CardBody>
                         </Card>

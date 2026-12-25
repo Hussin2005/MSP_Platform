@@ -24,7 +24,7 @@ export function AdminTrackViewPage() {
       <PageHeader
         title={track?.title ?? 'Track'}
         description={track ? `${track.category ? `${track.category} · ` : ''}${track.students} students · ${track.instructors} instructors` : undefined}
-        actions={track && <Badge tone={track.status === 'published' ? 'success' : 'neutral'} className="capitalize">{track.status}</Badge>}
+        actions={track && <Badge tone={track.status === 'published' ? 'success' : track.status === 'closed' ? 'danger' : 'neutral'} className="capitalize">{track.status}</Badge>}
       />
       {err && <p role="alert" className="mb-4 rounded-md bg-danger-soft px-3 py-2.5 text-sm text-danger">{err}</p>}
       <div className="space-y-4">

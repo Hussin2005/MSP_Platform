@@ -151,6 +151,8 @@ export function StudentCatalogPage() {
                       <Badge tone="warning">{STATUS_LABEL[data.open.get(t.id)!]}</Badge>
                     ) : data.rejected.has(t.id) ? (
                       <Badge tone="danger" title="You were not accepted in this track, so you cannot apply to it again.">Not accepted</Badge>
+                    ) : t.status === 'closed' ? (
+                      <Badge tone="danger" title="This track is closed and is not taking new applications.">Closed</Badge>
                     ) : (
                       <Button size="sm" variant="secondary" onClick={() => { setStatement(''); setFormError(null); setTarget(t) }}>
                         Apply
@@ -169,6 +171,11 @@ export function StudentCatalogPage() {
           <div className="space-y-4">
             {details.imagePath && <img src={trackImageUrl(details.imagePath)} alt="" className="h-40 w-full rounded-md object-cover" />}
             {details.description && <p className="whitespace-pre-wrap text-sm text-fg">{details.description}</p>}
+            {details.status === 'closed' && (
+              <p className="rounded-md bg-surface-2 px-3 py-2.5 text-sm text-fg-muted">
+                This track is closed and is not taking new applications. The students already in it keep working as usual.
+              </p>
+            )}
             <div>
               <h3 className="text-xs text-fg-muted">Instructors</h3>
               <p className="mt-1 text-sm text-fg">{instructorNames(details) || 'To be announced'}</p>

@@ -5,11 +5,11 @@ import type { CatalogTrack } from '@/services/learning'
 vi.mock('@/features/toast/ToastProvider', () => ({ useToast: () => ({ toast: vi.fn() }) }))
 
 const catalog: CatalogTrack[] = [
-  { id: 'oc1', title: 'PR', description: '', requirements: '', imagePath: null, category: 'OC', instructors: [] },
-  { id: 'oc2', title: 'HR', description: '', requirements: '', imagePath: null, category: 'OC', instructors: [] },
-  { id: 'cr1', title: 'Graphic Design', description: '', requirements: '', imagePath: null, category: 'Creative', instructors: [] },
-  { id: 'ac1', title: 'Front-End', description: '', requirements: '', imagePath: null, category: 'AC', instructors: [] },
-  { id: 'x1', title: 'Mystery', description: '', requirements: '', imagePath: null, category: null, instructors: [] },
+  { id: 'oc1', title: 'PR', description: '', requirements: '', imagePath: null, status: 'published', category: 'OC', instructors: [] },
+  { id: 'oc2', title: 'HR', description: '', requirements: '', imagePath: null, status: 'published', category: 'OC', instructors: [] },
+  { id: 'cr1', title: 'Graphic Design', description: '', requirements: '', imagePath: null, status: 'published', category: 'Creative', instructors: [] },
+  { id: 'ac1', title: 'Front-End', description: '', requirements: '', imagePath: null, status: 'published', category: 'AC', instructors: [] },
+  { id: 'x1', title: 'Mystery', description: '', requirements: '', imagePath: null, status: 'published', category: null, instructors: [] },
 ]
 
 vi.mock('@/services/learning', async (importOriginal) => {

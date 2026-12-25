@@ -57,7 +57,7 @@ Every data screen ships with loading, empty, error and success states (no fake b
 
 1. **Sign in** → lands on `/app/admin` analytics overview: total users, active tracks, enrollment counts, average scores, attendance rate.
 2. **Create a track** (`/app/admin/tracks` → New): title, description, active flag.
-3. **Publish the track** (status draft, published or archived).
+3. **Publish the track** (status draft, published, closed or archived). A closed track stays visible to students but takes no new applications.
 4. **Assign instructors** to the track: an instructor can hold only one track.
 5. **Manage users** (`/app/admin/users`): change a role, deactivate an account, reset access.
 6. **Review track applications** (instructors of the track do this too), or enroll students directly.

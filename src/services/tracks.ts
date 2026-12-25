@@ -1,6 +1,6 @@
 import { db, dbError } from './db'
 
-export type TrackStatus = 'draft' | 'published' | 'archived'
+export type TrackStatus = 'draft' | 'published' | 'closed' | 'archived'
 
 export interface TrackStats {
   trackId: string

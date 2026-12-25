@@ -1,26 +1,29 @@
 import { db, dbError } from './db'
 import { phoneDigits } from '@/utils/phone'
 
-/** A published track as the public sign-up page sees it (id, title, category, description only). */
+/** A published or closed track as the public sign-up page sees it (id, title, category, description, status). */
 export interface SignupTrack {
   id: string
   title: string
   category: string | null
   description: string | null
+  /** A closed track is listed but cannot be picked: it takes no new applications. */
+  status: 'published' | 'closed'
 }
 
 /**
- * Published tracks for the sign-up page. This runs before anyone is signed in, so it goes
+ * Published and closed tracks for the sign-up page. This runs before anyone is signed in, so it goes
  * through the public RPC rather than the tracks table, which needs a session.
  */
 export async function getSignupTracks(): Promise<SignupTrack[]> {
   const { data, error } = await db().rpc('signup_tracks')
   if (error) throw dbError(error)
-  return (data ?? []).map((r: { id: string; title: string; category: string | null; description: string | null }) => ({
+  return (data ?? []).map((r: { id: string; title: string; category: string | null; description: string | null; status: 'published' | 'closed' }) => ({
     id: r.id,
     title: r.title,
     category: r.category,
     description: r.description,
+    status: r.status ?? 'published',
   }))
 }
 

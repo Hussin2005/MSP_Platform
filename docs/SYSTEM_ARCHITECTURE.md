@@ -90,7 +90,7 @@ Core tables (all with `id uuid primary key default gen_random_uuid()`, `created_
 | Table | Purpose | Key columns / constraints |
 | --- | --- | --- |
 | `profiles` | User identity + role | `id` FK → `auth.users`, `role` CHECK in (`admin`,`instructor`,`student`), `full_name`, `avatar_url` |
-| `tracks` | The learning unit | `title`, `description`, `status` (`draft`,`published`,`archived`) |
+| `tracks` | The learning unit | `title`, `description`, `status` (`draft`,`published`,`closed`,`archived`) |
 | `track_instructors` | Instructors of a track | `unique(instructor_id)`: one track per instructor; several instructors per track |
 | `track_enrollments` | Students in a track | `unique(track_id,student_id)`, `status` |
 | `track_applications` | Student applies to a track; instructors or admin review | one active application per student and track (partial unique index); `status` pending, interview_scheduled, accepted, rejected |

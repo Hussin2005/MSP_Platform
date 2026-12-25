@@ -11,9 +11,9 @@ import { lookupLegacyApplication } from '@/services/signup'
 
 vi.mock('@/services/signup', () => ({
   getSignupTracks: vi.fn(async () => [
-    { id: 't-pr', title: 'PR', category: 'OC', description: null },
-    { id: 't-design', title: 'Graphic Design', category: 'Creative', description: null },
-    { id: 't-front', title: 'Front-End', category: 'AC', description: null },
+    { id: 't-pr', title: 'PR', category: 'OC', description: null, status: 'published' },
+    { id: 't-design', title: 'Graphic Design', category: 'Creative', description: null, status: 'published' },
+    { id: 't-front', title: 'Front-End', category: 'AC', description: null, status: 'published' },
   ]),
   lookupLegacyApplication: vi.fn(async () => []),
 }))

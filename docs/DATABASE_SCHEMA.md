@@ -57,7 +57,7 @@ Indexes:
 | `created_by` | uuid | yes |  | profiles (SET NULL) |
 | `created_at` | timestamptz | no | `now()` |  |
 | `updated_at` | timestamptz | no | `now()` |  |
-| `status` | track_status | no | `'draft'::track_status` |  |
+| `status` | track_status | no | `'draft'::track_status` | `draft`, `published`, `closed`, `archived`. A closed track is in the catalog and takes no new applications. |
 | `requirements` | text | yes |  |  |
 | `image_path` | text | yes |  |  |
 

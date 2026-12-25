@@ -6,8 +6,8 @@ import type { MyApplication } from '@/services/applications'
 vi.mock('@/features/toast/ToastProvider', () => ({ useToast: () => ({ toast: vi.fn() }) }))
 
 const catalog: CatalogTrack[] = [
-  { id: 'oc1', title: 'PR', description: '', requirements: '', imagePath: null, category: 'OC', instructors: [] },
-  { id: 'oc2', title: 'HR', description: '', requirements: '', imagePath: null, category: 'OC', instructors: [] },
+  { id: 'oc1', title: 'PR', description: '', requirements: '', imagePath: null, status: 'published', category: 'OC', instructors: [] },
+  { id: 'oc2', title: 'HR', description: '', requirements: '', imagePath: null, status: 'published', category: 'OC', instructors: [] },
 ]
 
 const application = (trackId: string, trackTitle: string, status: MyApplication['status']): MyApplication => ({

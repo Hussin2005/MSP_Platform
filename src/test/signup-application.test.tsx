@@ -11,9 +11,9 @@ import { ToastProvider } from '@/features/toast/ToastProvider'
 // The sign-up page reads published tracks through its own public RPC.
 vi.mock('@/services/signup', () => ({
   getSignupTracks: vi.fn(async () => [
-    { id: 't-pr', title: 'PR', category: 'OC', description: null },
-    { id: 't-design', title: 'Graphic Design', category: 'Creative', description: 'Make things look good' },
-    { id: 't-front', title: 'Front-End', category: 'AC', description: null },
+    { id: 't-pr', title: 'PR', category: 'OC', description: null, status: 'published' },
+    { id: 't-design', title: 'Graphic Design', category: 'Creative', description: 'Make things look good', status: 'published' },
+    { id: 't-front', title: 'Front-End', category: 'AC', description: null, status: 'published' },
   ]),
   // These students are not in the imported Google Form list, so the phone lookup finds nothing.
   lookupLegacyApplication: vi.fn(async () => []),

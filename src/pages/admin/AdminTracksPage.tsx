@@ -12,10 +12,11 @@ import {
 } from '@/services/tracks'
 import { formatDate } from '@/utils/format'
 
-const statusTone: Record<TrackStatus, BadgeTone> = { draft: 'neutral', published: 'success', archived: 'warning' }
+const statusTone: Record<TrackStatus, BadgeTone> = { draft: 'neutral', published: 'success', closed: 'danger', archived: 'warning' }
 const statusOptions: { value: TrackStatus; label: string }[] = [
   { value: 'draft', label: 'Draft (hidden)' },
   { value: 'published', label: 'Published (students can apply)' },
+  { value: 'closed', label: 'Closed (students see it, no new applications)' },
   { value: 'archived', label: 'Archived' },
 ]
 
