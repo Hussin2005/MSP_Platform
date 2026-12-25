@@ -40,10 +40,10 @@ begin
   if mail like '%You can apply again%' then
     raise exception 'the email still says "You can apply again"';
   end if;
-  if mail not like '%You cannot apply to this track again, but you can apply to other tracks%' then
-    raise exception 'the email does not say other tracks are still open';
+  if mail not like '%You can apply to other tracks%' then
+    raise exception 'the email does not point at other tracks';
   end if;
-  raise notice 'PASS: rejection email says the track is closed and other tracks are open';
+  raise notice 'PASS: rejection email points the student at other tracks';
 end $$;
 
 rollback;

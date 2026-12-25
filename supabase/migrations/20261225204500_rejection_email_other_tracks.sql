@@ -1,9 +1,10 @@
--- The rejection email no longer says "You can apply again."
+-- The rejection email points the student at the other tracks instead of saying "You can apply again."
 --
 -- Since 20261221170000_block_reapply_after_rejection.sql a rejection closes that track to the
--- student for good, so the old line was wrong. The email now says the student cannot apply to
--- that track again but can still apply to other tracks. Only the rejected branch changes; every
--- other notice keeps the wording from 20261225210000_interview_time_cairo.sql.
+-- student for good, so the old closing line promised something the platform refuses. The owner
+-- asked for the same sentence with only that line changed, and without spelling out the refusal,
+-- so it now reads "You can apply to other tracks." Only the rejected branch changes; every other
+-- notice keeps the wording from 20261225210000_interview_time_cairo.sql.
 
 CREATE OR REPLACE FUNCTION public.track_application_after_change()
  RETURNS trigger
@@ -64,7 +65,7 @@ begin
              when 'accepted' then 'Good news: you were accepted to ' || t || '. You now have access to the track.'
              when 'rejected' then 'Your application to ' || t || ' was not accepted.' ||
                                   coalesce(E'\nNote from the team: ' || new.decision_note, '') ||
-                                  E'\nYou cannot apply to this track again, but you can apply to other tracks.'
+                                  E'\nYou can apply to other tracks.'
              else 'Your interview for ' || t || ' is set for ' || to_char(new.interview_at at time zone 'Africa/Cairo', 'DD Mon YYYY, HH12:MI AM') || ' (Cairo time).' ||
                   coalesce(E'\nWhere: ' || new.interview_location, '') end
       || E'\n\nSee your applications: ' || public.app_url('/student/applications'));
