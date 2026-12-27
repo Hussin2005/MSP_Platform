@@ -6,22 +6,23 @@ import { useAuth } from '@/features/auth/AuthProvider'
 import { useToast } from '@/features/toast/ToastProvider'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import { usePersistedState } from '@/hooks/usePersistedState'
-import { REPORT_LABELS, buildApplicationsWorkbook, buildReportCsv, listTrackSummaries, type ReportKind } from '@/services/analytics'
-import { downloadCsv, safeFileName } from '@/utils/csv'
+import { REPORT_LABELS, buildApplicationsWorkbook, buildReportWorkbook, listTrackSummaries, type ReportKind } from '@/services/analytics'
+import { safeFileName } from '@/utils/csv'
 import { downloadWorkbook } from '@/utils/xlsx'
 
+/** One short line per report, the same shape for all four. */
 const DESCRIPTIONS: Record<ReportKind, string> = {
-  applications: 'Student name, phone number, status and application/interview dates. A second sheet lists everyone who applied through the old Google Form, with whether they have signed up and where their application stands. No email or application text.',
-  attendance: 'Every attendance record by session and student.',
-  submissions: 'Submissions with lateness, evaluation status and score.',
-  students: 'Enrolled students with points and attendance totals.',
+  applications: 'Applications with status and dates. A second sheet lists the old Google Form applicants.',
+  attendance: 'Attendance records, by session and student.',
+  submissions: 'Submissions with lateness, evaluation and score.',
+  students: 'Students with points and attendance totals.',
 }
 
 /** The picker value for "every track". Admin only; the database enforces that too. */
 const ALL_TRACKS = '__all__'
 
 /**
- * CSV reports for the tracks the signed-in admin or instructor may manage. An admin can also export one report
+ * Excel reports for the tracks the signed-in admin or instructor may manage. An admin can also export one report
  * covering every track at once, which adds a Track column to the same sheet. The database enforces who may see what.
  */
 export function ReportsPage() {
@@ -51,13 +52,14 @@ export function ReportsPage() {
     setBusy(kind)
     try {
       const base = allTracks ? `all-tracks-${kind}` : `${safeFileName(track!.title)}-${kind}`
+      const trackId = allTracks ? null : track!.trackId
       if (kind === 'applications') {
-        const { blob, rows, legacyRows } = await buildApplicationsWorkbook(allTracks ? null : track!.trackId)
+        const { blob, rows, legacyRows } = await buildApplicationsWorkbook(trackId)
         downloadWorkbook(`${base}.xlsx`, blob)
         toast({ title: `${REPORT_LABELS[kind]}: ${rows} rows exported, plus ${legacyRows} Google Form rows`, tone: 'success' })
       } else {
-        const { csv, rows } = await buildReportCsv(kind, allTracks ? null : track!.trackId)
-        downloadCsv(`${base}.csv`, csv)
+        const { blob, rows } = await buildReportWorkbook(kind, trackId)
+        downloadWorkbook(`${base}.xlsx`, blob)
         toast({ title: `${REPORT_LABELS[kind]}: ${rows} rows exported`, tone: 'success' })
       }
     } catch (e) {
@@ -82,7 +84,7 @@ export function ReportsPage() {
               <Card key={k}>
                 <CardHeader title={REPORT_LABELS[k]} description={DESCRIPTIONS[k]} />
                 <CardBody>
-                  <Button variant="secondary" loading={busy === k} disabled={!ready || busy !== null} onClick={() => void run(k)} data-testid={`report-${k}`}>{k === 'applications' ? 'Download Excel' : 'Download CSV'}</Button>
+                  <Button variant="secondary" loading={busy === k} disabled={!ready || busy !== null} onClick={() => void run(k)} data-testid={`report-${k}`}>Download Excel</Button>
                 </CardBody>
               </Card>
             ))}

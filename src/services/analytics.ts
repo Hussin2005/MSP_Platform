@@ -109,37 +109,60 @@ export async function getTrackAnalytics(trackId: string): Promise<TrackAnalytics
   return data as TrackAnalytics
 }
 
-// ---- Reports (CSV) ----------------------------------------------------------------------------------
+// ---- Reports (Excel) ---------------------------------------------------------------------------------
 
 export type ReportKind = 'applications' | 'attendance' | 'submissions' | 'students'
 
-interface ReportDef { rpc: string; allRpc: string; headers: string[]; row: (r: Record<string, unknown>) => unknown[] }
+interface ReportDef {
+  rpc: string
+  allRpc: string
+  /** The workbook sheet name. */
+  sheet: string
+  headers: string[]
+  row: (r: Record<string, unknown>) => unknown[]
+  /** Columns that must stay text even when the value looks like a number, such as a phone number. */
+  textHeaders: string[]
+  /** Columns that hold timestamps; they are written as real Excel dates. */
+  dateHeaders: string[]
+}
 
 /** `allRpc` is the same report for every track, admin only, returning the same columns plus `track_title`. */
 const REPORTS: Record<ReportKind, ReportDef> = {
   applications: {
     rpc: 'report_applications',
     allRpc: 'report_all_applications',
+    sheet: 'Applications',
     headers: ['Student', 'Phone', 'Status', 'Applied at', 'Interview at'],
     row: (r) => [r.student_name, r.phone, r.status, r.applied_at, r.interview_at],
+    textHeaders: ['Phone'],
+    dateHeaders: ['Applied at', 'Interview at'],
   },
   attendance: {
     rpc: 'report_attendance',
     allRpc: 'report_all_attendance',
+    sheet: 'Attendance',
     headers: ['Session number', 'Session', 'Session date', 'Student', 'Phone', 'Status', 'Note', 'Marked at'],
     row: (r) => [r.session_number, r.session_title, r.session_date, r.student_name, r.phone, r.status, r.note, r.marked_at],
+    textHeaders: ['Phone'],
+    dateHeaders: ['Session date', 'Marked at'],
   },
   submissions: {
     rpc: 'report_submissions',
     allRpc: 'report_all_submissions',
+    sheet: 'Submissions',
     headers: ['Assignment', 'Student', 'Phone', 'Submitted at', 'Late', 'Evaluation', 'Score', 'Max score'],
     row: (r) => [r.assignment_title, r.student_name, r.phone, r.submitted_at, r.is_late ? 'yes' : 'no', r.evaluation_status, r.score, r.max_score],
+    textHeaders: ['Phone'],
+    dateHeaders: ['Submitted at'],
   },
   students: {
     rpc: 'report_students',
     allRpc: 'report_all_students',
+    sheet: 'Students',
     headers: ['Student', 'Phone', 'Enrollment', 'Points', 'Present', 'Late', 'Absent', 'Excused', 'Attendance rate %'],
     row: (r) => [r.student_name, r.phone, r.enrollment, r.points, r.present, r.late, r.absent, r.excused, r.attendance_rate],
+    textHeaders: ['Phone'],
+    dateHeaders: [],
   },
 }
 
@@ -173,10 +196,27 @@ async function collectReport(kind: ReportKind, trackId: string | null): Promise<
   return { headers: trackId ? def.headers : ['Track', ...def.headers], rows: out }
 }
 
-/** Builds one report as CSV text (every report except Applications, which downloads as an Excel workbook). */
-export async function buildReportCsv(kind: ReportKind, trackId: string | null): Promise<{ csv: string; rows: number }> {
+/** 1-based column numbers for the named headers, skipping any the sheet does not have. */
+function columnIndexes(headers: string[], names: string[]): number[] {
+  return names.map((n) => headers.indexOf(n) + 1).filter((i) => i > 0)
+}
+
+/** One report as a workbook sheet: same rows as before, with phones kept as text and dates written as dates. */
+async function reportSheet(kind: ReportKind, trackId: string | null): Promise<{ sheet: ReportSheet; rows: number }> {
+  const def = REPORTS[kind]
   const { headers, rows } = await collectReport(kind, trackId)
-  return { csv: toCsv(headers, rows), rows: rows.length }
+  const dateColumns = columnIndexes(headers, def.dateHeaders)
+  for (const r of rows) for (const c of dateColumns) r[c - 1] = sheetDate(r[c - 1])
+  return {
+    sheet: { name: def.sheet, headers, rows, textColumns: columnIndexes(headers, def.textHeaders), dateColumns },
+    rows: rows.length,
+  }
+}
+
+/** Builds one report as an Excel workbook: every report on the page downloads the same way. */
+export async function buildReportWorkbook(kind: ReportKind, trackId: string | null): Promise<{ blob: Blob; rows: number }> {
+  const { sheet, rows } = await reportSheet(kind, trackId)
+  return { blob: await buildWorkbook([sheet]), rows }
 }
 
 // ---- Applications report: Excel workbook, second sheet for the old Google Form ------------------------
@@ -260,10 +300,10 @@ export function legacySheetRows(rows: LegacyReportRow[]): unknown[][] {
  * which tracks the caller may see.
  */
 export async function buildApplicationsWorkbook(trackId: string | null): Promise<{ blob: Blob; rows: number; legacyRows: number }> {
-  const main = await collectReport('applications', trackId)
+  const main = await reportSheet('applications', trackId)
   const legacy = await listLegacyReportRows(trackId)
   const sheets: ReportSheet[] = [
-    { name: 'Applications', headers: main.headers, rows: main.rows, textColumns: [main.headers.indexOf('Phone') + 1] },
+    main.sheet,
     {
       name: 'Google Form respondents',
       headers: LEGACY_SHEET_HEADERS,
@@ -273,7 +313,7 @@ export async function buildApplicationsWorkbook(trackId: string | null): Promise
     },
   ]
   const blob = await buildWorkbook(sheets)
-  return { blob, rows: main.rows.length, legacyRows: legacy.length }
+  return { blob, rows: main.rows, legacyRows: legacy.length }
 }
 
 export function trackSummariesCsv(rows: TrackSummary[]): string {

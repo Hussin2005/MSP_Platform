@@ -25,7 +25,7 @@ vi.mock('@/services/analytics', async (orig) => ({
   ]),
 }))
 
-const { buildReportCsv } = await import('@/services/analytics')
+const { buildReportWorkbook } = await import('@/services/analytics')
 const { ReportsPage } = await import('@/pages/ReportsPage')
 
 const row = (o: Record<string, unknown>) => ({ total_count: 1, ...o })
@@ -37,20 +37,35 @@ beforeEach(() => {
   downloadWorkbook.mockReset()
 })
 
-describe('buildReportCsv', () => {
+describe('buildReportWorkbook', () => {
+  const read = async (blob: Blob) => {
+    const ExcelJS = (await import('exceljs')).default
+    const wb = new ExcelJS.Workbook()
+    await wb.xlsx.load(await blob.arrayBuffer())
+    return wb
+  }
+
   it('asks for the admin-only function and adds a Track column when every track is chosen', async () => {
     rpc.mockResolvedValue({ data: [row({ track_title: 'AI Track', student_name: 'Haneen', phone: '01203268749', enrollment: 'active', points: 3, present: 2, late: 0, absent: 1, excused: 0, attendance_rate: 66.7 })], error: null })
-    const { csv } = await buildReportCsv('students', null)
+    const { blob, rows } = await buildReportWorkbook('students', null)
     expect(rpc).toHaveBeenCalledWith('report_all_students', { _limit: 500, _offset: 0 })
-    expect(csv.split('\r\n')[0]).toBe('Track,Student,Phone,Enrollment,Points,Present,Late,Absent,Excused,Attendance rate %')
-    expect(csv.split('\r\n')[1]).toBe('AI Track,Haneen,01203268749,active,3,2,0,1,0,66.7')
+    expect(rows).toBe(1)
+    const ws = (await read(blob)).getWorksheet('Students')!
+    expect(ws.getRow(1).values).toEqual([undefined, 'Track', 'Student', 'Phone', 'Enrollment', 'Points', 'Present', 'Late', 'Absent', 'Excused', 'Attendance rate %'])
+    expect(ws.getRow(2).getCell(2).value).toBe('Haneen')
+    expect(ws.getRow(2).getCell(3).value).toBe('01203268749')
+    // The phone column stays text so a leading zero is kept.
+    expect(ws.getColumn(3).numFmt).toBe('@')
   })
 
-  it('keeps the single-track call and sheet unchanged apart from the phone column', async () => {
+  it('keeps the single-track call and writes the date columns as dates', async () => {
     rpc.mockResolvedValue({ data: [row({ student_name: 'Eman', phone: '01279841844', submitted_at: '2026-12-01T10:00:00Z', is_late: false, evaluation_status: 'evaluated', score: 9, max_score: 10 })], error: null })
-    const { csv } = await buildReportCsv('submissions', 't1')
+    const { blob } = await buildReportWorkbook('submissions', 't1')
     expect(rpc).toHaveBeenCalledWith('report_submissions', { _track: 't1', _limit: 500, _offset: 0 })
-    expect(csv.split('\r\n')[0]).toBe('Assignment,Student,Phone,Submitted at,Late,Evaluation,Score,Max score')
+    const ws = (await read(blob)).getWorksheet('Submissions')!
+    expect(ws.getRow(1).values).toEqual([undefined, 'Assignment', 'Student', 'Phone', 'Submitted at', 'Late', 'Evaluation', 'Score', 'Max score'])
+    expect(ws.getRow(2).getCell(4).value).toBeInstanceOf(Date)
+    expect(ws.getColumn(4).numFmt).toBe('yyyy-mm-dd hh:mm')
   })
 })
 
@@ -81,6 +96,8 @@ describe('Reports page', () => {
     expect(screen.queryByRole('option', { name: 'All tracks' })).not.toBeInTheDocument()
     await userEvent.click(screen.getByTestId('report-attendance'))
     await waitFor(() => expect(rpc).toHaveBeenCalledWith('report_attendance', { _track: 't1', _limit: 500, _offset: 0 }))
-    expect(downloadCsv).toHaveBeenCalledWith('pr-track-attendance.csv', expect.stringContaining('Session number,Session,Session date,Student,Phone'))
+    // Every report on the page downloads as an Excel workbook now.
+    await waitFor(() => expect(downloadWorkbook).toHaveBeenCalledWith('pr-track-attendance.xlsx', expect.anything()))
+    expect(downloadCsv).not.toHaveBeenCalled()
   })
 })
