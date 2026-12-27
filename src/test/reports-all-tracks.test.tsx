@@ -6,7 +6,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 /** The signed-in role the page sees, and the RPC the report builder asks for. */
 const state = vi.hoisted(() => ({ role: 'admin' as string }))
 const rpc = vi.hoisted(() => vi.fn())
-const downloadCsv = vi.hoisted(() => vi.fn())
 const downloadWorkbook = vi.hoisted(() => vi.fn())
 
 vi.mock('@/services/db', () => ({
@@ -15,7 +14,6 @@ vi.mock('@/services/db', () => ({
 }))
 vi.mock('@/features/auth/AuthProvider', () => ({ useAuth: () => ({ context: { role: state.role } }) }))
 vi.mock('@/features/toast/ToastProvider', () => ({ useToast: () => ({ toast: vi.fn() }) }))
-vi.mock('@/utils/csv', async (orig) => ({ ...(await orig<typeof import('@/utils/csv')>()), downloadCsv }))
 vi.mock('@/utils/xlsx', async (orig) => ({ ...(await orig<typeof import('@/utils/xlsx')>()), downloadWorkbook }))
 vi.mock('@/services/analytics', async (orig) => ({
   ...(await orig<typeof import('@/services/analytics')>()),
@@ -33,7 +31,6 @@ const row = (o: Record<string, unknown>) => ({ total_count: 1, ...o })
 beforeEach(() => {
   state.role = 'admin'
   rpc.mockReset()
-  downloadCsv.mockReset()
   downloadWorkbook.mockReset()
 })
 
@@ -84,7 +81,6 @@ describe('Reports page', () => {
     await waitFor(() => expect(rpc).toHaveBeenCalledWith('report_legacy_applications', { _track: null, _limit: 500, _offset: 0 }))
     // The applications report is an Excel workbook (two sheets), not a CSV.
     await waitFor(() => expect(downloadWorkbook).toHaveBeenCalledWith('all-tracks-applications.xlsx', expect.anything()))
-    expect(downloadCsv).not.toHaveBeenCalled()
   })
 
   it('gives an instructor no All tracks option and keeps their track report', async () => {
@@ -98,6 +94,24 @@ describe('Reports page', () => {
     await waitFor(() => expect(rpc).toHaveBeenCalledWith('report_attendance', { _track: 't1', _limit: 500, _offset: 0 }))
     // Every report on the page downloads as an Excel workbook now.
     await waitFor(() => expect(downloadWorkbook).toHaveBeenCalledWith('pr-track-attendance.xlsx', expect.anything()))
-    expect(downloadCsv).not.toHaveBeenCalled()
+  })
+})
+
+describe('the shared one-sheet export', () => {
+  it('writes the dashboard tracks table as a workbook sheet with the same columns', async () => {
+    const { TRACK_SUMMARY_HEADERS, trackSummaryRows } = await import('@/services/analytics')
+    const { buildWorkbook } = await import('@/utils/xlsx')
+    const rows = trackSummaryRows([{
+      trackId: 't1', title: 'PR Track', status: 'published', applicants: 12, pending: 3, accepted: 8, rejected: 1, activeStudents: 8,
+      sessions: 4, attendanceRate: 87.5, publishedAssignments: 2, expectedSubmissions: 16, submissions: 15, evaluated: 12, completionRate: 75, pointsTotal: 240,
+    }])
+    const ExcelJS = (await import('exceljs')).default
+    const wb = new ExcelJS.Workbook()
+    await wb.xlsx.load(await (await buildWorkbook([{ name: 'Tracks', headers: TRACK_SUMMARY_HEADERS, rows }])).arrayBuffer())
+    const ws = wb.getWorksheet('Tracks')!
+    expect(ws.getRow(1).values).toEqual([undefined, ...TRACK_SUMMARY_HEADERS])
+    expect(ws.getRow(2).getCell(1).value).toBe('PR Track')
+    expect(ws.getRow(2).getCell(3).value).toBe(12)
+    expect(ws.getRow(2).getCell(15).value).toBe(240)
   })
 })

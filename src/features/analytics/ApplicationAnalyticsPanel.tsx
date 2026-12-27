@@ -3,7 +3,7 @@ import { CollapsibleSection } from './CollapsibleSection'
 import { BarList, SectionCard, StatCard } from './widgets'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import { getApplicationBreakdown, groupByCommittee, sumBreakdown, type ApplicationBreakdownRow, type BreakdownTotals } from '@/services/analytics'
-import { downloadCsv, toCsv } from '@/utils/csv'
+import { downloadSheet } from '@/utils/xlsx'
 
 type Row = { key: string; name: string; bold?: boolean } & BreakdownTotals
 
@@ -32,10 +32,13 @@ export function ApplicationAnalyticsPanel() {
   const table = rows ? buildRows(rows) : []
   const committees = rows ? groupByCommittee(rows) : []
 
-  const exportCsv = () => downloadCsv('application-analytics.csv', toCsv(
-    ['Committee', 'Track', 'Applicants', 'Pending', 'Interview scheduled', 'Waiting', 'Accepted', 'Rejected', 'Imported not signed up'],
-    (rows ?? []).map((r) => [r.category ?? '', r.title, r.total, r.pending, r.interviewScheduled, r.waiting, r.accepted, r.rejected, r.importedUnclaimed]),
-  ))
+  const exportExcel = () => {
+    void downloadSheet('application-analytics.xlsx', {
+      name: 'Applications by track',
+      headers: ['Committee', 'Track', 'Applicants', 'Pending', 'Interview scheduled', 'Waiting', 'Accepted', 'Rejected', 'Imported not signed up'],
+      rows: (rows ?? []).map((r) => [r.category ?? '', r.title, r.total, r.pending, r.interviewScheduled, r.waiting, r.accepted, r.rejected, r.importedUnclaimed]),
+    })
+  }
 
   return (
     <CollapsibleSection title="Application analytics" description="Applicants per committee and track, by status." testId="application-analytics">
@@ -60,7 +63,7 @@ export function ApplicationAnalyticsPanel() {
       </div>
       <div className="mt-4">
         <SectionCard title="By committee and track" description="Imported Google Form applicants have no status until they sign up, so they are counted in their own column and not in Applicants."
-          action={<Button size="sm" variant="secondary" disabled={!rows?.length} onClick={exportCsv}>Export CSV</Button>}>
+          action={<Button size="sm" variant="secondary" disabled={!rows?.length} onClick={exportExcel}>Download Excel</Button>}>
           <DataTable columns={columns} rows={table} rowKey={(r) => r.key} caption="Applications by committee and track" loading={q.loading && !q.data} emptyTitle="No tracks yet" />
         </SectionCard>
       </div>

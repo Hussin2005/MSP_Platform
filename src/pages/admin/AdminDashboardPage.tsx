@@ -5,8 +5,8 @@ import { BarList, SectionCard, StatCard, TrackSummaryTable, TrendBars, pct } fro
 import { useAsyncData } from '@/hooks/useAsyncData'
 import { useClampPage, usePersistedPage } from '@/hooks/usePersistedState'
 import { adminStats } from '@/services/admin'
-import { getActivity, getAdminOverview, getApplicationTrend, getEnrollmentDistribution, listTrackSummaries, trackSummariesCsv, type ActivityRow } from '@/services/analytics'
-import { downloadCsv } from '@/utils/csv'
+import { getActivity, getAdminOverview, getApplicationTrend, getEnrollmentDistribution, listTrackSummaries, trackSummaryRows, TRACK_SUMMARY_HEADERS, type ActivityRow } from '@/services/analytics'
+import { downloadSheet } from '@/utils/xlsx'
 
 const TABLE_LABELS: Record<string, string> = {
   tracks: 'track', track_applications: 'application', track_enrollments: 'enrollment', track_instructors: 'instructor assignment',
@@ -75,7 +75,7 @@ export function AdminDashboardPage() {
       <div className="mt-4 space-y-4">
         <SectionCard title="Tracks" description="Open a track for its own overview."
           action={<>
-            <Link className="me-3 text-sm text-brand hover:underline" to="/admin/applications">Application analytics</Link><Button size="sm" variant="secondary" disabled={!tracks.data?.length} onClick={() => downloadCsv('tracks-summary.csv', trackSummariesCsv(tracks.data ?? []))}>Export CSV</Button></>}>
+            <Link className="me-3 text-sm text-brand hover:underline" to="/admin/applications">Application analytics</Link><Button size="sm" variant="secondary" disabled={!tracks.data?.length} onClick={() => { void downloadSheet('tracks-summary.xlsx', { name: 'Tracks', headers: TRACK_SUMMARY_HEADERS, rows: trackSummaryRows(tracks.data ?? []) }) }}>Download Excel</Button></>}>
           <TrackSummaryTable rows={tracks.data ?? []} linkBase="/analytics/tracks" loading={tracks.loading && !tracks.data} />
         </SectionCard>
         <SectionCard title="Recent activity" description="Who changed what, newest first." action={<Link className="text-sm text-brand hover:underline" to="/reports">Reports</Link>}>

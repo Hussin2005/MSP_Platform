@@ -1,7 +1,7 @@
 import { Button, DataTable, Skeleton, type Column } from '@/components/ui'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import { getUserAnalytics, type UserAnalytics } from '@/services/analytics'
-import { downloadCsv, toCsv } from '@/utils/csv'
+import { downloadSheet } from '@/utils/xlsx'
 import { CollapsibleSection } from './CollapsibleSection'
 import { SectionCard, StatCard, TrendBars } from './widgets'
 
@@ -20,7 +20,13 @@ export function UserAnalyticsPanel() {
   const q = useAsyncData(() => getUserAnalytics(30), [])
   const d = q.data
   const signupTotal = d ? d.signups.reduce((a, s) => a + s.signups, 0) : undefined
-  const exportCsv = () => downloadCsv('user-analytics-by-track.csv', toCsv(['Track', 'Committee', 'Active students', 'Instructors'], (d?.perTrack ?? []).map((t) => [t.title, t.category ?? '', t.students, t.instructors])))
+  const exportExcel = () => {
+    void downloadSheet('user-analytics-by-track.xlsx', {
+      name: 'People per track',
+      headers: ['Track', 'Committee', 'Active students', 'Instructors'],
+      rows: (d?.perTrack ?? []).map((t) => [t.title, t.category ?? '', t.students, t.instructors]),
+    })
+  }
   return (
     <CollapsibleSection title="User analytics" description="Accounts, roles, sign-ups and profile completion." testId="user-analytics">
       {q.error && <p role="alert" className="mb-4 rounded-md bg-danger-soft px-3 py-2.5 text-sm text-danger">{q.error}</p>}
@@ -40,7 +46,7 @@ export function UserAnalyticsPanel() {
       </div>
       <div className="mt-4">
         <SectionCard title="People per track" description="Active enrolled students and assigned instructors."
-          action={<Button size="sm" variant="secondary" disabled={!d?.perTrack.length} onClick={exportCsv}>Export CSV</Button>}>
+          action={<Button size="sm" variant="secondary" disabled={!d?.perTrack.length} onClick={exportExcel}>Download Excel</Button>}>
           <DataTable columns={columns} rows={d?.perTrack ?? []} rowKey={(r) => r.trackId} caption="People per track" loading={q.loading && !q.data} emptyTitle="No tracks yet" />
         </SectionCard>
       </div>

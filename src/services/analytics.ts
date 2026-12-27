@@ -1,4 +1,3 @@
-import { toCsv } from '@/utils/csv'
 import { buildWorkbook, sheetDate, type ReportSheet } from '@/utils/xlsx'
 import { STATUS_LABEL, type ApplicationStatus } from './applications'
 import { db, dbError } from './db'
@@ -316,11 +315,11 @@ export async function buildApplicationsWorkbook(trackId: string | null): Promise
   return { blob, rows: main.rows, legacyRows: legacy.length }
 }
 
-export function trackSummariesCsv(rows: TrackSummary[]): string {
-  return toCsv(
-    ['Track', 'Status', 'Applicants', 'Open applications', 'Accepted', 'Rejected', 'Active students', 'Sessions', 'Attendance rate %', 'Published assignments', 'Expected submissions', 'Submissions', 'Evaluated', 'Completion %', 'Points'],
-    rows.map((t) => [t.title, t.status, t.applicants, t.pending, t.accepted, t.rejected, t.activeStudents, t.sessions, t.attendanceRate, t.publishedAssignments, t.expectedSubmissions, t.submissions, t.evaluated, t.completionRate, t.pointsTotal]),
-  )
+export const TRACK_SUMMARY_HEADERS = ['Track', 'Status', 'Applicants', 'Open applications', 'Accepted', 'Rejected', 'Active students', 'Sessions', 'Attendance rate %', 'Published assignments', 'Expected submissions', 'Submissions', 'Evaluated', 'Completion %', 'Points']
+
+/** The admin dashboard's tracks table as sheet rows, the same columns the table shows. */
+export function trackSummaryRows(rows: TrackSummary[]): unknown[][] {
+  return rows.map((t) => [t.title, t.status, t.applicants, t.pending, t.accepted, t.rejected, t.activeStudents, t.sessions, t.attendanceRate, t.publishedAssignments, t.expectedSubmissions, t.submissions, t.evaluated, t.completionRate, t.pointsTotal])
 }
 
 // ---- Notifications ----------------------------------------------------------------------------------

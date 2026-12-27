@@ -82,6 +82,11 @@ export async function buildWorkbook(sheets: ReportSheet[]): Promise<Blob> {
   return new Blob([await buildWorkbookBytes(sheets)], { type: XLSX_MIME })
 }
 
+/** Builds a one-sheet workbook and downloads it: every export in the app has the same shape. */
+export async function downloadSheet(fileName: string, sheet: ReportSheet): Promise<void> {
+  downloadWorkbook(fileName, await buildWorkbook([sheet]))
+}
+
 export function downloadWorkbook(filename: string, blob: Blob): void {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
