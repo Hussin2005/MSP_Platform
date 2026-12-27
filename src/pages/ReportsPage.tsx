@@ -12,7 +12,7 @@ import { downloadWorkbook } from '@/utils/xlsx'
 
 /** One short line per report, the same shape for all four. */
 const DESCRIPTIONS: Record<ReportKind, string> = {
-  applications: 'Applications with status and dates. A second sheet lists the old Google Form applicants.',
+  applications: 'Applications with status and dates. Sheet 2: Google Form rows.',
   attendance: 'Attendance records, by session and student.',
   submissions: 'Submissions with lateness, evaluation and score.',
   students: 'Students with points and attendance totals.',
